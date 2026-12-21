@@ -299,11 +299,9 @@
 
     const name = id.replace(/^minecraft:/, "");
 
-    // Совпадение по 16 цветам (бетон, терракота, шерсть, стекло, ковры и т.п.)
     if (/(concrete|terracotta|wool|carpet|glass|banner|bed)/.test(name)) {
       for (const [prefix, base, alt] of DYE_COLORS) {
         if (name.startsWith(prefix + "_")) {
-          // У терракоты чуть более тёплый приглушённый тон
           if (name.includes("terracotta")) {
             return { base: alt, alt: base };
           }
@@ -312,7 +310,6 @@
       }
     }
 
-    // Умные фоллбэки по типу материала (чтобы никогда не было случайной фиолетовой травы)
     if (name.includes("leaves")) return { base: "#2f6e2d", alt: "#235421" };
     if (name.includes("grass") || name.includes("moss") || name.includes("fern")) return { base: "#528c3e", alt: "#437532" };
     if (name.includes("water") || name.includes("seagrass") || name.includes("kelp")) return { base: "#2f6ce0", alt: "#2457bd" };
@@ -353,7 +350,6 @@
     };
   }
 
-  // Цвет клетки для режима «Чертёж (Nesteys)» — поддерживает и здания, и генпланы
   function getBlueprintFillColor(entry) {
     const id = String(entry.block || "").toLowerCase();
     const role = entry.role;
@@ -364,7 +360,6 @@
     if (role === "glass") return "rgba(255, 196, 0, 0.35)";
     if (role === "shaft") return "rgba(238, 34, 90, 0.32)";
 
-    // Для покрытий и элементов генплана сохраняем читаемую архитектурную палитру
     if (id.includes("water") || role === "water") return "#295ec4";
     if (id.includes("leaves") || role === "tree") return "#2c5f32";
     if (id.includes("grass") || id.includes("moss") || role === "park") return "#3d6e3b";
@@ -507,7 +502,6 @@
     return c;
   }
 
-  // Быстрый пиксельный кэш слоя (1 px = 1 блок) для мгновенной отрисовки карт 360×400+
   function getLayerBitmap(layer, palette, dims, mode, isOnion, highlightKey) {
     const cacheKey = `${layer.id}|${mode}|${isOnion ? 1 : 0}|${highlightKey || ""}`;
     if (layerBitmapCache.has(cacheKey)) return layerBitmapCache.get(cacheKey);
@@ -553,7 +547,6 @@
     return off;
   }
 
-  // Сбор подписей шахт и произвольных подписей зон (если они есть в JSON)
   function collectLayerLabels(layer) {
     const result = [];
     if (Array.isArray(layer.shafts)) {
@@ -723,9 +716,6 @@
     return { x: cx, z: cz };
   }
 
-  // ------------------------------------------------------------------------
-  // Отрисовка слоя (быстрый кэш при мелком зуме + детальная по видимой зоне)
-  // ------------------------------------------------------------------------
   function drawLayerCells(targetCtx, layer, palette, dims, ox, oy, cell, opts) {
     const {
       mode,
@@ -862,7 +852,6 @@
       }
     }
 
-    // Контуры шахт (перекрестия)
     if ((mode === "blueprint" || isOnion) && Array.isArray(layer.shafts)) {
       layer.shafts.forEach((sh) => {
         const sx = ox + sh.x1 * cell;
@@ -887,7 +876,6 @@
       });
     }
 
-    // Тёмные плашки подписей шахт и зон (видны и в «Чертеже», и в «Блоках», и при отдалении)
     if (!isOnion && showShaftLabels) {
       const labels = collectLayerLabels(layer);
       if (labels.length > 0) {
@@ -945,7 +933,6 @@
     }
 
     if (opts.showMajor) {
-      // При обычном зуме строго каждые 5 блоков; на гигантских картах при отдалении шаг масштабируется
       const majorStep = cell >= 4.5 ? 5 : pickStep(cell, 26);
       targetCtx.strokeStyle = opts.overBlocks ? "rgba(255, 255, 255, 0.12)" : THEME.gridMajor;
       targetCtx.lineWidth = 1;
@@ -996,7 +983,6 @@
       targetCtx.fillText(String(z), ox - 7 * uiScale, drawY);
     }
 
-    // Размерные линии габаритов снизу и справа
     targetCtx.strokeStyle = THEME.yellow;
     targetCtx.fillStyle = THEME.yellow;
     targetCtx.lineWidth = 1 * uiScale;
@@ -1053,7 +1039,6 @@
     const { x: ox, y: oy, cellPx: cell } = state.camera;
     const viewBounds = { left: 0, top: 0, right: rect.width, bottom: rect.height };
 
-    // Фоновая сетка вокруг чертежа
     if (state.showGrid) {
       const bgStep = cell >= 10 ? cell : pickStep(cell, 24) * cell;
       if (bgStep >= 10) {
@@ -1085,14 +1070,12 @@
     ctx.fillStyle = "#161920";
     ctx.fillRect(ox, oy, dims.x * cell, dims.z * cell);
 
-    // Базовая сетка под блоками
     drawGrid(ctx, dims, ox, oy, cell, {
       showMinor: state.showGrid,
       showMajor: state.showMajorGrid,
       overBlocks: false
     });
 
-    // «Калька низа» (Onion Skin)
     if (state.onionEnabled) {
       const onionLayer = getOnionLayer();
       if (onionLayer) {
@@ -1106,7 +1089,6 @@
       }
     }
 
-    // Активный слой
     drawLayerCells(ctx, layer, state.model.palette, dims, ox, oy, cell, {
       mode: state.viewMode,
       isOnion: false,
@@ -1116,7 +1098,6 @@
       viewBounds
     });
 
-    // Направляющие поверх сплошных заливок (чтобы сетка 5×5 / 50×50 читалась и на генпланах)
     if (state.showMajorGrid) {
       drawGrid(ctx, dims, ox, oy, cell, {
         showMinor: false,
@@ -1141,7 +1122,6 @@
       ctx.strokeRect(hx + 0.5, hy + 0.5, Math.max(2, cell - 1), Math.max(2, cell - 1));
     }
 
-    // Измерительная линейка
     if (state.rulerStart && state.rulerEnd) {
       const ax = ox + (state.rulerStart.x + 0.5) * cell;
       const ay = oy + (state.rulerStart.z + 0.5) * cell;
@@ -1190,9 +1170,6 @@
     }
   }
 
-  // ------------------------------------------------------------------------
-  // Смета блоков
-  // ------------------------------------------------------------------------
   function computeBom(scope) {
     const model = state.model;
     if (!model) return { items: [], total: 0 };
@@ -1235,9 +1212,6 @@
     return { items, total };
   }
 
-  // ------------------------------------------------------------------------
-  // Обновление UI панелей
-  // ------------------------------------------------------------------------
   function renderTopBar() {
     if (!state.model) return;
     els.projectTitle.textContent = state.model.title;
@@ -1415,9 +1389,6 @@
     }
   }
 
-  // ------------------------------------------------------------------------
-  // Экспорт PNG для YouTube
-  // ------------------------------------------------------------------------
   function drawSkewedBadge(c, x, y, scale) {
     c.save();
     c.translate(x, y);
@@ -1673,9 +1644,6 @@
     }, "image/png");
   }
 
-  // ------------------------------------------------------------------------
-  // Загрузка файлов
-  // ------------------------------------------------------------------------
   async function handleFile(file) {
     if (!file) return;
     const importer = window.NesteysCAD.importers.findByFilename(file.name);
@@ -1710,7 +1678,7 @@
         const bpRes = await fetch(safeUrl(entry.file, true));
         if (!bpRes.ok) throw new Error(`blueprint HTTP ${bpRes.status}`);
         const raw = await bpRes.json();
-        const { model, warnings } = jsonImporter.parseObject(raw);
+        const { model, warnings } = await jsonImporter.parseObjectAsync(raw, safeUrl(entry.file, true));
         if (!model.media.videoUrl && entry.videoUrl) model.media.videoUrl = entry.videoUrl;
         applyModel(model, warnings);
         return;
@@ -1727,9 +1695,6 @@
     }
   }
 
-  // ------------------------------------------------------------------------
-  // События (мышь, тач/пинч, клавиатура, панели)
-  // ------------------------------------------------------------------------
   function setMobileDrawer(side, open) {
     const panel = side === "left" ? els.leftPanel : els.rightPanel;
     const other = side === "left" ? els.rightPanel : els.leftPanel;
@@ -2166,7 +2131,6 @@
     els.exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
     els.refLightbox = document.getElementById("refLightbox");
 
-    // Аккуратная однострочная обрезка длинных названий слоёв в нижнем HUD на телефоне
     if (els.hudLayer) {
       els.hudLayer.style.maxWidth = "34vw";
       els.hudLayer.style.whiteSpace = "nowrap";
