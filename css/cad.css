@@ -1054,7 +1054,7 @@ body.modal-open {
   .cad-topbar {
     flex-wrap: wrap;
     height: auto;
-    padding: 6px 8px;
+    padding: max(calc(env(safe-area-inset-top, 0px) + 8px), 52px) 8px 6px;
     gap: 6px;
   }
 
@@ -1081,9 +1081,15 @@ body.modal-open {
     flex: 1;
   }
 
+  .drawer-backdrop {
+    z-index: 45;
+  }
+
   .cad-panel,
   .cad-panel--right {
-    top: 82px;
+    top: 0;
+    z-index: 50;
+    padding-top: max(env(safe-area-inset-top, 0px), 48px);
   }
 
   .canvas-tools {
