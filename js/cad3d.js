@@ -1,7 +1,8 @@
 /* ==========================================================================
    Nesteys Build CAD — 3D-вьювер на Three.js (по текущим JSON Blueprint)
-   Уровень земли (подвал ниже Y=0), окна с перемычками, высоты мебели,
-   Greedy Meshing, срез по этажам, подсветка шахт и касания iOS
+   Уровень земли (подвал ниже Y=0), 3D-сетка и шкала высот X/Y/Z,
+   двери с перемычками, объёмные лестницы/лифты/эскалаторы/пандусы,
+   окна с перемычками, высоты мебели (palette.height) и касания iOS
    ========================================================================== */
 
 const THREE_CDN_URL = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
@@ -168,6 +169,19 @@ function isUndergroundLayer(layer) {
   return false;
 }
 
+function isDoorEntry(entry) {
+  if (!entry) return false;
+  const role = String(entry.role || "").toLowerCase();
+  const id = String(entry.block || "").toLowerCase();
+  return role === "door" || id.includes("door");
+}
+
+function isWallLikeEntry(entry) {
+  if (!entry) return false;
+  const role = String(entry.role || "").toLowerCase();
+  return role === "wall" || role === "partition" || role === "column" || role === "glass" || role === "shaft";
+}
+
 function getDominantWallBlock(layer, palette) {
   const counts = new Map();
   for (let i = 0; i < layer.grid.length; i++) {
@@ -188,22 +202,35 @@ function getDominantWallBlock(layer, palette) {
   return bestBlock;
 }
 
-function classifyBlock3D(entry, H) {
+function classifyBlock3D(entry, rawEntry, H) {
   const role = String(entry.role || "").toLowerCase();
   const id = String(entry.block || "").toLowerCase();
 
-  if (role === "shaft") return { kind: "shaft", y1: H };
+  if (isDoorEntry(entry)) return { kind: "door", y1: H };
   if (role === "water" || id.includes("water")) return { kind: "water", y1: 0.85 };
   if (role === "glass" || id.includes("glass")) return { kind: "window", y1: H };
+
+  // Явная высота из палитры JSON (например, "height": 1.2 — высота в блоках поверх пола)
+  const customH = Number(entry.height ?? rawEntry?.height);
+  if (Number.isFinite(customH) && customH > 0) {
+    const isSurface = role === "floor" || role === "road" || role === "park" || role === "marking";
+    const yTop = isSurface ? Math.min(H, customH) : Math.min(H, 1 + customH);
+    return { kind: "opaque", y1: yTop };
+  }
+
+  // Ограждающие стены шахт (вне внутреннего проёма) рисуются как обычные стены
+  if (role === "shaft") return { kind: "shaft_wall", y1: H };
+
+  // Ступени (например, ряды кресел в зале) получают объём, даже если указана роль floor
+  if (id.includes("stairs") && role !== "wall" && role !== "column") {
+    return { kind: "opaque", y1: Math.min(1.65, H) };
+  }
 
   if (role === "marking" || role === "rail" || role === "track" || id.includes("carpet") || id.includes("rail")) {
     return { kind: "opaque", y1: 1.06 };
   }
   if (role === "floor" || role === "road" || role === "park" || role === "roof" || role === "paving") {
     return { kind: "opaque", y1: 1 };
-  }
-  if (id.includes("door")) {
-    return { kind: "opaque", y1: Math.min(2.8, H) };
   }
   if (role === "tree" || id.includes("leaves")) {
     return { kind: "opaque", y1: Math.max(2, Math.min(H, 4)) };
@@ -212,14 +239,12 @@ function classifyBlock3D(entry, H) {
     return { kind: "opaque", y1: Math.max(H, 6) };
   }
 
-  // Явные роли мебели, декора, стоек, турникетов и транспорта
-  if (/(furniture|decor|prop|equip|interior|counter|table|desk|seat|bench|turnstile|barrier|train|metro|object|detail)/.test(role)) {
+  if (/(furniture|decor|prop|equip|interior|counter|table|desk|seat|bench|turnstile|barrier|train|metro|object|detail|podium)/.test(role)) {
     return { kind: "opaque", y1: Math.min(2, H) };
   }
 
-  // Невысокие ванильные блоки (если они не помечены как несущая стена или колонна)
   if (role !== "wall" && role !== "column") {
-    if (/(slab|stairs|pressure_plate|trapdoor)/.test(id)) {
+    if (/(slab|pressure_plate|trapdoor)/.test(id)) {
       return { kind: "opaque", y1: Math.min(1.5, H) };
     }
     if (/(fence|iron_bars|_bars|chest|barrel|bookshelf|lectern|crafting_table|furnace|anvil|hopper|cauldron|lantern|torch|bed|banner|wool|note_block|jukebox|loom|composter|flower|pot)/.test(id)) {
@@ -230,8 +255,8 @@ function classifyBlock3D(entry, H) {
   return { kind: "opaque", y1: H };
 }
 
-// 2D Greedy Meshing: объединяет соседние одинаковые блоки слоя в крупные прямоугольники
-function greedyMeshLayer(layer, dims, palette) {
+// 2D Greedy Meshing: склеивает одинаковые блоки (двери остаются 1×1 для точной ориентации)
+function greedyMeshLayer(layer, dims, palette, shaftInteriorMask) {
   const w = dims.x;
   const h = dims.z;
   const visited = new Uint8Array(w * h);
@@ -253,10 +278,23 @@ function greedyMeshLayer(layer, dims, palette) {
         continue;
       }
 
+      // Ячейки внутри проёма шахты заполнит детальная 3D-геометрия (лестница/лифт/эскалатор)
+      if (shaftInteriorMask[idx] && entry.role === "shaft") {
+        visited[idx] = 1;
+        continue;
+      }
+
+      if (isDoorEntry(entry)) {
+        visited[idx] = 1;
+        boxes.push({ x, z, bw: 1, bd: 1, key, entry });
+        continue;
+      }
+
       let bw = 1;
       while (x + bw < w) {
         const nIdx = z * w + (x + bw);
         if (visited[nIdx] || layer.grid[nIdx] !== key) break;
+        if (shaftInteriorMask[nIdx] && entry.role === "shaft") break;
         bw++;
       }
 
@@ -266,6 +304,7 @@ function greedyMeshLayer(layer, dims, palette) {
         for (let dx = 0; dx < bw; dx++) {
           const nIdx = rowOff + x + dx;
           if (visited[nIdx] || layer.grid[nIdx] !== key) break outer;
+          if (shaftInteriorMask[nIdx] && entry.role === "shaft") break outer;
         }
         bd++;
       }
@@ -289,6 +328,8 @@ function createGeoBuilder() {
 }
 
 function appendBox(buf, x0, y0, z0, x1, y1, z1, r, g, b) {
+  if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
+
   const topR = Math.min(1, r * 1.06);
   const topG = Math.min(1, g * 1.06);
   const topB = Math.min(1, b * 1.06);
@@ -322,6 +363,363 @@ function appendBox(buf, x0, y0, z0, x1, y1, z1, r, g, b) {
   pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, sideR, sideG, sideB);
 }
 
+// Детализированная 3D-дверь: порог, коробка, тонкое полотно, ручки и верхняя перемычка в цвет стены
+function appendDetailedDoor(opaqueBuf, x, z, H, layer, dims, palette, doorColor, lintelColor, dimFactor) {
+  const w = dims.x;
+  const h = dims.z;
+
+  const getEntry = (nx, nz) => {
+    if (nx < 0 || nz < 0 || nx >= w || nz >= h) return null;
+    const k = layer.grid[nz * w + nx];
+    return k && k !== "." ? palette[k] : null;
+  };
+
+  const eW = getEntry(x - 1, z);
+  const eE = getEntry(x + 1, z);
+  const eN = getEntry(x, z - 1);
+  const eS = getEntry(x, z + 1);
+
+  const scoreX = (isWallLikeEntry(eW) || isDoorEntry(eW) ? 1 : 0) + (isWallLikeEntry(eE) || isDoorEntry(eE) ? 1 : 0);
+  const scoreZ = (isWallLikeEntry(eN) || isDoorEntry(eN) ? 1 : 0) + (isWallLikeEntry(eS) || isDoorEntry(eS) ? 1 : 0);
+  const alongX = scoreX >= scoreZ;
+
+  const yBase = H >= 2 ? 1.0 : 0;
+  const doorTop = H >= 4 ? 3.0 : H >= 3 ? 2.65 : H;
+
+  const dr = doorColor.r;
+  const dg = doorColor.g;
+  const db = doorColor.b;
+  const fr = dr * 0.65;
+  const fg = dg * 0.65;
+  const fb = db * 0.65;
+  const thr = 0.45 * dimFactor;
+  const thg = 0.47 * dimFactor;
+  const thb = 0.50 * dimFactor;
+  const hr = 0.92 * dimFactor;
+  const hg = 0.78 * dimFactor;
+  const hb = 0.25 * dimFactor;
+
+  // Порог (плита пола под дверью)
+  if (yBase > 0) {
+    appendBox(opaqueBuf, x, 0, z, x + 1, yBase, z + 1, thr, thg, thb);
+  }
+
+  // Коробка, полотно и ручки с обеих сторон
+  if (alongX) {
+    // Косяки слева/справа и верхняя рама
+    appendBox(opaqueBuf, x, yBase, z + 0.08, x + 0.1, doorTop, z + 0.92, fr, fg, fb);
+    appendBox(opaqueBuf, x + 0.9, yBase, z + 0.08, x + 1, doorTop, z + 0.92, fr, fg, fb);
+    appendBox(opaqueBuf, x + 0.1, doorTop - 0.1, z + 0.08, x + 0.9, doorTop, z + 0.92, fr, fg, fb);
+    // Тонкое дверное полотно
+    appendBox(opaqueBuf, x + 0.1, yBase, z + 0.41, x + 0.9, doorTop - 0.1, z + 0.59, dr, dg, db);
+    // Филёнка (объёмный рельеф полотна)
+    if (doorTop - yBase >= 1.5) {
+      appendBox(opaqueBuf, x + 0.22, yBase + 0.25, z + 0.38, x + 0.78, yBase + 0.85, z + 0.62, dr * 0.86, dg * 0.86, db * 0.86);
+      appendBox(opaqueBuf, x + 0.22, yBase + 1.05, z + 0.38, x + 0.78, doorTop - 0.25, z + 0.62, dr * 0.86, dg * 0.86, db * 0.86);
+    }
+    // Ручка с обеих сторон
+    const hy = yBase + (doorTop - yBase) * 0.46;
+    appendBox(opaqueBuf, x + 0.72, hy - 0.05, z + 0.31, x + 0.84, hy + 0.05, z + 0.69, hr, hg, hb);
+  } else {
+    appendBox(opaqueBuf, x + 0.08, yBase, z, x + 0.92, doorTop, z + 0.1, fr, fg, fb);
+    appendBox(opaqueBuf, x + 0.08, yBase, z + 0.9, x + 0.92, doorTop, z + 1, fr, fg, fb);
+    appendBox(opaqueBuf, x + 0.08, doorTop - 0.1, z + 0.1, x + 0.92, doorTop, z + 0.9, fr, fg, fb);
+    appendBox(opaqueBuf, x + 0.41, yBase, z + 0.1, x + 0.59, doorTop - 0.1, z + 0.9, dr, dg, db);
+    if (doorTop - yBase >= 1.5) {
+      appendBox(opaqueBuf, x + 0.38, yBase + 0.25, z + 0.22, x + 0.62, yBase + 0.85, z + 0.78, dr * 0.86, dg * 0.86, db * 0.86);
+      appendBox(opaqueBuf, x + 0.38, yBase + 1.05, z + 0.22, x + 0.62, doorTop - 0.25, z + 0.78, dr * 0.86, dg * 0.86, db * 0.86);
+    }
+    const hy = yBase + (doorTop - yBase) * 0.46;
+    appendBox(opaqueBuf, x + 0.31, hy - 0.05, z + 0.72, x + 0.69, hy + 0.05, z + 0.84, hr, hg, hb);
+  }
+
+  // Верхняя перемычка стены над дверью до потолка этажа
+  if (H > doorTop + 0.02) {
+    appendBox(opaqueBuf, x, doorTop, z, x + 1, H, z + 1, lintelColor.r, lintelColor.g, lintelColor.b);
+  }
+}
+
+function detectShaftOpenSide(sh, layer, dims, palette) {
+  const w = dims.x;
+  const h = dims.z;
+
+  const isOpen = (x, z) => {
+    if (x < 0 || z < 0 || x >= w || z >= h) return false;
+    const k = layer.grid[z * w + x];
+    if (!k || k === ".") return true;
+    const e = palette[k];
+    if (!e) return true;
+    return e.role === "air" || e.role === "floor" || e.role === "road" || isDoorEntry(e);
+  };
+
+  let north = 0;
+  let south = 0;
+  let west = 0;
+  let east = 0;
+
+  for (let x = sh.x1; x <= sh.x2; x++) {
+    if (isOpen(x, sh.z1 - 1) || isOpen(x, sh.z1 - 2)) north++;
+    if (isOpen(x, sh.z2 + 1) || isOpen(x, sh.z2 + 2)) south++;
+  }
+  for (let z = sh.z1; z <= sh.z2; z++) {
+    if (isOpen(sh.x1 - 1, z) || isOpen(sh.x1 - 2, z)) west++;
+    if (isOpen(sh.x2 + 1, z) || isOpen(sh.x2 + 2, z)) east++;
+  }
+
+  const best = Math.max(north, south, west, east);
+  if (best === 0) return "south";
+  if (south === best) return "south";
+  if (north === best) return "north";
+  if (west === best) return "west";
+  return "east";
+}
+
+// Объёмная 3D-геометрия внутри шахт: лестницы, лифты, эскалаторы, пандусы
+function appendShaftDetail(opaqueBuf, glassBuf, sh, H, layer, dims, palette, dimFactor) {
+  const x0 = sh.x1;
+  const x1 = sh.x2 + 1;
+  const z0 = sh.z1;
+  const z1 = sh.z2 + 1;
+  const sw = x1 - x0;
+  const sd = z1 - z0;
+  const label = String(sh.label || "").toLowerCase();
+  const yBase = H >= 2 ? 1.0 : 0.0;
+  const yTop = H;
+  const rise = Math.max(0.5, yTop - yBase);
+
+  const c = (r, g, b) => [r * dimFactor, g * dimFactor, b * dimFactor];
+
+  // 1. ЭСКАЛАТОР
+  if (/(эскалатор|escalator)/.test(label)) {
+    const alongX = sw >= sd;
+    const len = alongX ? sw : sd;
+    const cross = alongX ? sd : sw;
+    const pad = Math.min(0.8, len * 0.18);
+    const runLen = Math.max(1, len - pad * 2);
+    const steps = Math.max(6, Math.round(rise * 2.5));
+
+    const [sr, sg, sb] = c(0.45, 0.49, 0.55);
+    const [dr, dg, db] = c(0.22, 0.25, 0.30);
+    const [br, bg, bb] = c(0.16, 0.18, 0.22);
+    const [gr, gg, gb] = c(0.55, 0.78, 0.90);
+
+    // Нижняя и верхняя площадки эскалатора
+    if (alongX) {
+      appendBox(opaqueBuf, x0, 0, z0, x0 + pad, yBase, z1, sr, sg, sb);
+      appendBox(opaqueBuf, x1 - pad, Math.max(0, yTop - 0.5), z0, x1, yTop, z1, sr, sg, sb);
+    } else {
+      appendBox(opaqueBuf, x0, 0, z0, x1, yBase, z0 + pad, sr, sg, sb);
+      appendBox(opaqueBuf, x0, Math.max(0, yTop - 0.5), z1 - pad, x1, yTop, z1, sr, sg, sb);
+    }
+
+    // Ступени и балюстрады
+    const lanes = cross >= 4 ? 2 : 1;
+    const dividers = lanes === 2 ? [0, 0.5, 1] : [0, 1];
+
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const sy1 = yBase + t1 * rise;
+      const sy0 = Math.max(0, sy1 - 0.55);
+
+      if (alongX) {
+        const sx0 = x0 + pad + t0 * runLen;
+        const sx1 = x0 + pad + t1 * runLen + 0.02;
+        appendBox(opaqueBuf, sx0, sy0, z0 + 0.15, sx1, sy1, z1 - 0.15, i % 2 === 0 ? sr : dr, i % 2 === 0 ? sg : dg, i % 2 === 0 ? sb : db);
+        dividers.forEach((f) => {
+          const cz = z0 + f * (sd - 0.22) + 0.11;
+          appendBox(glassBuf, sx0, sy1, cz - 0.06, sx1, sy1 + 0.78, cz + 0.06, gr, gg, gb);
+          appendBox(opaqueBuf, sx0, sy1 + 0.78, cz - 0.11, sx1, sy1 + 0.92, cz + 0.11, br, bg, bb);
+        });
+      } else {
+        const sz0 = z0 + pad + t0 * runLen;
+        const sz1 = z0 + pad + t1 * runLen + 0.02;
+        appendBox(opaqueBuf, x0 + 0.15, sy0, sz0, x1 - 0.15, sy1, sz1, i % 2 === 0 ? sr : dr, i % 2 === 0 ? sg : dg, i % 2 === 0 ? sb : db);
+        dividers.forEach((f) => {
+          const cx = x0 + f * (sw - 0.22) + 0.11;
+          appendBox(glassBuf, cx - 0.06, sy1, sz0, cx + 0.06, sy1 + 0.78, sz1, gr, gg, gb);
+          appendBox(opaqueBuf, cx - 0.11, sy1 + 0.78, sz0, cx + 0.11, sy1 + 0.92, sz1, br, bg, bb);
+        });
+      }
+    }
+    return;
+  }
+
+  // 2. РАМПА / ПАНДУС
+  if (/(рамп|пандус|въезд|выезд|ramp)/.test(label)) {
+    const alongX = sw >= sd;
+    const len = alongX ? sw : sd;
+    const cross = alongX ? sd : sw;
+    const segs = Math.max(8, Math.round(rise * 3));
+    const [ar, ag, ab] = c(0.32, 0.35, 0.40);
+    const [cr, cg, cb] = c(0.62, 0.65, 0.70);
+    const [yr, yg, yb] = c(0.92, 0.74, 0.14);
+
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const sy1 = yBase + t1 * rise;
+      const sy0 = Math.max(0, sy1 - 0.6);
+
+      if (alongX) {
+        const sx0 = x0 + t0 * len;
+        const sx1 = x0 + t1 * len + 0.02;
+        appendBox(opaqueBuf, sx0, sy0, z0, sx1, sy1, z1, ar, ag, ab);
+        appendBox(opaqueBuf, sx0, sy1, z0, sx1, sy1 + 0.35, z0 + 0.22, cr, cg, cb);
+        appendBox(opaqueBuf, sx0, sy1, z1 - 0.22, sx1, sy1 + 0.35, z1, cr, cg, cb);
+        if (cross >= 4 && i % 2 === 0) {
+          const midZ = (z0 + z1) / 2;
+          appendBox(opaqueBuf, sx0, sy1, midZ - 0.08, sx1, sy1 + 0.05, midZ + 0.08, yr, yg, yb);
+        }
+      } else {
+        const sz0 = z0 + t0 * len;
+        const sz1 = z0 + t1 * len + 0.02;
+        appendBox(opaqueBuf, x0, sy0, sz0, x1, sy1, sz1, ar, ag, ab);
+        appendBox(opaqueBuf, x0, sy1, sz0, x0 + 0.22, sy1 + 0.35, sz1, cr, cg, cb);
+        appendBox(opaqueBuf, x1 - 0.22, sy1, sz0, x1, sy1 + 0.35, sz1, cr, cg, cb);
+        if (cross >= 4 && i % 2 === 0) {
+          const midX = (x0 + x1) / 2;
+          appendBox(opaqueBuf, midX - 0.08, sy1, sz0, midX + 0.08, sy1 + 0.05, sz1, yr, yg, yb);
+        }
+      }
+    }
+    return;
+  }
+
+  // 3. ЛИФТ
+  if (/(лифт|lift|elev)/.test(label)) {
+    const openSide = detectShaftOpenSide(sh, layer, dims, palette);
+    const pad = Math.min(0.22, Math.min(sw, sd) * 0.14);
+    const cx0 = x0 + pad;
+    const cx1 = x1 - pad;
+    const cz0 = z0 + pad;
+    const cz1 = z1 - pad;
+    const cabY0 = yBase;
+    const cabY1 = Math.min(H - 0.25, yBase + Math.min(2.6, rise));
+    const midX = (x0 + x1) / 2;
+    const midZ = (z0 + z1) / 2;
+
+    const [floorR, floorG, floorB] = c(0.24, 0.27, 0.32);
+    const [cabR, cabG, cabB] = c(0.50, 0.54, 0.60);
+    const [doorR, doorG, doorB] = c(0.76, 0.80, 0.85);
+    const [railR, railG, railB] = c(0.28, 0.31, 0.36);
+    const [indR, indG, indB] = c(0.98, 0.78, 0.12);
+
+    // Основание шахты
+    appendBox(opaqueBuf, x0, 0, z0, x1, Math.min(0.95, yBase), z1, floorR, floorG, floorB);
+
+    // Стальные направляющие по всей высоте шахты
+    if (openSide === "north" || openSide === "south") {
+      appendBox(opaqueBuf, x0 + 0.04, 0, midZ - 0.1, x0 + 0.18, H, midZ + 0.1, railR, railG, railB);
+      appendBox(opaqueBuf, x1 - 0.18, 0, midZ - 0.1, x1 - 0.04, H, midZ + 0.1, railR, railG, railB);
+    } else {
+      appendBox(opaqueBuf, midX - 0.1, 0, z0 + 0.04, midX + 0.1, H, z0 + 0.18, railR, railG, railB);
+      appendBox(opaqueBuf, midX - 0.1, 0, z1 - 0.18, midX + 0.1, H, z1 - 0.04, railR, railG, railB);
+    }
+
+    // Кабина лифта
+    if (cabY1 > cabY0 + 0.3) {
+      appendBox(opaqueBuf, cx0, cabY0, cz0, cx1, cabY1, cz1, cabR, cabG, cabB);
+      // Тёмный пояс крыши кабины
+      appendBox(opaqueBuf, cx0 - 0.03, cabY1 - 0.18, cz0 - 0.03, cx1 + 0.03, cabY1, cz1 + 0.03, railR, railG, railB);
+
+      // Раздвижные стальные двери и индикатор этажа со стороны входа
+      const dTop = cabY1 - 0.32;
+      const dSpanX = (cx1 - cx0) * 0.36;
+      const dSpanZ = (cz1 - cz0) * 0.36;
+
+      if (openSide === "south") {
+        appendBox(opaqueBuf, midX - dSpanX, cabY0 + 0.05, cz1, midX - 0.04, dTop, cz1 + 0.08, doorR, doorG, doorB);
+        appendBox(opaqueBuf, midX + 0.04, cabY0 + 0.05, cz1, midX + dSpanX, dTop, cz1 + 0.08, doorR, doorG, doorB);
+        appendBox(opaqueBuf, midX - 0.25, dTop + 0.06, cz1, midX + 0.25, dTop + 0.2, cz1 + 0.1, indR, indG, indB);
+      } else if (openSide === "north") {
+        appendBox(opaqueBuf, midX - dSpanX, cabY0 + 0.05, cz0 - 0.08, midX - 0.04, dTop, cz0, doorR, doorG, doorB);
+        appendBox(opaqueBuf, midX + 0.04, cabY0 + 0.05, cz0 - 0.08, midX + dSpanX, dTop, cz0, doorR, doorG, doorB);
+        appendBox(opaqueBuf, midX - 0.25, dTop + 0.06, cz0 - 0.1, midX + 0.25, dTop + 0.2, cz0, indR, indG, indB);
+      } else if (openSide === "east") {
+        appendBox(opaqueBuf, cx1, cabY0 + 0.05, midZ - dSpanZ, cx1 + 0.08, dTop, midZ - 0.04, doorR, doorG, doorB);
+        appendBox(opaqueBuf, cx1, cabY0 + 0.05, midZ + 0.04, cx1 + 0.08, dTop, midZ + dSpanZ, doorR, doorG, doorB);
+        appendBox(opaqueBuf, cx1, dTop + 0.06, midZ - 0.25, cx1 + 0.1, dTop + 0.2, midZ + 0.25, indR, indG, indB);
+      } else {
+        appendBox(opaqueBuf, cx0 - 0.08, cabY0 + 0.05, midZ - dSpanZ, cx0, dTop, midZ - 0.04, doorR, doorG, doorB);
+        appendBox(opaqueBuf, cx0 - 0.08, cabY0 + 0.05, midZ + 0.04, cx0, dTop, midZ + dSpanZ, doorR, doorG, doorB);
+        appendBox(opaqueBuf, cx0 - 0.1, dTop + 0.06, midZ - 0.25, cx0, dTop + 0.2, midZ + 0.25, indR, indG, indB);
+      }
+
+      // Несущие тросы от крыши кабины вверх
+      if (H > cabY1 + 0.1) {
+        appendBox(opaqueBuf, midX - 0.16, cabY1, midZ - 0.04, midX - 0.08, H, midZ + 0.04, railR, railG, railB);
+        appendBox(opaqueBuf, midX + 0.08, cabY1, midZ - 0.04, midX + 0.16, H, midZ + 0.04, railR, railG, railB);
+      }
+    }
+    return;
+  }
+
+  // 4. ЛЕСТНИЦА (по умолчанию для всех остальных шахт)
+  const [stR, stG, stB] = c(0.68, 0.71, 0.75);
+  const [st2R, st2G, st2B] = c(0.58, 0.61, 0.66);
+  const [hrR, hrG, hrB] = c(0.26, 0.29, 0.34);
+
+  const drawFlightX = (fx0, fx1, fz0, fz1, y0, y1, reverse) => {
+    const steps = Math.max(4, Math.round(Math.abs(y1 - y0) * 2.2));
+    const dx = (fx1 - fx0) / steps;
+    for (let i = 0; i < steps; i++) {
+      const idx = reverse ? steps - 1 - i : i;
+      const sx0 = fx0 + idx * dx;
+      const sx1 = sx0 + dx + 0.01;
+      const sy1 = y0 + ((i + 1) / steps) * (y1 - y0);
+      const sy0 = Math.max(0, sy1 - 0.55);
+      const even = i % 2 === 0;
+      appendBox(opaqueBuf, sx0, sy0, fz0, sx1, sy1, fz1, even ? stR : st2R, even ? stG : st2G, even ? stB : st2B);
+    }
+  };
+
+  const drawFlightZ = (fx0, fx1, fz0, fz1, y0, y1, reverse) => {
+    const steps = Math.max(4, Math.round(Math.abs(y1 - y0) * 2.2));
+    const dz = (fz1 - fz0) / steps;
+    for (let i = 0; i < steps; i++) {
+      const idx = reverse ? steps - 1 - i : i;
+      const sz0 = fz0 + idx * dz;
+      const sz1 = sz0 + dz + 0.01;
+      const sy1 = y0 + ((i + 1) / steps) * (y1 - y0);
+      const sy0 = Math.max(0, sy1 - 0.55);
+      const even = i % 2 === 0;
+      appendBox(opaqueBuf, fx0, sy0, sz0, fx1, sy1, sz1, even ? stR : st2R, even ? stG : st2G, even ? stB : st2B);
+    }
+  };
+
+  if (sw >= 3 && sd >= 3) {
+    // Двухмаршевая П-образная лестница с промежуточной площадкой
+    const yMid = yBase + rise * 0.5;
+    if (sw >= sd) {
+      const landW = Math.min(1.3, sw * 0.32);
+      const midZ = (z0 + z1) / 2;
+      // Промежуточная площадка
+      appendBox(opaqueBuf, x1 - landW, Math.max(0, yMid - 0.35), z0, x1, yMid, z1, stR, stG, stB);
+      // 1-й марш вверх к площадке, 2-й марш обратно на следующий этаж
+      drawFlightX(x0, x1 - landW, z0, midZ - 0.1, yBase, yMid, false);
+      drawFlightX(x0, x1 - landW, midZ + 0.1, z1, yMid, yTop, true);
+      // Центральная перегородка/перила между маршами
+      appendBox(opaqueBuf, x0, yBase, midZ - 0.08, x1 - landW, yTop - 0.1, midZ + 0.08, hrR, hrG, hrB);
+    } else {
+      const landD = Math.min(1.3, sd * 0.32);
+      const midX = (x0 + x1) / 2;
+      appendBox(opaqueBuf, x0, Math.max(0, yMid - 0.35), z1 - landD, x1, yMid, z1, stR, stG, stB);
+      drawFlightZ(x0, midX - 0.1, z0, z1 - landD, yBase, yMid, false);
+      drawFlightZ(midX + 0.1, x1, z0, z1 - landD, yMid, yTop, true);
+      appendBox(opaqueBuf, midX - 0.08, yBase, z0, midX + 0.08, yTop - 0.1, z1 - landD, hrR, hrG, hrB);
+    }
+  } else if (sw >= sd) {
+    drawFlightX(x0, x1, z0 + 0.1, z1 - 0.1, yBase, yTop, false);
+    appendBox(opaqueBuf, x0, yBase, z0, x1, yBase + 0.9, z0 + 0.1, hrR, hrG, hrB);
+    appendBox(opaqueBuf, x0, yBase, z1 - 0.1, x1, yBase + 0.9, z1, hrR, hrG, hrB);
+  } else {
+    drawFlightZ(x0 + 0.1, x1 - 0.1, z0, z1, yBase, yTop, false);
+    appendBox(opaqueBuf, x0, yBase, z0, x0 + 0.1, yBase + 0.9, z1, hrR, hrG, hrB);
+    appendBox(opaqueBuf, x1 - 0.1, yBase, z0, x1, yBase + 0.9, z1, hrR, hrG, hrB);
+  }
+}
+
 function finalizeGeometry(THREE, buf) {
   if (buf.indices.length === 0) return null;
   const geo = new THREE.BufferGeometry();
@@ -331,6 +729,52 @@ function finalizeGeometry(THREE, buf) {
   geo.setIndex(new THREE.Uint32BufferAttribute(buf.indices, 1));
   geo.computeBoundingSphere();
   return geo;
+}
+
+function createLabelSprite(THREE, text, opts = {}) {
+  const {
+    color = "#E2E8F0",
+    bg = "rgba(21, 24, 31, 0.88)",
+    border = "#3A4252",
+    scale = 3.2
+  } = opts;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+
+  ctx.font = '700 44px "JetBrains Mono", monospace';
+  const tw = Math.min(220, ctx.measureText(text).width + 36);
+  const bx = (256 - tw) / 2;
+  const by = 14;
+  const bh = 68;
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(bx, by, tw, bh);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(bx, by, tw, bh);
+
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 128, 50);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false
+  });
+
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(scale * (256 / 96), scale, 1);
+  sprite.renderOrder = 10;
+  return sprite;
 }
 
 export async function createCad3DViewer(container, options = {}) {
@@ -345,7 +789,8 @@ export async function createCad3DViewer(container, options = {}) {
       <button type="button" class="cad3d-btn" data-c3d-slice="single">1 слой</button>
       <span class="cad3d-sep"></span>
       <button type="button" class="cad3d-btn" id="c3dBasementBtn" hidden>Подвал</button>
-      <button type="button" class="cad3d-btn cad3d-btn--crimson is-active" id="c3dShaftsBtn">Шахты</button>
+      <button type="button" class="cad3d-btn is-active" id="c3dGridBtn">Сетка 3D</button>
+      <button type="button" class="cad3d-btn cad3d-btn--crimson" id="c3dShaftsBtn">Шахты</button>
       <button type="button" class="cad3d-btn" id="c3dEdgesBtn">Контуры</button>
       <button type="button" class="cad3d-btn" id="c3dResetBtn">Сброс</button>
     </div>
@@ -363,6 +808,7 @@ export async function createCad3DViewer(container, options = {}) {
   const barEl = container.querySelector("#cad3dBar");
   const layerLabelEl = container.querySelector("#c3dLayerLabel");
   const basementBtn = container.querySelector("#c3dBasementBtn");
+  const gridBtn = container.querySelector("#c3dGridBtn");
   const shaftsBtn = container.querySelector("#c3dShaftsBtn");
   const edgesBtn = container.querySelector("#c3dEdgesBtn");
   const resetBtn = container.querySelector("#c3dResetBtn");
@@ -399,18 +845,18 @@ export async function createCad3DViewer(container, options = {}) {
   fillLight.position.set(-140, 120, -160);
   scene.add(fillLight);
 
-  // Общие материалы (не пересоздаются при обновлении сцены)
+  // Общие материалы
   const opaqueMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const glassMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.56,
     depthWrite: false
   });
   const shaftMat = new THREE.MeshBasicMaterial({
     color: 0xee225a,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.22,
     depthWrite: false
   });
   const edgeMat = new THREE.LineBasicMaterial({
@@ -420,6 +866,22 @@ export async function createCad3DViewer(container, options = {}) {
   });
   const basePlaneMat = new THREE.MeshBasicMaterial({ color: 0x15181f, side: THREE.DoubleSide });
   const baseGridMat = new THREE.LineBasicMaterial({ color: 0x3a4252 });
+  const rulerAxisMat = new THREE.LineBasicMaterial({ color: 0xffc400 });
+  const rulerMajorMat = new THREE.LineBasicMaterial({
+    color: 0x475569,
+    transparent: true,
+    opacity: 0.55
+  });
+  const rulerLevelMat = new THREE.LineBasicMaterial({
+    color: 0xffc400,
+    transparent: true,
+    opacity: 0.25
+  });
+
+  const SHARED_MATS = new Set([
+    opaqueMat, glassMat, shaftMat, edgeMat,
+    basePlaneMat, baseGridMat, rulerAxisMat, rulerMajorMat, rulerLevelMat
+  ]);
 
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
@@ -427,7 +889,11 @@ export async function createCad3DViewer(container, options = {}) {
   const baseGroup = new THREE.Group();
   scene.add(baseGroup);
 
+  const grid3dGroup = new THREE.Group();
+  scene.add(grid3dGroup);
+
   let groundPlaneMesh = null;
+  let gridBelowGroup = null;
 
   const viewState = {
     model: null,
@@ -436,7 +902,8 @@ export async function createCad3DViewer(container, options = {}) {
     sliceMode: "all", // "all" | "upto" | "single"
     hasBasement: false,
     showBasement: false,
-    showShafts: true,
+    showGrid3D: true,
+    showShafts: false,
     showEdges: false,
     visible: false,
     rafId: 0,
@@ -511,10 +978,18 @@ export async function createCad3DViewer(container, options = {}) {
 
   function disposeGroup(group) {
     const geos = new Set();
+    const mats = new Set();
+    const texs = new Set();
     group.traverse((obj) => {
       if (obj.geometry) geos.add(obj.geometry);
+      if (obj.material && !SHARED_MATS.has(obj.material)) {
+        mats.add(obj.material);
+        if (obj.material.map) texs.add(obj.material.map);
+      }
     });
     geos.forEach((g) => g.dispose());
+    texs.forEach((t) => t.dispose());
+    mats.forEach((m) => m.dispose());
     while (group.children.length > 0) {
       group.remove(group.children[0]);
     }
@@ -544,8 +1019,136 @@ export async function createCad3DViewer(container, options = {}) {
 
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const gridLines = new THREE.LineSegments(gridGeo, baseGridMat);
-    baseGroup.add(gridLines);
+    baseGroup.add(new THREE.LineSegments(gridGeo, baseGridMat));
+  }
+
+  // 3D-сетка и вертикальная шкала высот (X, Y, Z) в блоках
+  function build3DMeasurementGrid(w, h, basementDepth, aboveHeight) {
+    disposeGroup(grid3dGroup);
+
+    const aboveGroup = new THREE.Group();
+    gridBelowGroup = new THREE.Group();
+    grid3dGroup.add(aboveGroup);
+    grid3dGroup.add(gridBelowGroup);
+
+    const maxPlan = Math.max(w, h);
+    const planStep = maxPlan > 180 ? 25 : maxPlan > 80 ? 20 : maxPlan > 35 ? 10 : 5;
+    const yLabelStep = aboveHeight > 80 ? 10 : 5;
+    const spriteScale = Math.max(1.8, Math.min(5.2, maxPlan * 0.03));
+
+    const makeLines = (pts, mat) => {
+      if (pts.length === 0) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      return new THREE.LineSegments(geo, mat);
+    };
+
+    // 1. Вертикальная жёлтая ось Y в углу (-2, Y, -2) + деления каждого блока
+    const axisAbovePts = [-2, 0, -2, -2, aboveHeight, -2];
+    const gridAbovePts = [];
+    const levelAbovePts = [];
+
+    for (let y = 0; y <= aboveHeight; y++) {
+      const isMajor = y % 5 === 0 || y === aboveHeight;
+      const tick = isMajor ? 1.4 : 0.5;
+      axisAbovePts.push(-2, y, -2, -2 + tick, y, -2);
+      axisAbovePts.push(-2, y, -2, -2, y, -2 + tick);
+
+      if (y > 0 && y % yLabelStep === 0) {
+        // Задняя стеновая сетка по высоте на плоскостях X=0 и Z=0
+        gridAbovePts.push(0, y, 0, w, y, 0);
+        gridAbovePts.push(0, y, 0, 0, y, h);
+      }
+    }
+
+    // Вертикальные линии стеновой сетки по шагу planStep
+    for (let x = 0; x <= w; x += planStep) {
+      gridAbovePts.push(x, 0, 0, x, aboveHeight, 0);
+    }
+    gridAbovePts.push(w, 0, 0, w, aboveHeight, 0);
+    for (let z = 0; z <= h; z += planStep) {
+      gridAbovePts.push(0, 0, z, 0, aboveHeight, z);
+    }
+    gridAbovePts.push(0, 0, h, 0, aboveHeight, h);
+
+    // Линии границ слоёв (этажей)
+    viewState.layerEntries.forEach((entry) => {
+      if (entry.yEnd > 0) {
+        levelAbovePts.push(0, entry.yEnd, 0, w, entry.yEnd, 0);
+        levelAbovePts.push(0, entry.yEnd, 0, 0, entry.yEnd, h);
+      }
+    });
+
+    aboveGroup.add(makeLines(axisAbovePts, rulerAxisMat));
+    const gmAbove = makeLines(gridAbovePts, rulerMajorMat);
+    if (gmAbove) aboveGroup.add(gmAbove);
+    const lmAbove = makeLines(levelAbovePts, rulerLevelMat);
+    if (lmAbove) aboveGroup.add(lmAbove);
+
+    // Подписи высот Y (над землёй)
+    for (let y = 0; y <= aboveHeight; y += yLabelStep) {
+      const sp = createLabelSprite(THREE, `Y:${y}`, {
+        color: y === 0 ? "#FFC400" : "#E2E8F0",
+        border: y === 0 ? "#FFC400" : "#475569",
+        scale: spriteScale
+      });
+      sp.position.set(-2 - spriteScale * 1.4, y, -2);
+      aboveGroup.add(sp);
+    }
+    if (aboveHeight % yLabelStep !== 0) {
+      const spTop = createLabelSprite(THREE, `Y:${aboveHeight}`, {
+        color: "#FFC400",
+        border: "#FFC400",
+        scale: spriteScale
+      });
+      spTop.position.set(-2 - spriteScale * 1.4, aboveHeight, -2);
+      aboveGroup.add(spTop);
+    }
+
+    // Подписи координат X и Z по периметру земли Y=0
+    for (let x = planStep; x < w; x += planStep) {
+      const sp = createLabelSprite(THREE, `${x}`, { color: "#94A3B8", scale: spriteScale * 0.82 });
+      sp.position.set(x, 0.2, h + 3.2);
+      aboveGroup.add(sp);
+    }
+    const spXEnd = createLabelSprite(THREE, `X:${w}`, { color: "#FFC400", border: "#FFC400", scale: spriteScale * 0.92 });
+    spXEnd.position.set(w, 0.2, h + 3.6);
+    aboveGroup.add(spXEnd);
+
+    for (let z = planStep; z < h; z += planStep) {
+      const sp = createLabelSprite(THREE, `${z}`, { color: "#94A3B8", scale: spriteScale * 0.82 });
+      sp.position.set(w + 3.6, 0.2, z);
+      aboveGroup.add(sp);
+    }
+    const spZEnd = createLabelSprite(THREE, `Z:${h}`, { color: "#FFC400", border: "#FFC400", scale: spriteScale * 0.92 });
+    spZEnd.position.set(w + 4.0, 0.2, h);
+    aboveGroup.add(spZEnd);
+
+    // 2. Подземная часть шкалы Y (показывается только когда виден подвал)
+    if (basementDepth > 0) {
+      const axisBelowPts = [-2, 0, -2, -2, -basementDepth, -2];
+      const gridBelowPts = [];
+      for (let y = -1; y >= -basementDepth; y--) {
+        const isMajor = Math.abs(y) % 5 === 0 || y === -basementDepth;
+        const tick = isMajor ? 1.4 : 0.5;
+        axisBelowPts.push(-2, y, -2, -2 + tick, y, -2);
+        axisBelowPts.push(-2, y, -2, -2, y, -2 + tick);
+        if (Math.abs(y) % 5 === 0 || y === -basementDepth) {
+          gridBelowPts.push(0, y, 0, w, y, 0);
+          gridBelowPts.push(0, y, 0, 0, y, h);
+          const sp = createLabelSprite(THREE, `Y:${y}`, {
+            color: "#EE225A",
+            border: "#EE225A",
+            scale: spriteScale
+          });
+          sp.position.set(-2 - spriteScale * 1.4, y, -2);
+          gridBelowGroup.add(sp);
+        }
+      }
+      gridBelowGroup.add(makeLines(axisBelowPts, rulerAxisMat));
+      const gmBelow = makeLines(gridBelowPts, rulerMajorMat);
+      if (gmBelow) gridBelowGroup.add(gmBelow);
+    }
   }
 
   function ensureEdgesForAll() {
@@ -596,8 +1199,15 @@ export async function createCad3DViewer(container, options = {}) {
       groundPlaneMesh.visible = !anyBasementVisible;
     }
 
+    grid3dGroup.visible = viewState.showGrid3D;
+    if (gridBelowGroup) {
+      gridBelowGroup.visible = viewState.showGrid3D && anyBasementVisible;
+    }
+
     basementBtn.hidden = !viewState.hasBasement;
     basementBtn.classList.toggle("is-active", viewState.showBasement);
+    gridBtn.classList.toggle("is-active", viewState.showGrid3D);
+    shaftsBtn.classList.toggle("is-active", viewState.showShafts);
 
     const activeLayer = viewState.model.layers[activeIdx];
     if (activeLayer && activeEntry) {
@@ -614,9 +1224,11 @@ export async function createCad3DViewer(container, options = {}) {
 
     const dims = model.dimensions;
     const palette = model.palette;
+    const rawPalette = model.rawJson?.palette || {};
     const getColor = options.getBlockColorPair || (() => ({ base: "#8b929e" }));
     const tmpColor = new THREE.Color();
     const sillColor = new THREE.Color();
+    const lintelColor = new THREE.Color();
     const hlKey = viewState.highlightKey;
 
     let basementDepth = 0;
@@ -635,8 +1247,22 @@ export async function createCad3DViewer(container, options = {}) {
       const H = Math.max(1, layer.height || 1);
       const R = Math.max(1, layer.repeat || 1);
       const underground = isUndergroundLayer(layer);
-      const boxes = greedyMeshLayer(layer, dims, palette);
 
+      // Маска внутренних проёмов шахт (чтобы 3D-лестницы/лифты не перекрывались сплошным кубом)
+      const shaftInteriorMask = new Uint8Array(dims.x * dims.z);
+      if (Array.isArray(layer.shafts)) {
+        layer.shafts.forEach((sh) => {
+          for (let sz = sh.z1; sz <= sh.z2; sz++) {
+            for (let sx = sh.x1; sx <= sh.x2; sx++) {
+              if (sx >= 0 && sz >= 0 && sx < dims.x && sz < dims.z) {
+                shaftInteriorMask[sz * dims.x + sx] = 1;
+              }
+            }
+          }
+        });
+      }
+
+      const boxes = greedyMeshLayer(layer, dims, palette, shaftInteriorMask);
       const domWallBlock = getDominantWallBlock(layer, palette);
       const domWallHex = domWallBlock ? getColor(domWallBlock, "wall").base : "#b8b094";
 
@@ -644,21 +1270,41 @@ export async function createCad3DViewer(container, options = {}) {
       const glassBuf = createGeoBuilder();
       const shaftBuf = createGeoBuilder();
 
-      boxes.forEach(({ x, z, bw, bd, key, entry }) => {
-        const cls = classifyBlock3D(entry, H);
-
-        if (cls.kind === "shaft") {
-          appendBox(shaftBuf, x, 0, z, x + bw, H, z + bd, 0.93, 0.13, 0.35);
-          return;
+      const findNeighborWallHex = (x, z) => {
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dx, dz] of dirs) {
+          const nx = x + dx;
+          const nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= dims.x || nz >= dims.z) continue;
+          const nk = layer.grid[nz * dims.x + nx];
+          const ne = nk && nk !== "." ? palette[nk] : null;
+          if (ne && (ne.role === "wall" || ne.role === "partition" || ne.role === "column")) {
+            return getColor(ne.block, ne.role).base;
+          }
         }
+        return domWallHex;
+      };
+
+      boxes.forEach(({ x, z, bw, bd, key, entry }) => {
+        const rawEntry = rawPalette[key];
+        const cls = classifyBlock3D(entry, rawEntry, H);
+        const dimFactor = hlKey && key !== hlKey ? 0.28 : 1;
 
         if (hlKey && key === hlKey) {
           tmpColor.set("#FFC400");
+        } else if (cls.kind === "shaft_wall") {
+          tmpColor.set(getColor(entry.block, "wall").base);
+          tmpColor.multiplyScalar(dimFactor);
         } else {
           tmpColor.set(getColor(entry.block, entry.role).base);
-          if (hlKey && key !== hlKey) {
-            tmpColor.multiplyScalar(0.28);
-          }
+          tmpColor.multiplyScalar(dimFactor);
+        }
+
+        if (cls.kind === "door") {
+          lintelColor.set(findNeighborWallHex(x, z));
+          lintelColor.multiplyScalar(dimFactor);
+          appendDetailedDoor(opaqueBuf, x, z, H, layer, dims, palette, tmpColor, lintelColor, dimFactor);
+          return;
         }
 
         if (cls.kind === "water") {
@@ -667,7 +1313,6 @@ export async function createCad3DViewer(container, options = {}) {
         }
 
         if (cls.kind === "window") {
-          // Утапливаем стекло внутрь тонкой оси, чтобы на фасаде появилась глубина
           let gx0 = x;
           let gx1 = x + bw;
           let gz0 = z;
@@ -682,12 +1327,10 @@ export async function createCad3DViewer(container, options = {}) {
 
           if (H >= 3) {
             sillColor.set(domWallHex);
-            if (hlKey && key !== hlKey) sillColor.multiplyScalar(0.28);
+            sillColor.multiplyScalar(dimFactor);
 
             const sillH = 1;
             const lintelStart = H >= 4 ? H - 1 : H - 0.5;
-
-            // Подоконник и верхняя перемычка в цвет стен этажа
             appendBox(opaqueBuf, x, 0, z, x + bw, sillH, z + bd, sillColor.r, sillColor.g, sillColor.b);
             appendBox(opaqueBuf, x, lintelStart, z, x + bw, H, z + bd, sillColor.r, sillColor.g, sillColor.b);
             appendBox(glassBuf, gx0, sillH, gz0, gx1, lintelStart, gz1, tmpColor.r, tmpColor.g, tmpColor.b);
@@ -700,9 +1343,12 @@ export async function createCad3DViewer(container, options = {}) {
         appendBox(opaqueBuf, x, 0, z, x + bw, cls.y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
       });
 
+      // Объёмная начинка шахт (лестницы, лифты, эскалаторы, пандусы) + опциональная розовая подсветка
       if (Array.isArray(layer.shafts)) {
+        const shaftDim = hlKey ? 0.35 : 1;
         layer.shafts.forEach((sh) => {
-          appendBox(shaftBuf, sh.x1 + 0.04, 0, sh.z1 + 0.04, sh.x2 + 0.96, H, sh.z2 + 0.96, 0.93, 0.13, 0.35);
+          appendShaftDetail(opaqueBuf, glassBuf, sh, H, layer, dims, palette, shaftDim);
+          appendBox(shaftBuf, sh.x1 + 0.03, 0, sh.z1 + 0.03, sh.x2 + 0.97, H, sh.z2 + 0.97, 0.93, 0.13, 0.35);
         });
       }
 
@@ -750,6 +1396,7 @@ export async function createCad3DViewer(container, options = {}) {
 
     viewState.aboveGroundHeight = Math.max(1, currentY);
     buildBaseGrid(dims.x, dims.z);
+    build3DMeasurementGrid(dims.x, dims.z, basementDepth, viewState.aboveGroundHeight);
 
     if (viewState.showEdges) {
       ensureEdgesForAll();
@@ -888,9 +1535,13 @@ export async function createCad3DViewer(container, options = {}) {
     updateVisibility();
   });
 
+  gridBtn.addEventListener("click", () => {
+    viewState.showGrid3D = !viewState.showGrid3D;
+    updateVisibility();
+  });
+
   shaftsBtn.addEventListener("click", () => {
     viewState.showShafts = !viewState.showShafts;
-    shaftsBtn.classList.toggle("is-active", viewState.showShafts);
     updateVisibility();
   });
 
