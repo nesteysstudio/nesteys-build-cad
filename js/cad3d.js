@@ -1,7 +1,8 @@
 /* ==========================================================================
    Nesteys Build CAD — 3D-вьювер на Three.js (по текущим JSON Blueprint)
-   Greedy Meshing по слоям, срез по этажам, подсветка шахт и касания iOS
-   ========================================================================== */ 
+   Уровень земли (подвал ниже Y=0), окна с перемычками, высоты мебели,
+   Greedy Meshing, срез по этажам, подсветка шахт и касания iOS
+   ========================================================================== */
 
 const THREE_CDN_URL = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 
@@ -71,6 +72,9 @@ function injectStyles() {
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    .cad3d-btn[hidden] {
+      display: none;
     }
     .cad3d-btn:hover {
       border-color: #FFFFFF;
@@ -153,6 +157,77 @@ function injectStyles() {
     }
   `;
   document.head.appendChild(style);
+}
+
+function isUndergroundLayer(layer) {
+  const name = String(layer?.name || "").toLowerCase();
+  const id = String(layer?.id || "").toLowerCase();
+  if (/(?:^|[\s(])[-−]\d+/.test(name)) return true;
+  if (/(подзем|подвал|basement|underground)/.test(name)) return true;
+  if (/(basement|underground|podval|podzem|minus|sublevel|^b\d+$|^m\d+$)/.test(id)) return true;
+  return false;
+}
+
+function getDominantWallBlock(layer, palette) {
+  const counts = new Map();
+  for (let i = 0; i < layer.grid.length; i++) {
+    const key = layer.grid[i];
+    if (!key || key === ".") continue;
+    const entry = palette[key];
+    if (!entry || entry.role !== "wall") continue;
+    counts.set(entry.block, (counts.get(entry.block) || 0) + 1);
+  }
+  let bestBlock = null;
+  let bestCount = 0;
+  counts.forEach((cnt, blk) => {
+    if (cnt > bestCount) {
+      bestCount = cnt;
+      bestBlock = blk;
+    }
+  });
+  return bestBlock;
+}
+
+function classifyBlock3D(entry, H) {
+  const role = String(entry.role || "").toLowerCase();
+  const id = String(entry.block || "").toLowerCase();
+
+  if (role === "shaft") return { kind: "shaft", y1: H };
+  if (role === "water" || id.includes("water")) return { kind: "water", y1: 0.85 };
+  if (role === "glass" || id.includes("glass")) return { kind: "window", y1: H };
+
+  if (role === "marking" || role === "rail" || role === "track" || id.includes("carpet") || id.includes("rail")) {
+    return { kind: "opaque", y1: 1.06 };
+  }
+  if (role === "floor" || role === "road" || role === "park" || role === "roof" || role === "paving") {
+    return { kind: "opaque", y1: 1 };
+  }
+  if (id.includes("door")) {
+    return { kind: "opaque", y1: Math.min(2.8, H) };
+  }
+  if (role === "tree" || id.includes("leaves")) {
+    return { kind: "opaque", y1: Math.max(2, Math.min(H, 4)) };
+  }
+  if (role === "building") {
+    return { kind: "opaque", y1: Math.max(H, 6) };
+  }
+
+  // Явные роли мебели, декора, стоек, турникетов и транспорта
+  if (/(furniture|decor|prop|equip|interior|counter|table|desk|seat|bench|turnstile|barrier|train|metro|object|detail)/.test(role)) {
+    return { kind: "opaque", y1: Math.min(2, H) };
+  }
+
+  // Невысокие ванильные блоки (если они не помечены как несущая стена или колонна)
+  if (role !== "wall" && role !== "column") {
+    if (/(slab|stairs|pressure_plate|trapdoor)/.test(id)) {
+      return { kind: "opaque", y1: Math.min(1.5, H) };
+    }
+    if (/(fence|iron_bars|_bars|chest|barrel|bookshelf|lectern|crafting_table|furnace|anvil|hopper|cauldron|lantern|torch|bed|banner|wool|note_block|jukebox|loom|composter|flower|pot)/.test(id)) {
+      return { kind: "opaque", y1: Math.min(2, H) };
+    }
+  }
+
+  return { kind: "opaque", y1: H };
 }
 
 // 2D Greedy Meshing: объединяет соседние одинаковые блоки слоя в крупные прямоугольники
@@ -239,17 +314,11 @@ function appendBox(buf, x0, y0, z0, x1, y1, z1, r, g, b) {
     buf.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
 
-  // +Y (верх)
   pushQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, topR, topG, topB);
-  // -Y (низ)
   pushQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, botR, botG, botB);
-  // +Z (юг)
   pushQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, r, g, b);
-  // -Z (север)
   pushQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, r, g, b);
-  // +X (восток)
   pushQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, sideR, sideG, sideB);
-  // -X (запад)
   pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, sideR, sideG, sideB);
 }
 
@@ -275,6 +344,7 @@ export async function createCad3DViewer(container, options = {}) {
       <button type="button" class="cad3d-btn" data-c3d-slice="upto">До слоя</button>
       <button type="button" class="cad3d-btn" data-c3d-slice="single">1 слой</button>
       <span class="cad3d-sep"></span>
+      <button type="button" class="cad3d-btn" id="c3dBasementBtn" hidden>Подвал</button>
       <button type="button" class="cad3d-btn cad3d-btn--crimson is-active" id="c3dShaftsBtn">Шахты</button>
       <button type="button" class="cad3d-btn" id="c3dEdgesBtn">Контуры</button>
       <button type="button" class="cad3d-btn" id="c3dResetBtn">Сброс</button>
@@ -292,7 +362,7 @@ export async function createCad3DViewer(container, options = {}) {
   const loadingEl = container.querySelector("#cad3dLoading");
   const barEl = container.querySelector("#cad3dBar");
   const layerLabelEl = container.querySelector("#c3dLayerLabel");
-  const metaEl = container.querySelector("#c3dMeta");
+  const basementBtn = container.querySelector("#c3dBasementBtn");
   const shaftsBtn = container.querySelector("#c3dShaftsBtn");
   const edgesBtn = container.querySelector("#c3dEdgesBtn");
   const resetBtn = container.querySelector("#c3dResetBtn");
@@ -318,7 +388,6 @@ export async function createCad3DViewer(container, options = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 4000);
 
-  // Освещение: мягкий верх/низ + два направленных источника для чётких граней
   const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x334155, 0.85);
   scene.add(hemiLight);
 
@@ -330,18 +399,18 @@ export async function createCad3DViewer(container, options = {}) {
   fillLight.position.set(-140, 120, -160);
   scene.add(fillLight);
 
-  // Материалы
+  // Общие материалы (не пересоздаются при обновлении сцены)
   const opaqueMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const glassMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.58,
     depthWrite: false
   });
   const shaftMat = new THREE.MeshBasicMaterial({
     color: 0xee225a,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.28,
     depthWrite: false
   });
   const edgeMat = new THREE.LineBasicMaterial({
@@ -349,6 +418,8 @@ export async function createCad3DViewer(container, options = {}) {
     transparent: true,
     opacity: 0.42
   });
+  const basePlaneMat = new THREE.MeshBasicMaterial({ color: 0x15181f, side: THREE.DoubleSide });
+  const baseGridMat = new THREE.LineBasicMaterial({ color: 0x3a4252 });
 
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
@@ -356,20 +427,24 @@ export async function createCad3DViewer(container, options = {}) {
   const baseGroup = new THREE.Group();
   scene.add(baseGroup);
 
+  let groundPlaneMesh = null;
+
   const viewState = {
     model: null,
     activeLayerIdx: 0,
     highlightKey: null,
     sliceMode: "all", // "all" | "upto" | "single"
+    hasBasement: false,
+    showBasement: false,
     showShafts: true,
     showEdges: false,
     visible: false,
     rafId: 0,
-    layerEntries: [], // { layerIdx, yStart, yEnd, meshes, shaftMeshes, edgeMeshes, opaqueGeo }
-    totalHeight: 10
+    layerEntries: [],
+    basementDepth: 0,
+    aboveGroundHeight: 10
   };
 
-  // Сферическая камера (орбита + панорамирование + pinch-zoom)
   const cam = {
     target: new THREE.Vector3(20, 10, 20),
     desiredTarget: new THREE.Vector3(20, 10, 20),
@@ -402,8 +477,10 @@ export async function createCad3DViewer(container, options = {}) {
   function resetCamera(immediate = false) {
     if (!viewState.model) return;
     const { x: w, z: h } = viewState.model.dimensions;
-    const totalH = viewState.totalHeight;
-    const diag = Math.hypot(w, h, totalH);
+    const yMin = viewState.hasBasement && viewState.showBasement ? -viewState.basementDepth : 0;
+    const yMax = Math.max(1, viewState.aboveGroundHeight);
+    const spanY = Math.max(1, yMax - yMin);
+    const diag = Math.hypot(w, h, spanY);
 
     cam.minRadius = Math.max(6, diag * 0.04);
     cam.maxRadius = Math.max(300, diag * 3.8);
@@ -411,7 +488,7 @@ export async function createCad3DViewer(container, options = {}) {
     camera.far = Math.max(2000, diag * 8);
     camera.updateProjectionMatrix();
 
-    cam.desiredTarget.set(w / 2, totalH * 0.42, h / 2);
+    cam.desiredTarget.set(w / 2, yMin + spanY * 0.42, h / 2);
     cam.desiredTheta = Math.PI * 0.24;
     cam.desiredPhi = Math.PI * 0.33;
     cam.desiredRadius = Math.max(28, diag * 0.92);
@@ -446,31 +523,28 @@ export async function createCad3DViewer(container, options = {}) {
   function buildBaseGrid(w, h) {
     disposeGroup(baseGroup);
 
-    // Подложка под чертёж
     const planeGeo = new THREE.PlaneGeometry(w, h);
-    const planeMat = new THREE.MeshBasicMaterial({ color: 0x15181f, side: THREE.DoubleSide });
-    const plane = new THREE.Mesh(planeGeo, planeMat);
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.set(w / 2, -0.08, h / 2);
-    baseGroup.add(plane);
+    groundPlaneMesh = new THREE.Mesh(planeGeo, basePlaneMat);
+    groundPlaneMesh.rotation.x = -Math.PI / 2;
+    groundPlaneMesh.position.set(w / 2, -0.08, h / 2);
+    baseGroup.add(groundPlaneMesh);
 
-    // Сетка по шагу 5 или 10 блоков + рамка
     const step = Math.max(w, h) > 160 ? 20 : Math.max(w, h) > 60 ? 10 : 5;
     const pts = [];
     for (let x = 0; x <= w; x += step) {
-      pts.push(x, -0.04, 0, x, -0.04, h);
+      pts.push(x, -0.02, 0, x, -0.02, h);
     }
     for (let z = 0; z <= h; z += step) {
-      pts.push(0, -0.04, z, w, -0.04, z);
+      pts.push(0, -0.02, z, w, -0.02, z);
     }
-    pts.push(0, -0.03, 0, w, -0.03, 0);
-    pts.push(w, -0.03, 0, w, -0.03, h);
-    pts.push(w, -0.03, h, 0, -0.03, h);
-    pts.push(0, -0.03, h, 0, -0.03, 0);
+    pts.push(0, -0.01, 0, w, -0.01, 0);
+    pts.push(w, -0.01, 0, w, -0.01, h);
+    pts.push(w, -0.01, h, 0, -0.01, h);
+    pts.push(0, -0.01, h, 0, -0.01, 0);
 
     const gridGeo = new THREE.BufferGeometry();
     gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const gridLines = new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0x3a4252 }));
+    const gridLines = new THREE.LineSegments(gridGeo, baseGridMat);
     baseGroup.add(gridLines);
   }
 
@@ -490,14 +564,23 @@ export async function createCad3DViewer(container, options = {}) {
   function updateVisibility() {
     if (!viewState.model) return;
     const activeIdx = viewState.activeLayerIdx;
+    const activeEntry = viewState.layerEntries[activeIdx];
+    const activeIsUnderground = Boolean(activeEntry?.isUnderground);
+
+    let anyBasementVisible = false;
 
     viewState.layerEntries.forEach((entry) => {
       let show = true;
-      if (viewState.sliceMode === "upto") {
-        show = entry.layerIdx <= activeIdx;
-      } else if (viewState.sliceMode === "single") {
+      if (viewState.sliceMode === "single") {
         show = entry.layerIdx === activeIdx;
+      } else if (viewState.sliceMode === "upto") {
+        show = entry.layerIdx <= activeIdx && (activeIsUnderground || !entry.isUnderground || viewState.showBasement);
+      } else {
+        show = !entry.isUnderground || viewState.showBasement;
       }
+
+      if (show && entry.isUnderground) anyBasementVisible = true;
+
       entry.sliceGroups.forEach((sg) => {
         sg.visible = show;
       });
@@ -509,8 +592,14 @@ export async function createCad3DViewer(container, options = {}) {
       });
     });
 
+    if (groundPlaneMesh) {
+      groundPlaneMesh.visible = !anyBasementVisible;
+    }
+
+    basementBtn.hidden = !viewState.hasBasement;
+    basementBtn.classList.toggle("is-active", viewState.showBasement);
+
     const activeLayer = viewState.model.layers[activeIdx];
-    const activeEntry = viewState.layerEntries[activeIdx];
     if (activeLayer && activeEntry) {
       layerLabelEl.textContent = `${activeLayer.name} (H:${activeLayer.height}×${activeLayer.repeat} · Y:${activeEntry.yStart}..${activeEntry.yEnd})`;
     }
@@ -527,24 +616,38 @@ export async function createCad3DViewer(container, options = {}) {
     const palette = model.palette;
     const getColor = options.getBlockColorPair || (() => ({ base: "#8b929e" }));
     const tmpColor = new THREE.Color();
+    const sillColor = new THREE.Color();
     const hlKey = viewState.highlightKey;
 
-    let currentY = 0;
+    let basementDepth = 0;
+    model.layers.forEach((layer) => {
+      if (isUndergroundLayer(layer)) {
+        basementDepth += Math.max(1, layer.height || 1) * Math.max(1, layer.repeat || 1);
+      }
+    });
+
+    viewState.basementDepth = basementDepth;
+    viewState.hasBasement = basementDepth > 0;
+
+    let currentY = -basementDepth;
 
     model.layers.forEach((layer, layerIdx) => {
       const H = Math.max(1, layer.height || 1);
       const R = Math.max(1, layer.repeat || 1);
+      const underground = isUndergroundLayer(layer);
       const boxes = greedyMeshLayer(layer, dims, palette);
+
+      const domWallBlock = getDominantWallBlock(layer, palette);
+      const domWallHex = domWallBlock ? getColor(domWallBlock, "wall").base : "#b8b094";
 
       const opaqueBuf = createGeoBuilder();
       const glassBuf = createGeoBuilder();
       const shaftBuf = createGeoBuilder();
 
       boxes.forEach(({ x, z, bw, bd, key, entry }) => {
-        const role = entry.role;
-        const blockId = String(entry.block || "").toLowerCase();
+        const cls = classifyBlock3D(entry, H);
 
-        if (role === "shaft") {
+        if (cls.kind === "shaft") {
           appendBox(shaftBuf, x, 0, z, x + bw, H, z + bd, 0.93, 0.13, 0.35);
           return;
         }
@@ -552,40 +655,51 @@ export async function createCad3DViewer(container, options = {}) {
         if (hlKey && key === hlKey) {
           tmpColor.set("#FFC400");
         } else {
-          tmpColor.set(getColor(entry.block, role).base);
+          tmpColor.set(getColor(entry.block, entry.role).base);
           if (hlKey && key !== hlKey) {
             tmpColor.multiplyScalar(0.28);
           }
         }
 
-        let y0 = 0;
-        let y1 = H;
-
-        if (role === "water" || blockId.includes("water")) {
-          y1 = 0.85;
-          appendBox(glassBuf, x, y0, z, x + bw, y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
+        if (cls.kind === "water") {
+          appendBox(glassBuf, x, 0, z, x + bw, cls.y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
           return;
         }
-        if (role === "marking") {
-          y1 = 1.03;
-        } else if (role === "floor" || role === "road" || role === "park") {
-          y1 = 1;
-        } else if (blockId.includes("door")) {
-          y1 = Math.min(2, H);
-        } else if (role === "tree") {
-          y1 = Math.max(2, Math.min(H, 4));
-        } else if (role === "building") {
-          y1 = Math.max(H, 6);
+
+        if (cls.kind === "window") {
+          // Утапливаем стекло внутрь тонкой оси, чтобы на фасаде появилась глубина
+          let gx0 = x;
+          let gx1 = x + bw;
+          let gz0 = z;
+          let gz1 = z + bd;
+          if (bw === 1 && bd >= 1) {
+            gx0 = x + 0.18;
+            gx1 = x + 0.82;
+          } else if (bd === 1 && bw > 1) {
+            gz0 = z + 0.18;
+            gz1 = z + 0.82;
+          }
+
+          if (H >= 3) {
+            sillColor.set(domWallHex);
+            if (hlKey && key !== hlKey) sillColor.multiplyScalar(0.28);
+
+            const sillH = 1;
+            const lintelStart = H >= 4 ? H - 1 : H - 0.5;
+
+            // Подоконник и верхняя перемычка в цвет стен этажа
+            appendBox(opaqueBuf, x, 0, z, x + bw, sillH, z + bd, sillColor.r, sillColor.g, sillColor.b);
+            appendBox(opaqueBuf, x, lintelStart, z, x + bw, H, z + bd, sillColor.r, sillColor.g, sillColor.b);
+            appendBox(glassBuf, gx0, sillH, gz0, gx1, lintelStart, gz1, tmpColor.r, tmpColor.g, tmpColor.b);
+          } else {
+            appendBox(glassBuf, gx0, 0, gz0, gx1, H, gz1, tmpColor.r, tmpColor.g, tmpColor.b);
+          }
+          return;
         }
 
-        if (role === "glass" || blockId.includes("glass")) {
-          appendBox(glassBuf, x, y0, z, x + bw, y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
-        } else {
-          appendBox(opaqueBuf, x, y0, z, x + bw, y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
-        }
+        appendBox(opaqueBuf, x, 0, z, x + bw, cls.y1, z + bd, tmpColor.r, tmpColor.g, tmpColor.b);
       });
 
-      // Добавляем объёмы шахт (лифты/лестницы) из layer.shafts
       if (Array.isArray(layer.shafts)) {
         layer.shafts.forEach((sh) => {
           appendBox(shaftBuf, sh.x1 + 0.04, 0, sh.z1 + 0.04, sh.x2 + 0.96, H, sh.z2 + 0.96, 0.93, 0.13, 0.35);
@@ -624,6 +738,7 @@ export async function createCad3DViewer(container, options = {}) {
 
       viewState.layerEntries.push({
         layerIdx,
+        isUnderground: underground,
         yStart,
         yEnd: currentY,
         sliceGroups,
@@ -633,7 +748,7 @@ export async function createCad3DViewer(container, options = {}) {
       });
     });
 
-    viewState.totalHeight = Math.max(1, currentY);
+    viewState.aboveGroundHeight = Math.max(1, currentY);
     buildBaseGrid(dims.x, dims.z);
 
     if (viewState.showEdges) {
@@ -665,9 +780,8 @@ export async function createCad3DViewer(container, options = {}) {
     renderer.render(scene, camera);
   }
 
-  // Взаимодействие с мышью и тачскрином iPhone
   const dom = renderer.domElement;
-  let dragMode = null; // "orbit" | "pan"
+  let dragMode = null;
   let prevX = 0;
   let prevY = 0;
   let pinchDist = 0;
@@ -759,7 +873,6 @@ export async function createCad3DViewer(container, options = {}) {
     pinchDist = 0;
   });
 
-  // Кнопки панели 3D
   barEl.querySelectorAll("[data-c3d-slice]").forEach((btn) => {
     btn.addEventListener("click", () => {
       viewState.sliceMode = btn.dataset.c3dSlice;
@@ -768,6 +881,11 @@ export async function createCad3DViewer(container, options = {}) {
       );
       updateVisibility();
     });
+  });
+
+  basementBtn.addEventListener("click", () => {
+    viewState.showBasement = !viewState.showBasement;
+    updateVisibility();
   });
 
   shaftsBtn.addEventListener("click", () => {
