@@ -1,7 +1,7 @@
 /* ==========================================================================
    Nesteys Build CAD — Парсер JSON Blueprint v1.0
-   Поддержка: многофайловые includes + rect, wall, line, column, shaft,
-   point, repeat + макросы rooms_row, parking_row, zebra
+   Поддержка: многофайловые includes + защита каркаса/шахт от заливки полом +
+   rect, wall, line, column, shaft, point, repeat + rooms_row, parking_row, zebra
    ========================================================================== */
 
 (function () {
@@ -58,6 +58,10 @@
     ]
   };
 
+  const FLOOR_ROLES = new Set(["floor", "road", "marking", "park", "water"]);
+  const PROTECTED_ROLES = new Set(["wall", "column", "glass", "shaft"]);
+  const CORE_PROTECTED_ROLES = new Set(["column", "shaft"]);
+
   function toInt(val, fallback = 0) {
     const n = Math.round(Number(val));
     return Number.isFinite(n) ? n : fallback;
@@ -67,7 +71,7 @@
     return x >= 0 && z >= 0 && x < w && z < h;
   }
 
-  function drawLine(setCell, x1, z1, x2, z2, key) {
+  function drawLine(setCell, x1, z1, x2, z2, key, protectMode = "none") {
     let cx = x1;
     let cz = z1;
     const dx = Math.abs(x2 - x1);
@@ -77,7 +81,7 @@
     let err = dx - dz;
 
     while (true) {
-      setCell(cx, cz, key);
+      setCell(cx, cz, key, protectMode);
       if (cx === x2 && cz === z2) break;
       const e2 = err * 2;
       if (e2 > -dz) {
@@ -153,6 +157,7 @@
     const w = dims.x;
     const h = dims.z;
     const grid = new Array(w * h).fill(".");
+    const shaftMask = new Uint8Array(w * h);
     const shafts = [];
 
     const resolveKey = (k) => {
@@ -165,17 +170,28 @@
       return str;
     };
 
-    const setCell = (x, z, key) => {
-      if (inBounds(x, z, w, h)) {
-        grid[z * w + x] = key;
-      } else {
+    const isFloorKey = (key) => FLOOR_ROLES.has(palette[key]?.role);
+
+    // protectMode: "none" | "structural" (стены, колонны, окна, шахты) | "core" (колонны и шахты)
+    const setCell = (x, z, key, protectMode = "none") => {
+      if (!inBounds(x, z, w, h)) {
         warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: координаты (${x}, ${z}) вне поля ${w}×${h}`);
+        return;
       }
+      const idx = z * w + x;
+      if (protectMode !== "none") {
+        if (shaftMask[idx]) return;
+        const curRole = palette[grid[idx]]?.role;
+        if (protectMode === "structural" && PROTECTED_ROLES.has(curRole)) return;
+        if (protectMode === "core" && CORE_PROTECTED_ROLES.has(curRole)) return;
+      }
+      grid[idx] = key;
     };
 
     const applyCommand = (cmd, depth = 0) => {
       if (!cmd || typeof cmd !== "object") return;
       const op = String(cmd.op || "").toLowerCase();
+      const force = Boolean(cmd.force);
 
       if (op === "repeat") {
         if (depth >= 3) {
@@ -211,31 +227,34 @@
         const winKey = cmd.windowBlock ? resolveKey(cmd.windowBlock) : null;
         const winSide = String(cmd.windowSide || "").toLowerCase();
 
+        const wallProtect = force || PROTECTED_ROLES.has(palette[wallKey]?.role) ? "none" : "structural";
+        const openingProtect = force ? "none" : "core";
+
         // Внешний контур блока кабинетов
         for (let x = x1; x <= x2; x++) {
-          setCell(x, z1, wallKey);
-          setCell(x, z2, wallKey);
+          setCell(x, z1, wallKey, wallProtect);
+          setCell(x, z2, wallKey, wallProtect);
         }
         for (let z = z1; z <= z2; z++) {
-          setCell(x1, z, wallKey);
-          setCell(x2, z, wallKey);
+          setCell(x1, z, wallKey, wallProtect);
+          setCell(x2, z, wallKey, wallProtect);
         }
 
         if (axis === "x") {
           for (let rx = x1; rx < x2; rx += step) {
             const nextX = Math.min(x2, rx + step);
             if (nextX < x2) {
-              for (let z = z1; z <= z2; z++) setCell(nextX, z, wallKey);
+              for (let z = z1; z <= z2; z++) setCell(nextX, z, wallKey, wallProtect);
             }
             const midX = Math.floor((rx + nextX) / 2);
-            if (doorSide === "north") setCell(midX, z1, doorKey);
-            else if (doorSide === "south") setCell(midX, z2, doorKey);
+            if (doorSide === "north") setCell(midX, z1, doorKey, openingProtect);
+            else if (doorSide === "south") setCell(midX, z2, doorKey, openingProtect);
 
             if (winKey) {
               const wz = winSide === "north" ? z1 : winSide === "south" ? z2 : -1;
               if (wz >= 0) {
-                setCell(midX, wz, winKey);
-                if (nextX - rx >= 5) setCell(midX + 1, wz, winKey);
+                setCell(midX, wz, winKey, openingProtect);
+                if (nextX - rx >= 5) setCell(midX + 1, wz, winKey, openingProtect);
               }
             }
           }
@@ -243,17 +262,17 @@
           for (let rz = z1; rz < z2; rz += step) {
             const nextZ = Math.min(z2, rz + step);
             if (nextZ < z2) {
-              for (let x = x1; x <= x2; x++) setCell(x, nextZ, wallKey);
+              for (let x = x1; x <= x2; x++) setCell(x, nextZ, wallKey, wallProtect);
             }
             const midZ = Math.floor((rz + nextZ) / 2);
-            if (doorSide === "west") setCell(x1, midZ, doorKey);
-            else if (doorSide === "east") setCell(x2, midZ, doorKey);
+            if (doorSide === "west") setCell(x1, midZ, doorKey, openingProtect);
+            else if (doorSide === "east") setCell(x2, midZ, doorKey, openingProtect);
 
             if (winKey) {
               const wx = winSide === "west" ? x1 : winSide === "east" ? x2 : -1;
               if (wx >= 0) {
-                setCell(wx, midZ, winKey);
-                if (nextZ - rz >= 5) setCell(wx, midZ + 1, winKey);
+                setCell(wx, midZ, winKey, openingProtect);
+                if (nextZ - rz >= 5) setCell(wx, midZ + 1, winKey, openingProtect);
               }
             }
           }
@@ -271,23 +290,25 @@
         const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
         const lineKey = resolveKey(cmd.lineBlock || cmd.block || "M");
         const fillKey = cmd.fillBlock ? resolveKey(cmd.fillBlock) : null;
+        const lineProtect = !force && isFloorKey(lineKey) ? "structural" : "none";
+        const fillProtect = fillKey && !force && isFloorKey(fillKey) ? "structural" : "none";
 
         if (fillKey) {
           for (let z = z1; z <= z2; z++) {
-            for (let x = x1; x <= x2; x++) setCell(x, z, fillKey);
+            for (let x = x1; x <= x2; x++) setCell(x, z, fillKey, fillProtect);
           }
         }
 
         if (axis === "x") {
           for (let x = x1; x <= x2; x += step) {
-            for (let z = z1; z <= z2; z++) setCell(x, z, lineKey);
+            for (let z = z1; z <= z2; z++) setCell(x, z, lineKey, lineProtect);
           }
-          for (let z = z1; z <= z2; z++) setCell(x2, z, lineKey);
+          for (let z = z1; z <= z2; z++) setCell(x2, z, lineKey, lineProtect);
         } else {
           for (let z = z1; z <= z2; z += step) {
-            for (let x = x1; x <= x2; x++) setCell(x, z, lineKey);
+            for (let x = x1; x <= x2; x++) setCell(x, z, lineKey, lineProtect);
           }
-          for (let x = x1; x <= x2; x++) setCell(x, z2, lineKey);
+          for (let x = x1; x <= x2; x++) setCell(x, z2, lineKey, lineProtect);
         }
         return;
       }
@@ -300,17 +321,19 @@
         const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
         const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
         const key = resolveKey(cmd.block || "M");
+        const protectMode = !force && isFloorKey(key) ? "structural" : "none";
 
         for (let z = z1; z <= z2; z++) {
           for (let x = x1; x <= x2; x++) {
             const stripe = axis === "x" ? ((z - z1) % 2 === 0) : ((x - x1) % 2 === 0);
-            if (stripe) setCell(x, z, key);
+            if (stripe) setCell(x, z, key, protectMode);
           }
         }
         return;
       }
 
       const key = resolveKey(cmd.block);
+      const floorProtect = !force && isFloorKey(key) ? "structural" : "none";
 
       if (op === "rect") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
@@ -322,19 +345,19 @@
         for (let z = z1; z <= z2; z++) {
           for (let x = x1; x <= x2; x++) {
             if (fill || z === z1 || z === z2 || x === x1 || x === x2) {
-              setCell(x, z, key);
+              setCell(x, z, key, floorProtect);
             }
           }
         }
       } else if (op === "wall" || op === "line") {
-        drawLine(setCell, toInt(cmd.x1), toInt(cmd.z1), toInt(cmd.x2), toInt(cmd.z2), key);
+        drawLine(setCell, toInt(cmd.x1), toInt(cmd.z1), toInt(cmd.x2), toInt(cmd.z2), key, floorProtect);
       } else if (op === "column") {
         const pts = Array.isArray(cmd.points) ? cmd.points : [];
         pts.forEach((pt) => {
           if (Array.isArray(pt) && pt.length >= 2) {
-            setCell(toInt(pt[0]), toInt(pt[1]), key);
+            setCell(toInt(pt[0]), toInt(pt[1]), key, "none");
           } else if (pt && typeof pt === "object") {
-            setCell(toInt(pt.x), toInt(pt.z), key);
+            setCell(toInt(pt.x), toInt(pt.z), key, "none");
           }
         });
       } else if (op === "shaft") {
@@ -344,7 +367,10 @@
         const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
 
         for (let z = z1; z <= z2; z++) {
-          for (let x = x1; x <= x2; x++) setCell(x, z, key);
+          for (let x = x1; x <= x2; x++) {
+            setCell(x, z, key, "none");
+            if (inBounds(x, z, w, h)) shaftMask[z * w + x] = 1;
+          }
         }
 
         const cx1 = Math.max(0, x1);
@@ -362,7 +388,7 @@
           });
         }
       } else if (op === "point") {
-        setCell(toInt(cmd.x), toInt(cmd.z), key);
+        setCell(toInt(cmd.x), toInt(cmd.z), key, floorProtect);
       } else {
         warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: неизвестная команда "${op}"`);
       }
@@ -374,7 +400,7 @@
     const overrides = Array.isArray(rawLayer.overrides) ? rawLayer.overrides : [];
     overrides.forEach((ov) => {
       if (!ov || typeof ov !== "object") return;
-      setCell(toInt(ov.x), toInt(ov.z), resolveKey(ov.block));
+      setCell(toInt(ov.x), toInt(ov.z), resolveKey(ov.block), "none");
     });
 
     return {
