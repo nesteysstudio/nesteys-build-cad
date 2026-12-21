@@ -1,6 +1,6 @@
 /* ==========================================================================
    Nesteys Build CAD — Рендерер 1:1 (здания + крупные генпланы),
-   кэш для больших карт, полная палитра ваниллы, Onion Skin, Смета и PNG
+   кэш для больших карт, полная палитра ваниллы, Onion Skin, Смета, PNG и 3D
    ========================================================================== */
 
 (function () {
@@ -15,7 +15,6 @@
     crimson: "#EE225A"
   };
 
-  // Перевод популярных ванильных блоков Java Edition
   const BLOCK_NAMES_RU = {
     "minecraft:air": "Воздух",
     "minecraft:grass_block": "Дёрн (газон)",
@@ -110,7 +109,6 @@
     air: "Пустота"
   };
 
-  // Точная палитра ванильных блоков (вид сверху)
   const BLOCK_COLORS = {
     "minecraft:grass_block": { base: "#528c3e", alt: "#457933" },
     "minecraft:moss_block": { base: "#5e8f38", alt: "#4e7a2c" },
@@ -183,7 +181,6 @@
     "minecraft:dandelion": { base: "#f2cf38", alt: "#4b7a2c" }
   };
 
-  // 16 цветов красителей Minecraft (сначала составные light_*, чтобы не путать с gray/blue)
   const DYE_COLORS = [
     ["light_gray", "#94999e", "#7d8287"],
     ["light_blue", "#4ca5dc", "#3886b8"],
@@ -203,15 +200,13 @@
     ["pink", "#df82a4", "#bf6587"]
   ];
 
-  // Кэш 16×16 плиток и кэш пиксельных слоёв для быстрого рендера больших карт
   const tileCache = new Map();
   const layerBitmapCache = new Map();
 
-  // Состояние CAD
   const state = {
     model: null,
     activeLayerIdx: 0,
-    viewMode: "blueprint", // "blueprint" | "blocks"
+    viewMode: "blueprint", // "blueprint" | "blocks" | "3d"
     showGrid: true,
     showMajorGrid: true,
     showRulers: true,
@@ -219,7 +214,7 @@
     onionEnabled: true,
     onionOpacity: 0.3,
     onionRef: "auto",
-    bomScope: "floor", // "slice" | "floor" | "building"
+    bomScope: "floor",
     highlightKey: null,
     rulerMode: false,
     rulerStart: null,
@@ -245,6 +240,8 @@
   let ctx = null;
   let rafPending = false;
   let toastTimer = null;
+  let cad3d = null;
+  let cad3dInitPromise = null;
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (ch) => ({
@@ -653,7 +650,79 @@
     return getBlockColorPair(entry.block, entry.role).base;
   }
 
+  function selectLayer(idx) {
+    if (!state.model) return;
+    const clamped = Math.max(0, Math.min(state.model.layers.length - 1, idx));
+    state.activeLayerIdx = clamped;
+    state.highlightKey = null;
+    renderLayersPanel();
+    renderBomPanel();
+    if (cad3d) {
+      cad3d.setHighlightKey(null);
+      cad3d.setActiveLayer(clamped);
+    }
+    scheduleRender();
+  }
+
+  async function ensure3DViewer() {
+    if (cad3d) return cad3d;
+    if (!cad3dInitPromise) {
+      const modUrl = new URL("js/cad3d.js", window.location.href).href;
+      cad3dInitPromise = import(modUrl)
+        .then((mod) =>
+          mod.createCad3DViewer(els.cad3dContainer, {
+            getBlockColorPair,
+            onSelectLayer: (idx) => selectLayer(idx)
+          })
+        )
+        .then((viewer) => {
+          cad3d = viewer;
+          if (state.model) {
+            cad3d.setModel(state.model, state.activeLayerIdx, state.highlightKey);
+          }
+          return viewer;
+        })
+        .catch((err) => {
+          cad3dInitPromise = null;
+          showToast(`Ошибка 3D-вьювера: ${err.message}`, true, 6000);
+          throw err;
+        });
+    }
+    return cad3dInitPromise;
+  }
+
+  async function applyViewMode(mode) {
+    state.viewMode = mode;
+    document.querySelectorAll("[data-view-mode]").forEach((b) =>
+      b.classList.toggle("is-active", b.dataset.viewMode === mode)
+    );
+    renderBomPanel();
+
+    const is3d = mode === "3d";
+    if (els.canvasTools) els.canvasTools.hidden = is3d;
+    if (els.canvasHud) els.canvasHud.hidden = is3d;
+
+    if (is3d) {
+      els.cad3dContainer.hidden = false;
+      try {
+        const viewer = await ensure3DViewer();
+        if (state.viewMode === "3d") {
+          viewer.setHighlightKey(state.highlightKey);
+          viewer.setActiveLayer(state.activeLayerIdx);
+          viewer.show();
+        }
+      } catch (_) {
+        // Если 3D не загрузился, остаёмся с сообщением об ошибке
+      }
+    } else {
+      if (cad3d) cad3d.hide();
+      else if (els.cad3dContainer) els.cad3dContainer.hidden = true;
+      scheduleRender();
+    }
+  }
+
   function scheduleRender() {
+    if (state.viewMode === "3d") return;
     if (rafPending) return;
     rafPending = true;
     requestAnimationFrame(() => {
@@ -1021,7 +1090,7 @@
   }
 
   function renderCanvas() {
-    if (!els.canvas || !ctx) return;
+    if (!els.canvas || !ctx || state.viewMode === "3d") return;
     const rect = els.canvas.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const targetW = Math.max(1, Math.round(rect.width * dpr));
@@ -1384,6 +1453,10 @@
     renderInfoPanel();
     fitToScreen();
 
+    if (cad3d) {
+      cad3d.setModel(model, state.activeLayerIdx, null);
+    }
+
     if (warnings.length > 0) {
       showToast(`Загружено с предупреждениями (${warnings.length}): ${warnings[0]}`, false, 6000);
     }
@@ -1557,7 +1630,7 @@
     }
 
     drawLayerCells(g, layer, m.palette, dims, ox, oy, cell, {
-      mode: state.viewMode,
+      mode: state.viewMode === "3d" ? "blocks" : state.viewMode,
       isOnion: false,
       opacity: 1,
       showShaftLabels: true,
@@ -1777,6 +1850,7 @@
     });
 
     window.addEventListener("mousemove", (e) => {
+      if (state.viewMode === "3d") return;
       if (isPanning) {
         state.camera.x += e.clientX - lastX;
         state.camera.y += e.clientY - lastY;
@@ -1882,12 +1956,7 @@
   function bindUi() {
     document.querySelectorAll("[data-view-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.viewMode = btn.dataset.viewMode;
-        document.querySelectorAll("[data-view-mode]").forEach((b) =>
-          b.classList.toggle("is-active", b === btn)
-        );
-        renderBomPanel();
-        scheduleRender();
+        applyViewMode(btn.dataset.viewMode);
       });
     });
 
@@ -1923,11 +1992,7 @@
     els.layerStack.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-layer-idx]");
       if (!btn) return;
-      state.activeLayerIdx = Number(btn.dataset.layerIdx);
-      state.highlightKey = null;
-      renderLayersPanel();
-      renderBomPanel();
-      scheduleRender();
+      selectLayer(Number(btn.dataset.layerIdx));
     });
 
     document.getElementById("onionToggle").addEventListener("change", (e) => {
@@ -2001,11 +2066,13 @@
       const key = row.dataset.bomKey;
       state.highlightKey = state.highlightKey === key ? null : key;
       renderBomPanel();
+      if (cad3d) cad3d.setHighlightKey(state.highlightKey);
       scheduleRender();
     });
     els.clearHighlightBtn.addEventListener("click", () => {
       state.highlightKey = null;
       renderBomPanel();
+      if (cad3d) cad3d.setHighlightKey(null);
       scheduleRender();
     });
 
@@ -2077,19 +2144,11 @@
         fitToScreen();
       } else if (e.key === "ArrowUp" && state.model) {
         if (state.activeLayerIdx < state.model.layers.length - 1) {
-          state.activeLayerIdx++;
-          state.highlightKey = null;
-          renderLayersPanel();
-          renderBomPanel();
-          scheduleRender();
+          selectLayer(state.activeLayerIdx + 1);
         }
       } else if (e.key === "ArrowDown" && state.model) {
         if (state.activeLayerIdx > 0) {
-          state.activeLayerIdx--;
-          state.highlightKey = null;
-          renderLayersPanel();
-          renderBomPanel();
-          scheduleRender();
+          selectLayer(state.activeLayerIdx - 1);
         }
       }
     });
@@ -2130,6 +2189,31 @@
     els.exportModal = document.getElementById("exportModal");
     els.exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
     els.refLightbox = document.getElementById("refLightbox");
+    els.canvasTools = document.querySelector(".canvas-tools");
+    els.canvasHud = document.querySelector(".canvas-hud");
+
+    // Добавляем кнопку «3D» в переключатель режимов без правки cad.html
+    const modeSwitch = document.querySelector(".mode-switch");
+    if (modeSwitch && !modeSwitch.querySelector('[data-view-mode="3d"]')) {
+      const btn3d = document.createElement("button");
+      btn3d.type = "button";
+      btn3d.className = "mode-btn";
+      btn3d.dataset.viewMode = "3d";
+      btn3d.textContent = "3D";
+      modeSwitch.appendChild(btn3d);
+    }
+
+    // Создаём контейнер под 3D-холст внутри #cadStage
+    const stage = document.getElementById("cadStage");
+    if (stage && !document.getElementById("cad3dContainer")) {
+      const c3d = document.createElement("div");
+      c3d.id = "cad3dContainer";
+      c3d.hidden = true;
+      stage.appendChild(c3d);
+      els.cad3dContainer = c3d;
+    } else {
+      els.cad3dContainer = document.getElementById("cad3dContainer");
+    }
 
     if (els.hudLayer) {
       els.hudLayer.style.maxWidth = "34vw";
@@ -2137,11 +2221,10 @@
       els.hudLayer.style.overflow = "hidden";
       els.hudLayer.style.textOverflow = "ellipsis";
     }
-    const hudBar = document.querySelector(".canvas-hud");
-    if (hudBar) {
-      hudBar.style.flexWrap = "nowrap";
-      hudBar.style.whiteSpace = "nowrap";
-      hudBar.style.overflow = "hidden";
+    if (els.canvasHud) {
+      els.canvasHud.style.flexWrap = "nowrap";
+      els.canvasHud.style.whiteSpace = "nowrap";
+      els.canvasHud.style.overflow = "hidden";
     }
 
     bindUi();
