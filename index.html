@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nesteys Build CAD — Чертежи города «Чертога»</title>
+  <meta name="description" content="Инженерный портал и поблочные CAD-чертежи 1:1 для ванильного Minecraft-города «Чертога» и библиотеки типовых зданий." />
+
+  <!-- Шрифты: Montserrat Black и JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="cad-bg">
+
+  <!-- Шапка сайта -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-badge" aria-label="Nesteys Build CAD — На главную">
+        <span class="brand-badge__text">NESTEYS BUILD</span>
+      </a>
+
+      <nav class="main-nav" id="mainNav" aria-label="Основная навигация">
+        <a href="index.html" class="nav-link is-active">Главная</a>
+        <a href="chertoga.html" class="nav-link">Чертога</a>
+        <a href="blueprints.html" class="nav-link">Чертежи</a>
+        <a href="cad.html" class="nav-link nav-link--accent">CAD-мастерская</a>
+      </nav>
+
+      <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Главный экран (Hero) -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <div class="mono-tag">
+            <span class="dot dot--yellow"></span>
+            JAVA EDITION · ВАНИЛЛА БЕЗ МОДОВ · 1 КЛЕТКА = 1 БЛОК
+          </div>
+
+          <h1 class="hero-title">
+            ЧЕРТЕЖИ ГОРОДА<br />
+            <span class="text-yellow">«ЧЕРТОГА»</span> В ФОРМАТЕ CAD
+          </h1>
+
+          <p class="hero-lead">
+            Инженерная база поблочных планов этажей: от подвала и типового жилого этажа
+            до кровли. Проверяйте соосность шахт, считайте ванильные блоки и открывайте
+            свои JSON-чертежи прямо в браузере.
+          </p>
+
+          <div class="hero-actions">
+            <a href="cad.html" class="btn btn--primary">Открыть CAD-мастерскую</a>
+            <a href="chertoga.html" class="btn btn--ghost">Смотреть «Чертогу»</a>
+            <a href="blueprints.html" class="btn btn--ghost">База чертежей</a>
+          </div>
+
+          <!-- Показатели (обновляются автоматически из data/index.json) -->
+          <div class="stats-bar">
+            <div class="stat-item">
+              <span class="stat-value" id="statTotal">—</span>
+              <span class="stat-label">чертежей в базе</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value text-yellow" id="statChertoga">—</span>
+              <span class="stat-label">объектов Чертоги</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value text-crimson">1:1</span>
+              <span class="stat-label">масштаб сетки</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="blueprint-frame">
+            <span class="frame-corner frame-corner--tl"></span>
+            <span class="frame-corner frame-corner--tr"></span>
+            <span class="frame-corner frame-corner--bl"></span>
+            <span class="frame-corner frame-corner--br"></span>
+            <div class="frame-meta frame-meta--top">FIG. 00 // CHERTOGA MASTERPLAN</div>
+            <img
+              src="assets/hero-chertoga.jpg"
+              alt="Изометрический CAD-чертёж города Чертога"
+              class="hero-img"
+            />
+            <div class="frame-meta frame-meta--bottom">
+              <span>SCALE 1 CELL = 1 BLOCK</span>
+              <span class="text-crimson">● LAYER VIEW</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Два основных раздела -->
+    <section class="section">
+      <div class="container">
+        <div class="split-grid">
+          <a href="chertoga.html" class="portal-card portal-card--yellow">
+            <div class="portal-card__code">DIR // 01</div>
+            <h2 class="portal-card__title">Город «Чертога»</h2>
+            <p class="portal-card__desc">
+              CAD-планы зданий, которые реально построены в городе: жилые кварталы,
+              общественные комплексы, павильоны метро и инфраструктура.
+            </p>
+            <span class="portal-card__action">Перейти в раздел →</span>
+          </a>
+
+          <a href="blueprints.html" class="portal-card portal-card--crimson">
+            <div class="portal-card__code">DIR // 02</div>
+            <h2 class="portal-card__title">Общие чертежи</h2>
+            <p class="portal-card__desc">
+              Типовые проекты для ваших миров: панельки, хрущёвки, сталинки и узлы
+              с разбивкой по слоям, ссылками на видео и фото-референсами.
+            </p>
+            <span class="portal-card__action">Открыть библиотеку →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Свежие чертежи (рендерятся через js/home.js) -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="mono-label">// ПРИМЕРЫ ИЗ КАТАЛОГА</div>
+            <h2 class="section-title">Свежие чертежи</h2>
+          </div>
+          <a href="blueprints.html" class="text-link">Все чертежи →</a>
+        </div>
+
+        <p class="demo-notice" id="demoNotice" hidden>
+          Показаны демонстрационные карточки (локальное открытие без сервера). На GitHub Pages список подтянется автоматически из <code>data/index.json</code>.
+        </p>
+
+        <div class="cards-grid" id="featuredCards"></div>
+      </div>
+    </section>
+
+    <!-- Как это устроено -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="mono-label">// WORKFLOW</div>
+            <h2 class="section-title">Как работать с Nesteys Build CAD</h2>
+          </div>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <div class="step-num">01</div>
+            <h3>Загрузите JSON-чертёж</h3>
+            <p>Выберите здание из каталога или перетащите свой файл с командами стен, колонн и шахт прямо в окно CAD.</p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-num">02</div>
+            <h3>Сверьте этажи по слоям</h3>
+            <p>Переключайте подвал, жилой этаж и крышу, включайте «кальку низа» (Onion Skin) для проверки лифтов и лестниц.</p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-num">03</div>
+            <h3>Смета и экспорт</h3>
+            <p>Смотрите точное число блоков в стаках, подсвечивайте нужный материал и сохраняйте чистый PNG для видео или стройки.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Подвал -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="footer-title">NESTEYS BUILD CAD</span>
+        <span class="footer-sub">Проект города «Чертога» · Minecraft Java Edition</span>
+      </div>
+
+      <div class="footer-links">
+        <!-- Замените # на ссылку вашего YouTube-канала -->
+        <a href="#" target="_blank" rel="noopener noreferrer">YouTube</a>
+        <a href="https://t.me/nesteys_studio" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="cad.html">CAD-мастерская</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/home.js"></script>
+</body>
+</html>
