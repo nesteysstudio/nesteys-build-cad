@@ -1,0 +1,1098 @@
+/* ==========================================================================
+   Nesteys Build CAD — Интерфейс CAD-мастерской (/cad.html)
+   ========================================================================== */
+
+body.cad-page {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Верхняя панель (48 px)
+   -------------------------------------------------------------------------- */
+.cad-topbar {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--grid-major);
+  z-index: 40;
+}
+
+.topbar-left,
+.topbar-center,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-left {
+  flex: 1 1 0;
+}
+
+.topbar-right {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.topbar-back {
+  height: 30px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.topbar-back:hover {
+  border-color: var(--line-white);
+  color: var(--line-white);
+}
+
+.topbar-project {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 4px;
+}
+
+.topbar-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 13px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-dims {
+  font-size: 11px;
+  color: var(--accent-yellow);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.desktop-only {
+  display: inline-flex;
+}
+
+.tb-btn {
+  height: 30px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tb-btn:hover {
+  border-color: var(--line-white);
+}
+
+.tb-btn.is-active {
+  border-color: var(--accent-yellow);
+  color: var(--accent-yellow);
+}
+
+.tb-btn--icon {
+  width: 30px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tb-btn--primary {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  color: #1A1D24;
+}
+
+.tb-btn--primary:hover {
+  background: #ffd33d;
+  border-color: #ffd33d;
+}
+
+.mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+}
+
+.mode-btn {
+  height: 26px;
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  color: var(--line-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-btn:hover {
+  color: var(--line-white);
+}
+
+.mode-btn.is-active {
+  background: var(--line-white);
+  color: #1A1D24;
+}
+
+/* --------------------------------------------------------------------------
+   Рабочая область и боковые панели
+   -------------------------------------------------------------------------- */
+.cad-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+.drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(8, 10, 14, 0.72);
+}
+
+.drawer-backdrop.is-open {
+  display: block;
+}
+
+.cad-panel {
+  width: 250px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--grid-major);
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.cad-panel--right {
+  width: 310px;
+  border-right: none;
+  border-left: 1px solid var(--grid-major);
+}
+
+.cad-panel.is-collapsed {
+  display: none;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--grid-major);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--line-muted);
+  flex-shrink: 0;
+}
+
+.panel-close-btn {
+  display: none;
+  width: 26px;
+  height: 26px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-section {
+  padding: 12px;
+  border-bottom: 1px solid var(--grid-major);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-yellow);
+}
+
+.panel-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--line-muted);
+  line-height: 1.45;
+}
+
+/* Список этажей (слоёв) */
+.layer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.layer-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  border-left: 3px solid transparent;
+  color: var(--line-white);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.layer-btn:hover {
+  border-color: var(--line-white);
+}
+
+.layer-btn.is-active {
+  background: rgba(255, 196, 0, 0.1);
+  border-color: var(--accent-yellow);
+  border-left-color: var(--accent-yellow);
+  font-weight: 700;
+}
+
+.layer-btn__meta {
+  font-size: 10px;
+  color: var(--accent-yellow);
+  white-space: nowrap;
+}
+
+/* Переключатели и ползунки */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--line-white);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-row input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent-yellow);
+  cursor: pointer;
+}
+
+.range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--line-muted);
+}
+
+.range-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.range-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-yellow);
+  cursor: pointer;
+}
+
+.cad-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+}
+
+.cad-select:focus {
+  border-color: var(--accent-yellow);
+}
+
+/* --------------------------------------------------------------------------
+   Центральный холст и HUD
+   -------------------------------------------------------------------------- */
+.cad-stage {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+
+.cad-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cad-canvas.is-panning {
+  cursor: grabbing;
+}
+
+.cad-canvas.is-ruler {
+  cursor: crosshair;
+}
+
+.canvas-tools {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(21, 24, 31, 0.92);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--grid-major);
+}
+
+.ct-btn {
+  height: 26px;
+  padding: 0 9px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ct-btn:hover {
+  border-color: var(--line-white);
+}
+
+.ct-btn.is-active {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  color: #1A1D24;
+}
+
+.ct-zoom {
+  min-width: 44px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--line-muted);
+}
+
+.ct-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--grid-major);
+  margin: 0 2px;
+}
+
+.cad-toast {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: min(540px, calc(100% - 24px));
+  padding: 8px 14px;
+  background: rgba(21, 24, 31, 0.96);
+  border: 1px solid var(--accent-yellow);
+  border-left: 4px solid var(--accent-yellow);
+  color: var(--line-white);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cad-toast.is-error {
+  border-color: var(--accent-crimson);
+  border-left-color: var(--accent-crimson);
+}
+
+.cad-toast[hidden],
+.drop-overlay[hidden] {
+  display: none;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(21, 24, 31, 0.92);
+  border: 2px dashed var(--accent-yellow);
+  text-align: center;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.drop-overlay strong {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 20px;
+  text-transform: uppercase;
+  color: var(--accent-yellow);
+}
+
+.drop-overlay span {
+  font-size: 12px;
+  color: var(--line-muted);
+}
+
+.canvas-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  min-height: 30px;
+  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(21, 24, 31, 0.92);
+  border-top: 1px solid var(--grid-major);
+  font-size: 11px;
+  color: var(--line-muted);
+  pointer-events: none;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hud-val {
+  color: var(--accent-yellow);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-block {
+  color: var(--line-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-hint {
+  color: var(--line-muted);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Правая панель: Инспектор (Смета и Инфо)
+   -------------------------------------------------------------------------- */
+.inspector-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--grid-major);
+  flex-shrink: 0;
+}
+
+.itab-btn {
+  height: 36px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--line-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.itab-btn:hover {
+  color: var(--line-white);
+}
+
+.itab-btn.is-active {
+  color: var(--accent-yellow);
+  border-bottom-color: var(--accent-yellow);
+  background: rgba(255, 196, 0, 0.05);
+}
+
+.itab-pane {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.itab-pane[hidden] {
+  display: none;
+}
+
+.bom-scope {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.bom-scope-btn {
+  height: 28px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.bom-scope-btn.is-active {
+  border-color: var(--accent-yellow);
+  color: var(--accent-yellow);
+  background: rgba(255, 196, 0, 0.1);
+}
+
+.bom-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  font-size: 12px;
+}
+
+.bom-summary strong {
+  color: var(--accent-yellow);
+}
+
+.bom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bom-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bom-row:hover {
+  border-color: var(--line-white);
+}
+
+.bom-row.is-selected {
+  border-color: var(--accent-yellow);
+  background: rgba(255, 196, 0, 0.12);
+}
+
+.bom-swatch {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.bom-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bom-name {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bom-id {
+  font-size: 9px;
+  color: var(--line-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bom-qty {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-yellow);
+  white-space: nowrap;
+}
+
+.bom-stacks {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--line-muted);
+}
+
+.clear-hl-btn {
+  padding: 5px 8px;
+  background: transparent;
+  border: 1px dashed var(--accent-yellow);
+  color: var(--accent-yellow);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Вкладка «Инфо и референсы» */
+.info-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 16px;
+  text-transform: uppercase;
+}
+
+.info-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--line-muted);
+}
+
+.info-specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.info-spec {
+  padding: 7px 9px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+}
+
+.info-spec span {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--line-muted);
+}
+
+.info-spec strong {
+  font-size: 12px;
+}
+
+.info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.info-tags span {
+  padding: 2px 6px;
+  font-size: 10px;
+  color: var(--line-muted);
+  border: 1px solid var(--grid-major);
+}
+
+.info-refs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.info-ref-card {
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  overflow: hidden;
+}
+
+.info-ref-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.info-ref-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-bottom: 1px solid var(--grid-major);
+}
+
+.info-ref-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.info-ref-meta a {
+  color: var(--accent-yellow);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Модальное окно «Экспорт PNG» и лайтбокс
+   -------------------------------------------------------------------------- */
+.cad-modal[hidden],
+.ref-lightbox[hidden] {
+  display: none;
+}
+
+.cad-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.cad-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.85);
+  backdrop-filter: blur(4px);
+}
+
+.cad-modal__dialog {
+  position: relative;
+  width: 100%;
+  max-width: 920px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  border: 2px solid var(--line-white);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+}
+
+.cad-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--grid-major);
+}
+
+.cad-modal__header h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 15px;
+  text-transform: uppercase;
+}
+
+.modal-close {
+  width: 30px;
+  height: 30px;
+  background: var(--bg-main);
+  border: 1px solid var(--grid-major);
+  color: var(--line-white);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  border-color: var(--accent-crimson);
+  color: var(--accent-crimson);
+}
+
+.modal-body {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.export-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 1px solid var(--grid-major);
+  min-height: 260px;
+  background-color: #12151B;
+  /* Шахматный фон для визуализации прозрачного PNG */
+  background-image:
+    linear-gradient(45deg, #1b2029 25%, transparent 25%),
+    linear-gradient(-45deg, #1b2029 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1b2029 75%),
+    linear-gradient(-45deg, transparent 75%, #1b2029 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.export-preview-box canvas {
+  max-width: 100%;
+  max-height: 55vh;
+  height: auto;
+  border: 1px solid var(--grid-major);
+}
+
+.export-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--grid-major);
+}
+
+/* Лайтбокс */
+.ref-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 10, 14, 0.94);
+}
+
+.ref-lightbox__inner {
+  max-width: 960px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ref-lightbox__img {
+  max-height: 76vh;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--grid-major);
+}
+
+.ref-lightbox__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Адаптив под планшеты и телефоны
+   -------------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .topbar-project {
+    display: none;
+  }
+
+  .cad-topbar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    flex: 0 0 auto;
+  }
+
+  .mode-btn {
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
+  .tb-btn {
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
+  .cad-panel,
+  .cad-panel--right {
+    position: fixed;
+    top: 48px;
+    bottom: 0;
+    width: min(300px, 86vw);
+    z-index: 35;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    display: flex;
+  }
+
+  .cad-panel--right {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+
+  .cad-panel.is-collapsed {
+    display: flex;
+  }
+
+  .cad-panel.is-open {
+    transform: translateX(0);
+  }
+
+  .panel-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-body {
+    grid-template-columns: 1fr;
+  }
+
+  .canvas-hud {
+    font-size: 10px;
+    gap: 6px;
+  }
+
+  .hud-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .cad-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .topbar-left {
+    order: 1;
+  }
+
+  .topbar-right {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .topbar-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mode-switch {
+    width: 100%;
+  }
+
+  .mode-btn {
+    flex: 1;
+  }
+
+  .cad-panel,
+  .cad-panel--right {
+    top: 82px;
+  }
+
+  .canvas-tools {
+    top: 6px;
+    gap: 2px;
+  }
+
+  .ct-btn {
+    padding: 0 6px;
+    font-size: 10px;
+  }
+}
