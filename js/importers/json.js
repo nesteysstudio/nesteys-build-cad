@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Nesteys Build CAD — Модуль реестра импортёров и парсер JSON Blueprint v1.0
-   Поддержка команд: rect, wall, line, column, shaft, point, repeat
+   Nesteys Build CAD — Парсер JSON Blueprint v1.0
+   Поддержка: многофайловые includes + rect, wall, line, column, shaft,
+   point, repeat + макросы rooms_row, parking_row, zebra
    ========================================================================== */
 
 (function () {
@@ -22,121 +23,35 @@
     }
   };
 
-  // Встроенный демо-чертёж (совпадает с data/blueprints/panel-1-464.json).
   window.NesteysCAD.FALLBACK_BLUEPRINT = {
     schemaVersion: "1.0",
     id: "panel-1-464",
     title: "Панелька 1-464 (1 подъезд)",
     sections: ["chertoga", "general"],
     category: "Жилые",
-    description: "Типовой пятиэтажный панельный дом 19×13 с выровненной лестничной клеткой, двумя вентшахтами и выходом на крышу.",
-    tags: ["панелька", "5 этажей", "хрущёвка"],
+    description: "Типовой пятиэтажный панельный дом 19×13.",
+    tags: ["панелька", "5 этажей"],
     dimensions: { x: 19, z: 13 },
-    media: {
-      videoUrl: "",
-      references: []
-    },
+    media: { videoUrl: "", references: [] },
     palette: {
       W: { block: "minecraft:light_gray_concrete", role: "wall" },
       P: { block: "minecraft:smooth_stone", role: "partition" },
       C: { block: "minecraft:gray_concrete", role: "column" },
       G: { block: "minecraft:light_gray_stained_glass_pane", role: "glass" },
       V: { block: "minecraft:andesite", role: "shaft" },
-      D: { block: "minecraft:iron_door", role: "partition" },
       A: { block: "minecraft:oak_planks", role: "floor" },
-      F: { block: "minecraft:cobblestone", role: "floor" },
-      R: { block: "minecraft:stone_bricks", role: "floor" },
       ".": { block: "minecraft:air", role: "air" }
     },
     layers: [
       {
-        id: "basement",
-        name: "Подвал",
-        height: 3,
-        repeat: 1,
-        commands: [
-          { op: "rect", x1: 0, z1: 0, x2: 18, z2: 12, block: "C", fill: false },
-          { op: "rect", x1: 1, z1: 1, x2: 17, z2: 11, block: "F", fill: true },
-          { op: "wall", x1: 7, z1: 1, x2: 7, z2: 11, block: "C" },
-          { op: "wall", x1: 11, z1: 1, x2: 11, z2: 11, block: "C" },
-          { op: "wall", x1: 1, z1: 5, x2: 6, z2: 5, block: "P" },
-          { op: "wall", x1: 12, z1: 5, x2: 17, z2: 5, block: "P" },
-          { op: "point", x: 2, z: 5, block: "." },
-          { op: "point", x: 16, z: 5, block: "." },
-          { op: "point", x: 7, z: 6, block: "." },
-          { op: "point", x: 11, z: 6, block: "." },
-          { op: "shaft", x1: 8, z1: 2, x2: 10, z2: 5, block: ".", label: "Лестница" },
-          { op: "shaft", x1: 6, z1: 2, x2: 6, z2: 3, block: "V", label: "Вент." },
-          { op: "shaft", x1: 12, z1: 2, x2: 12, z2: 3, block: "V", label: "Вент." },
-          { op: "line", x1: 3, z1: 0, x2: 4, z2: 0, block: "G" },
-          { op: "line", x1: 14, z1: 0, x2: 15, z2: 0, block: "G" },
-          { op: "line", x1: 3, z1: 12, x2: 4, z2: 12, block: "G" },
-          { op: "line", x1: 14, z1: 12, x2: 15, z2: 12, block: "G" },
-          { op: "point", x: 9, z: 12, block: "D" },
-          { op: "column", points: [[0, 0], [18, 0], [0, 12], [18, 12], [7, 0], [11, 0], [7, 12], [11, 12]], block: "C" }
-        ],
-        overrides: []
-      },
-      {
         id: "typical",
-        name: "Жилой этаж (типовой)",
+        name: "Жилой этаж",
         height: 4,
         repeat: 5,
         commands: [
           { op: "rect", x1: 0, z1: 0, x2: 18, z2: 12, block: "W", fill: false },
           { op: "rect", x1: 1, z1: 1, x2: 17, z2: 11, block: "A", fill: true },
-          { op: "rect", x1: 8, z1: 6, x2: 10, z2: 11, block: "R", fill: true },
-          { op: "wall", x1: 7, z1: 1, x2: 7, z2: 11, block: "W" },
-          { op: "wall", x1: 11, z1: 1, x2: 11, z2: 11, block: "W" },
-          { op: "wall", x1: 1, z1: 5, x2: 6, z2: 5, block: "P" },
-          { op: "wall", x1: 4, z1: 1, x2: 4, z2: 4, block: "P" },
-          { op: "wall", x1: 1, z1: 7, x2: 6, z2: 7, block: "P" },
-          { op: "wall", x1: 4, z1: 8, x2: 4, z2: 11, block: "P" },
-          { op: "point", x: 7, z: 6, block: "." },
-          { op: "point", x: 2, z: 5, block: "." },
-          { op: "point", x: 5, z: 5, block: "." },
-          { op: "point", x: 2, z: 7, block: "." },
-          { op: "point", x: 5, z: 7, block: "." },
-          { op: "wall", x1: 12, z1: 5, x2: 17, z2: 5, block: "P" },
-          { op: "wall", x1: 14, z1: 1, x2: 14, z2: 4, block: "P" },
-          { op: "wall", x1: 12, z1: 7, x2: 17, z2: 7, block: "P" },
-          { op: "wall", x1: 14, z1: 8, x2: 14, z2: 11, block: "P" },
-          { op: "point", x: 11, z: 6, block: "." },
-          { op: "point", x: 16, z: 5, block: "." },
-          { op: "point", x: 13, z: 5, block: "." },
-          { op: "point", x: 16, z: 7, block: "." },
-          { op: "point", x: 13, z: 7, block: "." },
-          { op: "shaft", x1: 8, z1: 2, x2: 10, z2: 5, block: ".", label: "Лестница" },
-          { op: "shaft", x1: 6, z1: 2, x2: 6, z2: 3, block: "V", label: "Вент." },
-          { op: "shaft", x1: 12, z1: 2, x2: 12, z2: 3, block: "V", label: "Вент." },
-          { op: "line", x1: 2, z1: 0, x2: 3, z2: 0, block: "G" },
-          { op: "point", x: 9, z: 0, block: "G" },
-          { op: "line", x1: 15, z1: 0, x2: 16, z2: 0, block: "G" },
-          { op: "line", x1: 2, z1: 12, x2: 3, z2: 12, block: "G" },
-          { op: "point", x: 5, z: 12, block: "G" },
-          { op: "point", x: 9, z: 12, block: "D" },
-          { op: "point", x: 13, z: 12, block: "G" },
-          { op: "line", x1: 15, z1: 12, x2: 16, z2: 12, block: "G" },
-          { op: "line", x1: 0, z1: 9, x2: 0, z2: 10, block: "G" },
-          { op: "line", x1: 18, z1: 9, x2: 18, z2: 10, block: "G" },
-          { op: "column", points: [[0, 0], [18, 0], [0, 12], [18, 12], [7, 0], [11, 0], [7, 12], [11, 12]], block: "C" }
-        ],
-        overrides: []
-      },
-      {
-        id: "roof",
-        name: "Крыша",
-        height: 2,
-        repeat: 1,
-        commands: [
-          { op: "rect", x1: 0, z1: 0, x2: 18, z2: 12, block: "R", fill: true },
-          { op: "rect", x1: 0, z1: 0, x2: 18, z2: 12, block: "C", fill: false },
-          { op: "rect", x1: 7, z1: 1, x2: 11, z2: 6, block: "W", fill: false },
-          { op: "shaft", x1: 8, z1: 2, x2: 10, z2: 5, block: ".", label: "Выход на крышу" },
-          { op: "point", x: 9, z: 6, block: "D" },
-          { op: "shaft", x1: 6, z1: 2, x2: 6, z2: 3, block: "V", label: "Вент." },
-          { op: "shaft", x1: 12, z1: 2, x2: 12, z2: 3, block: "V", label: "Вент." },
-          { op: "column", points: [[0, 0], [18, 0], [0, 12], [18, 12], [7, 0], [11, 0], [7, 12], [11, 12]], block: "C" }
+          { op: "shaft", x1: 8, z1: 2, x2: 10, z2: 5, block: ".", label: "Лестница" }
         ],
         overrides: []
       }
@@ -152,7 +67,6 @@
     return x >= 0 && z >= 0 && x < w && z < h;
   }
 
-  // Алгоритм Брезенхема: рисует прямую/диагональную стену или линию
   function drawLine(setCell, x1, z1, x2, z2, key) {
     let cx = x1;
     let cz = z1;
@@ -177,7 +91,6 @@
     }
   }
 
-  // Сдвигает все координаты команды на (offX, offZ) — используется в op: "repeat"
   function shiftCommand(cmd, offX, offZ) {
     if (!cmd || typeof cmd !== "object") return cmd;
     if (offX === 0 && offZ === 0) return cmd;
@@ -266,7 +179,7 @@
 
       if (op === "repeat") {
         if (depth >= 3) {
-          warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: превышена глубина вложенности repeat`);
+          warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: превышена глубина repeat`);
           return;
         }
         const count = Math.max(0, Math.min(256, toInt(cmd.count, 0)));
@@ -279,9 +192,120 @@
         for (let i = 0; i < count; i++) {
           const offX = dx * i;
           const offZ = dz * i;
-          subCommands.forEach((sub) => {
-            applyCommand(shiftCommand(sub, offX, offZ), depth + 1);
-          });
+          subCommands.forEach((sub) => applyCommand(shiftCommand(sub, offX, offZ), depth + 1));
+        }
+        return;
+      }
+
+      // Макрос 1: ряд кабинетов (перегородки + двери в коридор + опционально окна)
+      if (op === "rooms_row") {
+        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
+        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
+        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+        const step = Math.max(3, toInt(cmd.step, 6));
+        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+        const wallKey = resolveKey(cmd.wallBlock || cmd.block || "P");
+        const doorKey = resolveKey(cmd.doorBlock !== undefined ? cmd.doorBlock : ".");
+        const doorSide = String(cmd.doorSide || "").toLowerCase();
+        const winKey = cmd.windowBlock ? resolveKey(cmd.windowBlock) : null;
+        const winSide = String(cmd.windowSide || "").toLowerCase();
+
+        // Внешний контур блока кабинетов
+        for (let x = x1; x <= x2; x++) {
+          setCell(x, z1, wallKey);
+          setCell(x, z2, wallKey);
+        }
+        for (let z = z1; z <= z2; z++) {
+          setCell(x1, z, wallKey);
+          setCell(x2, z, wallKey);
+        }
+
+        if (axis === "x") {
+          for (let rx = x1; rx < x2; rx += step) {
+            const nextX = Math.min(x2, rx + step);
+            if (nextX < x2) {
+              for (let z = z1; z <= z2; z++) setCell(nextX, z, wallKey);
+            }
+            const midX = Math.floor((rx + nextX) / 2);
+            if (doorSide === "north") setCell(midX, z1, doorKey);
+            else if (doorSide === "south") setCell(midX, z2, doorKey);
+
+            if (winKey) {
+              const wz = winSide === "north" ? z1 : winSide === "south" ? z2 : -1;
+              if (wz >= 0) {
+                setCell(midX, wz, winKey);
+                if (nextX - rx >= 5) setCell(midX + 1, wz, winKey);
+              }
+            }
+          }
+        } else {
+          for (let rz = z1; rz < z2; rz += step) {
+            const nextZ = Math.min(z2, rz + step);
+            if (nextZ < z2) {
+              for (let x = x1; x <= x2; x++) setCell(x, nextZ, wallKey);
+            }
+            const midZ = Math.floor((rz + nextZ) / 2);
+            if (doorSide === "west") setCell(x1, midZ, doorKey);
+            else if (doorSide === "east") setCell(x2, midZ, doorKey);
+
+            if (winKey) {
+              const wx = winSide === "west" ? x1 : winSide === "east" ? x2 : -1;
+              if (wx >= 0) {
+                setCell(wx, midZ, winKey);
+                if (nextZ - rz >= 5) setCell(wx, midZ + 1, winKey);
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      // Макрос 2: ряд парковочных мест с разделительными линиями
+      if (op === "parking_row") {
+        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
+        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
+        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+        const step = Math.max(2, toInt(cmd.step, 4));
+        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+        const lineKey = resolveKey(cmd.lineBlock || cmd.block || "M");
+        const fillKey = cmd.fillBlock ? resolveKey(cmd.fillBlock) : null;
+
+        if (fillKey) {
+          for (let z = z1; z <= z2; z++) {
+            for (let x = x1; x <= x2; x++) setCell(x, z, fillKey);
+          }
+        }
+
+        if (axis === "x") {
+          for (let x = x1; x <= x2; x += step) {
+            for (let z = z1; z <= z2; z++) setCell(x, z, lineKey);
+          }
+          for (let z = z1; z <= z2; z++) setCell(x2, z, lineKey);
+        } else {
+          for (let z = z1; z <= z2; z += step) {
+            for (let x = x1; x <= x2; x++) setCell(x, z, lineKey);
+          }
+          for (let x = x1; x <= x2; x++) setCell(x, z2, lineKey);
+        }
+        return;
+      }
+
+      // Макрос 3: пешеходный переход (зебра)
+      if (op === "zebra") {
+        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
+        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
+        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+        const key = resolveKey(cmd.block || "M");
+
+        for (let z = z1; z <= z2; z++) {
+          for (let x = x1; x <= x2; x++) {
+            const stripe = axis === "x" ? ((z - z1) % 2 === 0) : ((x - x1) % 2 === 0);
+            if (stripe) setCell(x, z, key);
+          }
         }
         return;
       }
@@ -320,9 +344,7 @@
         const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
 
         for (let z = z1; z <= z2; z++) {
-          for (let x = x1; x <= x2; x++) {
-            setCell(x, z, key);
-          }
+          for (let x = x1; x <= x2; x++) setCell(x, z, key);
         }
 
         const cx1 = Math.max(0, x1);
@@ -349,7 +371,6 @@
     const commands = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
     commands.forEach((cmd) => applyCommand(cmd, 0));
 
-    // Слой ручных правок
     const overrides = Array.isArray(rawLayer.overrides) ? rawLayer.overrides : [];
     overrides.forEach((ov) => {
       if (!ov || typeof ov !== "object") return;
@@ -364,6 +385,65 @@
       grid,
       shafts
     };
+  }
+
+  // Склейка многофайлового проекта (manifest + includes)
+  async function resolveIncludes(raw, baseUrl = "") {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.includes) || raw.includes.length === 0) {
+      return raw;
+    }
+
+    const merged = {
+      ...raw,
+      palette: { ...(raw.palette || {}) },
+      layers: Array.isArray(raw.layers)
+        ? raw.layers.map((l) => ({
+            ...l,
+            commands: Array.isArray(l.commands) ? [...l.commands] : [],
+            labels: Array.isArray(l.labels) ? [...l.labels] : [],
+            overrides: Array.isArray(l.overrides) ? [...l.overrides] : []
+          }))
+        : []
+    };
+
+    const baseDir = baseUrl.includes("/") ? baseUrl.slice(0, baseUrl.lastIndexOf("/") + 1) : "";
+
+    for (const inc of raw.includes) {
+      if (typeof inc !== "string" || !inc.trim()) continue;
+      const cleanPath = inc.trim().replace(/^\/+/, "");
+      const url = cleanPath.startsWith("data/") ? cleanPath : baseDir + cleanPath;
+
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`Не удалось загрузить подключённый файл ${url} (HTTP ${res.status})`);
+      }
+      const part = await res.json();
+
+      if (part.palette && typeof part.palette === "object") {
+        Object.assign(merged.palette, part.palette);
+      }
+
+      if (Array.isArray(part.layers)) {
+        part.layers.forEach((pLayer) => {
+          if (!pLayer || typeof pLayer !== "object") return;
+          const existing = merged.layers.find((l) => l.id === pLayer.id);
+          if (existing) {
+            if (Array.isArray(pLayer.commands)) existing.commands.push(...pLayer.commands);
+            if (Array.isArray(pLayer.labels)) existing.labels.push(...pLayer.labels);
+            if (Array.isArray(pLayer.overrides)) existing.overrides.push(...pLayer.overrides);
+          } else {
+            merged.layers.push({
+              ...pLayer,
+              commands: Array.isArray(pLayer.commands) ? [...pLayer.commands] : [],
+              labels: Array.isArray(pLayer.labels) ? [...pLayer.labels] : [],
+              overrides: Array.isArray(pLayer.overrides) ? [...pLayer.overrides] : []
+            });
+          }
+        });
+      }
+    }
+
+    return merged;
   }
 
   function parseBlueprintObject(raw) {
@@ -415,6 +495,10 @@
     label: "Nesteys Blueprint JSON",
     extensions: [".json"],
     parseObject: parseBlueprintObject,
+    async parseObjectAsync(raw, baseUrl = "") {
+      const merged = await resolveIncludes(raw, baseUrl);
+      return parseBlueprintObject(merged);
+    },
     async parseFile(file) {
       const text = await file.text();
       let parsed;
