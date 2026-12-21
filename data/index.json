@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0",
+  "blueprints": [
+    {
+      "id": "panel-1-464",
+      "title": "Панелька 1-464 (демо)",
+      "sections": ["chertoga", "general"],
+      "category": "Жилые",
+      "dimensions": { "x": 19, "z": 13 },
+      "layersCount": 3,
+      "tags": ["панелька", "5 этажей"],
+      "preview": "assets/card-panel-1-464.jpg",
+      "file": "data/blueprints/panel-1-464.json",
+      "videoUrl": ""
+    },
+    {
+      "id": "central-tower",
+      "title": "Высотный комплекс (демо)",
+      "sections": ["chertoga"],
+      "category": "Общественные",
+      "dimensions": { "x": 61, "z": 45 },
+      "layersCount": 6,
+      "tags": ["высотка", "шпиль"],
+      "preview": "assets/card-central-tower.jpg",
+      "file": "data/blueprints/central-tower.json",
+      "videoUrl": ""
+    },
+    {
+      "id": "metro-pavilion",
+      "title": "Павильон метро (демо)",
+      "sections": ["chertoga", "general"],
+      "category": "Инфраструктура",
+      "dimensions": { "x": 29, "z": 23 },
+      "layersCount": 2,
+      "tags": ["метро", "трамвай"],
+      "preview": "assets/card-metro-pavilion.jpg",
+      "file": "data/blueprints/metro-pavilion.json",
+      "videoUrl": ""
+    }
+  ]
+}
