@@ -1,6 +1,6 @@
 /* ==========================================================================
    Nesteys Build CAD — Модуль реестра импортёров и парсер JSON Blueprint v1.0
-   (Архитектура позволяет позже подключить litematic.js / schem.js / nbt.js)
+   Поддержка команд: rect, wall, line, column, shaft, point, repeat
    ========================================================================== */
 
 (function () {
@@ -23,7 +23,6 @@
   };
 
   // Встроенный демо-чертёж (совпадает с data/blueprints/panel-1-464.json).
-  // Используется при локальном открытии без сервера или если файл ещё не залит.
   window.NesteysCAD.FALLBACK_BLUEPRINT = {
     schemaVersion: "1.0",
     id: "panel-1-464",
@@ -178,6 +177,41 @@
     }
   }
 
+  // Сдвигает все координаты команды на (offX, offZ) — используется в op: "repeat"
+  function shiftCommand(cmd, offX, offZ) {
+    if (!cmd || typeof cmd !== "object") return cmd;
+    if (offX === 0 && offZ === 0) return cmd;
+
+    const copy = { ...cmd };
+    if (copy.x !== undefined) copy.x = toInt(copy.x) + offX;
+    if (copy.z !== undefined) copy.z = toInt(copy.z) + offZ;
+    if (copy.x1 !== undefined) copy.x1 = toInt(copy.x1) + offX;
+    if (copy.z1 !== undefined) copy.z1 = toInt(copy.z1) + offZ;
+    if (copy.x2 !== undefined) copy.x2 = toInt(copy.x2) + offX;
+    if (copy.z2 !== undefined) copy.z2 = toInt(copy.z2) + offZ;
+
+    if (Array.isArray(copy.points)) {
+      copy.points = copy.points.map((pt) => {
+        if (Array.isArray(pt) && pt.length >= 2) {
+          return [toInt(pt[0]) + offX, toInt(pt[1]) + offZ];
+        }
+        if (pt && typeof pt === "object") {
+          return { ...pt, x: toInt(pt.x) + offX, z: toInt(pt.z) + offZ };
+        }
+        return pt;
+      });
+    }
+
+    if (copy.cmd && typeof copy.cmd === "object") {
+      copy.cmd = shiftCommand(copy.cmd, offX, offZ);
+    }
+    if (Array.isArray(copy.commands)) {
+      copy.commands = copy.commands.map((sub) => shiftCommand(sub, offX, offZ));
+    }
+
+    return copy;
+  }
+
   function normalizePalette(rawPalette) {
     const palette = {};
     if (rawPalette && typeof rawPalette === "object") {
@@ -226,10 +260,32 @@
       }
     };
 
-    const commands = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
-    commands.forEach((cmd) => {
+    const applyCommand = (cmd, depth = 0) => {
       if (!cmd || typeof cmd !== "object") return;
       const op = String(cmd.op || "").toLowerCase();
+
+      if (op === "repeat") {
+        if (depth >= 3) {
+          warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: превышена глубина вложенности repeat`);
+          return;
+        }
+        const count = Math.max(0, Math.min(256, toInt(cmd.count, 0)));
+        const dx = toInt(cmd.dx, 0);
+        const dz = toInt(cmd.dz, 0);
+        const subCommands = Array.isArray(cmd.commands)
+          ? cmd.commands
+          : (cmd.cmd && typeof cmd.cmd === "object" ? [cmd.cmd] : []);
+
+        for (let i = 0; i < count; i++) {
+          const offX = dx * i;
+          const offZ = dz * i;
+          subCommands.forEach((sub) => {
+            applyCommand(shiftCommand(sub, offX, offZ), depth + 1);
+          });
+        }
+        return;
+      }
+
       const key = resolveKey(cmd.block);
 
       if (op === "rect") {
@@ -288,9 +344,12 @@
       } else {
         warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: неизвестная команда "${op}"`);
       }
-    });
+    };
 
-    // Слой ручных правок (задел под будущий мини-редактор)
+    const commands = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
+    commands.forEach((cmd) => applyCommand(cmd, 0));
+
+    // Слой ручных правок
     const overrides = Array.isArray(rawLayer.overrides) ? rawLayer.overrides : [];
     overrides.forEach((ov) => {
       if (!ov || typeof ov !== "object") return;
