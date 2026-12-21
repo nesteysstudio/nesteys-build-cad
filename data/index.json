@@ -3,13 +3,18 @@
   "blueprints": [
     {
       "id": "chertoga-admin-building",
-      "title": "Административное здание Чертоги",
+      "title": "Администрация Чертоги",
       "sections": ["chertoga"],
       "category": "Общественные",
+      "district": "Центральный",
       "date": "2026-12-21",
-      "dimensions": { "x": 0, "z": 0 },
-      "layersCount": 0,
-      "tags": ["чертога", "администрация"],
+      "description": "Монументальный комплекс Администрации Чертоги в стиле сталинского ампира: 15-ярусная центральная башня со шпилем, два боковых крыла-каре с внутренними дворами (МВД и МФЦ), парадные залы, подземный паркинг и станция метро.",
+      "dimensions": {
+        "x": 99,
+        "z": 175
+      },
+      "layersCount": 12,
+      "tags": ["администрация", "сталинский-ампир", "высотка", "паркинг", "метро", "чертога"],
       "preview": "assets/card-central-tower.jpg",
       "file": "data/blueprints/chertoga-admin-building.json",
       "videoUrl": ""
@@ -20,8 +25,8 @@
       "sections": ["chertoga"],
       "category": "Общественные",
       "date": "2026-12-21",
-      "dimensions": { "x": 0, "z": 0 },
-      "layersCount": 0,
+      "dimensions": { "x": 360, "z": 400 },
+      "layersCount": 1,
       "tags": ["чертога", "генплан"],
       "preview": "assets/hero-chertoga.jpg",
       "file": "data/blueprints/chertoga-admin-site.json",
