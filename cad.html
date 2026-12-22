@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CAD-мастерская — Nesteys Build CAD</title>
-  <meta name="description" content="Интерактивный поблочный CAD-просмотрщик 1:1 для Minecraft Java Edition: чертёж с осями, блоки с текстурами, 3D-вид, калька низа, смета и экспорт PNG." />
+  <meta name="description" content="Интерактивный поблочный CAD-просмотрщик 1:1 для Minecraft Java Edition: чертёж с осями и мебелью, блоки с текстурами, 3D-вид, калька низа, смета и экспорт PNG." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -117,13 +117,17 @@
           <span>Подписи и зоны</span>
           <input type="checkbox" id="showShaftLabelsToggle" checked />
         </label>
+        <label class="toggle-row">
+          <span>Мебель (план)</span>
+          <input type="checkbox" id="showFurnitureToggle" checked />
+        </label>
       </div>
 
       <div class="panel-section">
         <span class="panel-label">Текстуры Minecraft</span>
-        <p class="panel-hint" id="texPackStatus">Источник: Ваниль (авто)</p>
-        <input type="file" id="texPackInput" accept=".zip,application/zip" hidden />
-        <button type="button" class="tb-btn" id="loadTexPackBtn" style="width:100%;">Загрузить пак .zip</button>
+        <p class="panel-hint" id="texPackStatus">Источник: Ваниль (онлайн)</p>
+        <input type="file" id="texPackInput" accept=".zip,application/zip,application/x-zip-compressed" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
+        <label for="texPackInput" class="tb-btn" id="loadTexPackBtn" style="width:100%;display:inline-flex;align-items:center;justify-content:center;">Загрузить пак .zip</label>
         <button type="button" class="clear-hl-btn" id="resetTexPackBtn" hidden>Вернуть ваниль</button>
       </div>
     </aside>
@@ -268,8 +272,10 @@
     </div>
   </div>
 
-  <script src="js/textures.js"></script>
-  <script src="js/importers/json.js"></script>
-  <script src="js/cad.js"></script>
+  <script src="js/textures.js?v=4"></script>
+  <script src="js/importers/json.js?v=4"></script>
+  <script src="js/furniture2d.js?v=4"></script>
+  <script src="js/cad.js?v=4"></script>
 </body>
 </html>
+<!-- === КОНЕЦ ФАЙЛА cad.html === -->
