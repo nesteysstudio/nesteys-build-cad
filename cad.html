@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CAD-мастерская — Nesteys Build CAD</title>
-  <meta name="description" content="Интерактивный поблочный CAD-просмотрщик 1:1 для Minecraft Java Edition: слои, калька низа, смета блоков, линейка и экспорт PNG." />
+  <meta name="description" content="Интерактивный поблочный CAD-просмотрщик 1:1 для Minecraft Java Edition: чертёж с осями, блоки с текстурами, 3D-вид, калька низа, смета и экспорт PNG." />
 
-  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
-  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
-  <link href="[https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap](https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap)" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/cad.css" />
@@ -32,6 +32,7 @@
       <div class="mode-switch" role="group" aria-label="Режим отображения">
         <button type="button" class="mode-btn is-active" data-view-mode="blueprint">Чертёж</button>
         <button type="button" class="mode-btn" data-view-mode="blocks">Блоки</button>
+        <button type="button" class="mode-btn" data-view-mode="3d">3D</button>
       </div>
     </div>
 
@@ -60,6 +61,21 @@
         <p class="panel-hint">Стрелки ↑ / ↓ переключают этажи.</p>
       </div>
 
+      <div class="panel-section" id="sliceYSection">
+        <span class="panel-label">Срез этажа (высота Y)</span>
+        <label class="toggle-row">
+          <span>Автоплан (пол + стены)</span>
+          <input type="checkbox" id="sliceYAutoToggle" checked />
+        </label>
+        <div class="range-row">
+          <div class="range-head">
+            <span>Уровень среза</span>
+            <span id="sliceYVal">План</span>
+          </div>
+          <input type="range" id="sliceYRange" min="0" max="6" value="1" disabled />
+        </div>
+      </div>
+
       <div class="panel-section">
         <span class="panel-label">Калька низа (Onion Skin)</span>
         <label class="toggle-row">
@@ -80,7 +96,11 @@
       </div>
 
       <div class="panel-section">
-        <span class="panel-label">Сетка и подписи</span>
+        <span class="panel-label">Сетка и чертёж</span>
+        <label class="toggle-row">
+          <span>Оси (1.. · А..)</span>
+          <input type="checkbox" id="showAxesToggle" checked />
+        </label>
         <label class="toggle-row">
           <span>Сетка 1:1</span>
           <input type="checkbox" id="showGridToggle" checked />
@@ -94,9 +114,17 @@
           <input type="checkbox" id="showRulersToggle" checked />
         </label>
         <label class="toggle-row">
-          <span>Подписи шахт</span>
+          <span>Подписи и зоны</span>
           <input type="checkbox" id="showShaftLabelsToggle" checked />
         </label>
+      </div>
+
+      <div class="panel-section">
+        <span class="panel-label">Текстуры Minecraft</span>
+        <p class="panel-hint" id="texPackStatus">Источник: Ваниль (авто)</p>
+        <input type="file" id="texPackInput" accept=".zip,application/zip" hidden />
+        <button type="button" class="tb-btn" id="loadTexPackBtn" style="width:100%;">Загрузить пак .zip</button>
+        <button type="button" class="clear-hl-btn" id="resetTexPackBtn" hidden>Вернуть ваниль</button>
       </div>
     </aside>
 
@@ -112,12 +140,13 @@
       </div>
 
       <canvas id="cadCanvas" class="cad-canvas"></canvas>
+      <div id="cad3dContainer" hidden></div>
 
       <div class="cad-toast" id="cadToast" hidden></div>
 
       <div class="drop-overlay" id="dropOverlay" hidden>
-        <strong>Отпустите JSON-файл</strong>
-        <span>Чертёж откроется локально в браузере (Nesteys Blueprint v1.0)</span>
+        <strong>Отпустите JSON или ZIP</strong>
+        <span>.json откроет чертёж · .zip подключит ресурспак Minecraft</span>
       </div>
 
       <div class="canvas-hud">
@@ -126,7 +155,7 @@
           <span class="hud-block" id="hudBlock">—</span>
         </div>
         <div class="hud-group">
-          <span class="hud-hint">F — вписать · R — линейка · перетащите .json</span>
+          <span class="hud-hint">F — вписать · R — линейка · .json / .zip</span>
           <span id="hudLayer">—</span>
           <span class="hud-val" id="hudZoom">100%</span>
         </div>
@@ -239,6 +268,7 @@
     </div>
   </div>
 
+  <script src="js/textures.js"></script>
   <script src="js/importers/json.js"></script>
   <script src="js/cad.js"></script>
 </body>
