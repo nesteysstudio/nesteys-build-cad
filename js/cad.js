@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Nesteys Build CAD — 2D-движок v2.0
+   Nesteys Build CAD — 2D-движок v2.1
    Архитектурный чертёж (оси ГОСТ, штриховка стен, дуги дверей, стрелки лестниц,
-   отметки Y, роза Севера), режим «Блоки» на текстурах Minecraft (+ ZIP-паки),
-   повоксельный срез Y, Onion Skin, точная смета, экспорт PNG и связка с 3D
+   векторный план мебели, отметки Y, роза Севера), режим «Блоки» на текстурах
+   Minecraft (+ ZIP-паки), срез Y, Onion Skin, точная смета, PNG и 3D
    ========================================================================== */
 
 (function () {
@@ -150,6 +150,7 @@
     showMajorGrid: true,
     showRulers: true,
     showShaftLabels: true,
+    showFurniture: true,
     onionEnabled: true,
     onionOpacity: 0.3,
     onionRef: "auto",
@@ -472,7 +473,7 @@
   async function ensure3DViewer() {
     if (cad3d) return cad3d;
     if (!cad3dInitPromise) {
-      const modUrl = new URL("js/cad3d.js?v=3", window.location.href).href;
+      const modUrl = new URL("js/cad3d.js?v=4", window.location.href).href;
       cad3dInitPromise = import(modUrl)
         .then((mod) =>
           mod.createCad3DViewer(els.cad3dContainer, {
@@ -795,7 +796,16 @@
   }
 
   function drawLayerCells(targetCtx, layer, grid, palette, dims, ox, oy, cell, opts) {
-    const { mode, isOnion = false, opacity = 1, highlightKey = null, showShaftLabels = true, viewBounds = null, uiScale = 1 } = opts;
+    const {
+      mode,
+      isOnion = false,
+      opacity = 1,
+      highlightKey = null,
+      showShaftLabels = true,
+      showFurniture = false,
+      viewBounds = null,
+      uiScale = 1
+    } = opts;
     const w = dims.x;
     const h = dims.z;
 
@@ -973,6 +983,12 @@
 
     if ((mode === "blueprint" || isOnion) && Array.isArray(layer.shafts)) {
       layer.shafts.forEach((sh) => drawShaftSymbolBlueprint(targetCtx, sh, ox, oy, cell, isOnion, opacity, highlightKey));
+    }
+
+    // Векторный план мебели — только в режиме «Чертёж», под подписями помещений
+    if (!isOnion && mode === "blueprint" && showFurniture && window.NesteysCAD?.furniture2d) {
+      targetCtx.globalAlpha = highlightKey ? 0.35 : 1;
+      window.NesteysCAD.furniture2d.draw(targetCtx, layer.furniture, ox, oy, cell, { viewBounds, uiScale });
     }
 
     if (!isOnion && showShaftLabels) {
@@ -1191,13 +1207,14 @@
       const onionLayer = getOnionLayer();
       if (onionLayer) {
         drawLayerCells(ctx, onionLayer, onionLayer.grid, state.model.palette, dims, ox, oy, cell, {
-          mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, viewBounds
+          mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, showFurniture: false, viewBounds
         });
       }
     }
 
     drawLayerCells(ctx, layer, grid, state.model.palette, dims, ox, oy, cell, {
-      mode: state.viewMode, isOnion: false, opacity: 1, highlightKey: state.highlightKey, showShaftLabels: state.showShaftLabels, viewBounds
+      mode: state.viewMode, isOnion: false, opacity: 1, highlightKey: state.highlightKey,
+      showShaftLabels: state.showShaftLabels, showFurniture: state.showFurniture, viewBounds
     });
 
     if (state.showMajorGrid) {
@@ -1550,9 +1567,11 @@
     drawGrid(g, dims, ox, oy, cell, { showMinor: true, showMajor: true, overBlocks: false });
     if (opts.showOnion) {
       const onion = getOnionLayer();
-      if (onion) drawLayerCells(g, onion, onion.grid, m.palette, dims, ox, oy, cell, { mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, uiScale });
+      if (onion) drawLayerCells(g, onion, onion.grid, m.palette, dims, ox, oy, cell, { mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, showFurniture: false, uiScale });
     }
-    drawLayerCells(g, layer, grid, m.palette, dims, ox, oy, cell, { mode: exportMode, isOnion: false, opacity: 1, showShaftLabels: true, uiScale });
+    drawLayerCells(g, layer, grid, m.palette, dims, ox, oy, cell, {
+      mode: exportMode, isOnion: false, opacity: 1, showShaftLabels: true, showFurniture: state.showFurniture, uiScale
+    });
     drawGrid(g, dims, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
     if (showAxesExport) drawBuildingAxes(g, m.axes, dims, ox, oy, cell, uiScale);
     if (opts.showFrame) drawRulers(g, dims, ox, oy, cell, uiScale, showAxesExport);
@@ -1714,6 +1733,12 @@
       els.hudBlock.textContent = entry && entry.role !== "air"
         ? `${blockReadableName(entry.block)} (${ROLE_LABELS[entry.role] || entry.role})`
         : "Пусто";
+      if (state.viewMode === "blueprint" && state.showFurniture && window.NesteysCAD?.furniture2d) {
+        const furn = window.NesteysCAD.furniture2d.findAt(layer.furniture, cell.x, cell.z);
+        if (furn) {
+          els.hudBlock.textContent += ` · План: ${window.NesteysCAD.furniture2d.getLabel(furn)}`;
+        }
+      }
       if (state.rulerMode && state.rulerStart && !state.rulerLocked) state.rulerEnd = cell;
     } else {
       els.hudCoords.textContent = "X:-- Z:--";
@@ -1848,7 +1873,6 @@
       e.target.value = "";
     });
 
-    // Кнопка/label загрузки .zip-ресурспака (iOS-совместимо)
     if (els.texPackInput) {
       els.texPackInput.hidden = false;
       els.texPackInput.style.cssText = "position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;";
@@ -1903,6 +1927,7 @@
     document.getElementById("showMajorToggle")?.addEventListener("change", (e) => { state.showMajorGrid = e.target.checked; scheduleRender(); });
     document.getElementById("showRulersToggle")?.addEventListener("change", (e) => { state.showRulers = e.target.checked; scheduleRender(); });
     document.getElementById("showShaftLabelsToggle")?.addEventListener("change", (e) => { state.showShaftLabels = e.target.checked; scheduleRender(); });
+    document.getElementById("showFurnitureToggle")?.addEventListener("change", (e) => { state.showFurniture = e.target.checked; scheduleRender(); });
 
     document.getElementById("zoomInBtn").addEventListener("click", () => {
       const r = els.canvas.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2);
