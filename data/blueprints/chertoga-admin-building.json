@@ -5,34 +5,39 @@
   "sections": ["chertoga"],
   "category": "Общественные",
   "district": "Центральный",
-  "description": "Монументальный комплекс Администрации Чертоги в стиле сталинской высотки (МГУ): 18-ярусная центральная башня со шпилем (высота 130 блоков), две фланкирующие башни, два боковых крыла-каре с закрытым VIP-двором (МВД) и общественным двором (МФЦ + входная группа метро на юг), главный парадный вход на восток (с резервом 31 блок вдоль ул. Бетанкура), большой подземный паркинг и бункер ГО и ЧС.",
+  "description": "Комплекс Администрации Чертоги в стиле сталинской высотки (МГУ): стройная центральная башня (37×37 → 25×25 → 13×13) с 24-блоковым золотым шпилем со звездой (высота 145 блоков), 4 фланкирующие башни с медными шатрами, два крыла-каре со скатными крышами и 8 угловыми аттиками (закрытый VIP-двор МВД и общественный двор МФЦ + входная группа метро на юг), парадный портик на восток (резерв 32 блока до границы), подземный паркинг и бункер ГО.",
   "dimensions": {
     "x": 160,
     "z": 240
   },
   "axes": {
     "x": [
-      { "pos": 18, "label": "1" },
-      { "pos": 34, "label": "2" },
-      { "pos": 42, "label": "3" },
-      { "pos": 67, "label": "4" },
-      { "pos": 90, "label": "5" },
-      { "pos": 100, "label": "6" },
-      { "pos": 114, "label": "7" },
-      { "pos": 124, "label": "8" }
+      { "pos": 30, "label": "1" },
+      { "pos": 42, "label": "2" },
+      { "pos": 48, "label": "3" },
+      { "pos": 54, "label": "4" },
+      { "pos": 66, "label": "5" },
+      { "pos": 72, "label": "6" },
+      { "pos": 78, "label": "7" },
+      { "pos": 90, "label": "8" },
+      { "pos": 96, "label": "9" },
+      { "pos": 114, "label": "10" },
+      { "pos": 126, "label": "11" }
     ],
     "z": [
       { "pos": 12, "label": "А" },
-      { "pos": 26, "label": "Б" },
-      { "pos": 48, "label": "В" },
-      { "pos": 62, "label": "Г" },
-      { "pos": 88, "label": "Д" },
-      { "pos": 120, "label": "Е" },
-      { "pos": 152, "label": "Ж" },
-      { "pos": 178, "label": "И" },
-      { "pos": 192, "label": "К" },
-      { "pos": 214, "label": "Л" },
-      { "pos": 228, "label": "М" }
+      { "pos": 24, "label": "Б" },
+      { "pos": 42, "label": "В" },
+      { "pos": 54, "label": "Г" },
+      { "pos": 72, "label": "Д" },
+      { "pos": 96, "label": "Е" },
+      { "pos": 120, "label": "Ж" },
+      { "pos": 144, "label": "И" },
+      { "pos": 168, "label": "К" },
+      { "pos": 186, "label": "Л" },
+      { "pos": 198, "label": "М" },
+      { "pos": 216, "label": "Н" },
+      { "pos": 228, "label": "П" }
     ]
   },
   "tags": ["администрация", "сталинский-ампир", "мгу", "высотка", "паркинг", "метро", "бункер", "чертога"],
@@ -48,6 +53,7 @@
     ".": { "block": "minecraft:air", "role": "air" },
     "B": { "block": "minecraft:polished_granite", "role": "wall", "shape": "cube" },
     "W": { "block": "minecraft:smooth_sandstone", "role": "wall", "shape": "cube" },
+    "Qw": { "block": "minecraft:smooth_quartz", "role": "wall", "shape": "cube" },
     "T": { "block": "minecraft:terracotta", "role": "wall", "shape": "cube" },
     "P": { "block": "minecraft:white_terracotta", "role": "partition", "shape": "cube" },
     "D": { "block": "minecraft:dark_oak_door", "role": "door", "shape": "door" },
@@ -56,6 +62,8 @@
     "C": { "block": "minecraft:quartz_pillar", "role": "column", "shape": "pillar" },
     "Sl": { "block": "minecraft:smooth_quartz_slab", "role": "column", "shape": "slab", "half": "top" },
     "St": { "block": "minecraft:smooth_quartz_stairs", "role": "column", "shape": "stairs", "half": "top" },
+    "Ss": { "block": "minecraft:sandstone_slab", "role": "column", "shape": "slab", "half": "bottom" },
+    "Sr": { "block": "minecraft:sandstone_stairs", "role": "column", "shape": "stairs", "half": "top" },
     "Bw": { "block": "minecraft:sandstone_wall", "role": "column", "shape": "wall" },
     "G": { "block": "minecraft:gray_stained_glass_pane", "role": "glass", "shape": "pane" },
     "H": { "block": "minecraft:polished_deepslate", "role": "shaft", "shape": "cube" },
@@ -81,113 +89,23 @@
     "Tr": { "block": "minecraft:oak_leaves", "role": "tree", "shape": "cube" }
   },
   "layers": [
-    {
-      "id": "level-minus-2",
-      "name": "Этаж -2 (Большой подземный паркинг, склады, бункер ГО, выход к метро)",
-      "height": 6,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "level-minus-1",
-      "name": "Этаж -1 (Техэтаж, архивы, ИТП, серверная, наклон эскалатора метро)",
-      "height": 6,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "floor-1",
-      "name": "1-й этаж (Гранитный цоколь, парадный вестибюль, МФЦ, МВД, вход в метро, VIP-двор)",
-      "height": 7,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "floor-2",
-      "name": "2-й этаж (Зал Городской Думы, Зал Генплана, Пресс-центр, ЗАГС, приёмные)",
-      "height": 6,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "floors-3-5",
-      "name": "3–5 этажи (Департаменты, министерства, кабинеты, переговорные)",
-      "height": 5,
-      "repeat": 3,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "roof-kare-6",
-      "name": "6-й этаж (Кровля боковых каре с балюстрадой, 6-й этаж связок и центра)",
-      "height": 5,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "floors-7-9",
-      "name": "7–9 этажи (Средние крылья-связки и центральный корпус)",
-      "height": 5,
-      "repeat": 3,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "roof-links-10",
-      "name": "10-й этаж (Кровля связок, 2 боковые башни МГУ и переход в ствол башни)",
-      "height": 5,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "tower-11-14",
-      "name": "11–14 этажи (Ствол центральной башни 49×49 и шпили боковых башен)",
-      "height": 5,
-      "repeat": 4,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "tower-15-17",
-      "name": "15–17 этажи (Второй ярус башни 35×35: Кабинет Мэра, Зал приёмов, Музей)",
-      "height": 5,
-      "repeat": 3,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "tower-18",
-      "name": "18-й этаж (Ярус-бельведер 21×21, смотровая площадка)",
-      "height": 6,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    },
-    {
-      "id": "spire",
-      "name": "Шпиль (Ступенчатое навершие и золотой шпиль)",
-      "height": 36,
-      "repeat": 1,
-      "commands": [],
-      "labels": [],
-      "furniture": []
-    }
+    { "id": "level-minus-2", "name": "Этаж -2 (Большой подземный паркинг, склады, бункер ГО)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "level-minus-1", "name": "Этаж -1 (Техэтаж, архивы, ИТП, серверная, эскалатор)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "floor-1", "name": "1-й этаж (Гранитный цоколь, портик, VIP-двор, МФЦ, метро)", "height": 7, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "floor-2", "name": "2-й этаж (Парадные залы, аттик портика)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "floors-3-4", "name": "3–4 этажи (Корпуса каре, связки, ядро)", "height": 5, "repeat": 2, "commands": [], "labels": [], "furniture": [] },
+    { "id": "floor-5-kare-top", "name": "5-й этаж (Фриз и карниз боковых каре)", "height": 5, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "kare-roof-6", "name": "6-й этаж (Скатные крыши каре с аттиками; рост связок)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "floors-7-9", "name": "7–9 этажи (Высокие связки, 4 башни, ядро)", "height": 5, "repeat": 3, "commands": [], "labels": [], "furniture": [] },
+    { "id": "wings-top-10", "name": "10-й этаж (Фриз и карниз связок и ядра)", "height": 5, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "wings-roof-flank-11", "name": "11-й этаж (Кровли связок и ядра; 4 башни и ствол 37×37)", "height": 5, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "flank-towers-12", "name": "12-й этаж (Фонари 4 боковых башен и ствол 37×37)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "flank-spires-13", "name": "13-й этаж (Шпили 4 боковых башен и ствол 37×37)", "height": 8, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "tower-shaft-14-17", "name": "14–17 этажи (Ствол центральной башни 37×37)", "height": 5, "repeat": 4, "commands": [], "labels": [], "furniture": [] },
+    { "id": "tower-crown-18", "name": "18-й этаж (Фриз и венчающий карниз ствола 37×37)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "tower-upper-19", "name": "19-й этаж (Уступ с обелисками и ярус 25×25)", "height": 6, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "tower-drum-20", "name": "20-й этаж (Колоннада и карниз яруса 25×25)", "height": 8, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "tower-lantern-21", "name": "21-й этаж (Бельведер-фонарь 13×13 с подсветкой)", "height": 8, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
+    { "id": "spire", "name": "Шпиль (Ступенчатое навершие и золотая звезда, Y+144)", "height": 24, "repeat": 1, "commands": [], "labels": [], "furniture": [] }
   ]
-} 
+}
