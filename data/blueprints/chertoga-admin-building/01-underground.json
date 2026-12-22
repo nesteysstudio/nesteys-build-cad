@@ -52,4 +52,110 @@
         { "op": "zebra", "x1": 89, "z1": 116, "x2": 93, "z2": 122, "axis": "x", "block": "V" },
 
         { "op": "parking_row", "x1": 34, "z1": 60, "x2": 54, "z2": 70, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
-        { "op": "parking_row",
+        { "op": "parking_row", "x1": 34, "z1": 86, "x2": 54, "z2": 96, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
+        { "op": "parking_row", "x1": 34, "z1": 142, "x2": 54, "z2": 152, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
+        { "op": "parking_row", "x1": 34, "z1": 172, "x2": 54, "z2": 182, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
+        { "op": "parking_row", "x1": 96, "z1": 152, "x2": 122, "z2": 162, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
+        { "op": "parking_row", "x1": 96, "z1": 176, "x2": 122, "z2": 186, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
+
+        { "op": "rect", "x1": 64, "z1": 92, "x2": 88, "z2": 146, "block": "S", "fill": true },
+        { "op": "rect", "x1": 64, "z1": 92, "x2": 88, "z2": 146, "block": "Z", "fill": false },
+        { "op": "zebra", "x1": 60, "z1": 116, "x2": 64, "z2": 122, "axis": "x", "block": "V" },
+        { "op": "zebra", "x1": 73, "z1": 146, "x2": 79, "z2": 150, "axis": "z", "block": "V" },
+
+        { "op": "rect", "x1": 66, "z1": 96, "x2": 72, "z2": 102, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 67, "z1": 97, "x2": 71, "z2": 101, "block": ".", "label": "ЛЕСТН. С", "type": "stairs", "dir": "east", "openEntrance": true, "entranceWidth": 2 },
+        { "op": "rect", "x1": 80, "z1": 96, "x2": 86, "z2": 102, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 81, "z1": 97, "x2": 85, "z2": 101, "block": ".", "label": "ЛИФТЫ С", "type": "elevator", "dir": "west", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rect", "x1": 66, "z1": 136, "x2": 72, "z2": 142, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 67, "z1": 137, "x2": 71, "z2": 141, "block": ".", "label": "ЛИФТЫ Ю", "type": "elevator", "dir": "east", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rect", "x1": 80, "z1": 136, "x2": 86, "z2": 142, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 81, "z1": 137, "x2": 85, "z2": 141, "block": ".", "label": "ЛЕСТН. Ю", "type": "stairs", "dir": "west", "openEntrance": true, "entranceWidth": 2 },
+
+        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "H", "fill": false },
+        { "op": "line", "x1": 72, "z1": 198, "x2": 84, "z2": 198, "block": "." },
+        { "op": "line", "x1": 72, "z1": 228, "x2": 84, "z2": 228, "block": "." },
+        { "op": "zebra", "x1": 72, "z1": 192, "x2": 84, "z2": 196, "axis": "z", "block": "V" },
+        { "op": "line", "x1": 55, "z1": 212, "x2": 95, "z2": 212, "block": "X" },
+        { "op": "line", "x1": 70, "z1": 212, "x2": 86, "z2": 212, "block": "." },
+        { "op": "rect", "x1": 58, "z1": 200, "x2": 66, "z2": 209, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 59, "z1": 201, "x2": 65, "z2": 208, "block": ".", "label": "ЭСКАЛАТОР М", "type": "escalator", "dir": "south", "openEntrance": true, "entranceWidth": 3 },
+
+        { "op": "point", "x": 34, "z": 70, "block": "C" },
+        { "op": "point", "x": 54, "z": 70, "block": "C" },
+        { "op": "point", "x": 34, "z": 86, "block": "C" },
+        { "op": "point", "x": 54, "z": 86, "block": "C" },
+        { "op": "point", "x": 34, "z": 142, "block": "C" },
+        { "op": "point", "x": 54, "z": 142, "block": "C" },
+        { "op": "point", "x": 34, "z": 172, "block": "C" },
+        { "op": "point", "x": 54, "z": 172, "block": "C" },
+        { "op": "point", "x": 96, "z": 152, "block": "C" },
+        { "op": "point", "x": 122, "z": 152, "block": "C" },
+        { "op": "point", "x": 96, "z": 176, "block": "C" },
+        { "op": "point", "x": 122, "z": 176, "block": "C" }
+      ],
+      "labels": [
+        { "x": 20, "z": 119, "text": "РАМПА (ЗАПАД)" },
+        { "x": 35, "z": 110, "text": "КПП" },
+        { "x": 42, "z": 20, "text": "БУНКЕР: ШТАБ" },
+        { "x": 78, "z": 20, "text": "БУНКЕР: ОТСЕКИ" },
+        { "x": 78, "z": 41, "text": "ШЛЮЗ ГО" },
+        { "x": 110, "z": 62, "text": "СКЛАД 1 (ЭТАЛОН)" },
+        { "x": 44, "z": 119, "text": "ПРОЕЗД" },
+        { "x": 76, "z": 119, "text": "ЯДРО БАШНИ" },
+        { "x": 78, "z": 206, "text": "ВЕСТИБЮЛЬ МЕТРО" },
+        { "x": 78, "z": 222, "text": "ПЕРЕХОД К СТАНЦИИ" }
+      ],
+      "furniture": [
+        { "type": "table", "x": 38, "z": 17, "w": 5, "d": 3, "dir": "south", "label": "Штабной стол" },
+        { "type": "desk", "x": 33, "z": 14, "dir": "south", "label": "Оперативный дежурный" },
+        { "type": "server", "x": 47, "z": 14, "dir": "west", "label": "Связь ГО" },
+        { "type": "server", "x": 47, "z": 16, "dir": "west", "label": "Связь ГО" },
+        { "type": "shelf", "x": 33, "z": 24, "w": 3, "d": 1, "dir": "north", "label": "Карты и архив ГО" },
+        { "type": "sofa", "x": 45, "z": 24, "w": 3, "d": 1, "dir": "north", "label": "Зона отдыха" },
+
+        {
+          "op": "repeat",
+          "count": 4,
+          "dx": 12,
+          "dz": 0,
+          "items": [
+            { "type": "bed", "x": 45, "z": 15, "dir": "south", "label": "Койка" },
+            { "type": "bed", "x": 48, "z": 15, "dir": "south", "label": "Койка" },
+            { "type": "shelf", "x": 45, "z": 23, "dir": "north", "label": "Шкаф" }
+          ]
+        },
+
+        { "type": "desk", "x": 100, "z": 58, "dir": "south", "label": "Кладовщик" },
+        { "type": "shelf", "x": 112, "z": 56, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж А" },
+        { "type": "shelf", "x": 112, "z": 60, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж Б" },
+        { "type": "shelf", "x": 112, "z": 64, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж В" },
+        { "type": "table", "x": 100, "z": 63, "w": 3, "d": 2, "dir": "east", "label": "Приёмка груза" },
+
+        {
+          "op": "repeat",
+          "count": 4,
+          "dx": 0,
+          "dz": 15,
+          "items": [
+            { "type": "shelf", "x": 112, "z": 71, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж (шаблон)" },
+            { "type": "shelf", "x": 112, "z": 76, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж (шаблон)" }
+          ]
+        },
+
+        { "op": "repeat", "count": 4, "dx": 8, "dz": 0, "item": { "type": "car", "x": 35, "z": 62, "dir": "south" } },
+        { "op": "repeat", "count": 3, "dx": 8, "dz": 0, "item": { "type": "car", "x": 39, "z": 88, "dir": "north" } },
+        { "op": "repeat", "count": 4, "dx": 8, "dz": 0, "item": { "type": "car", "x": 35, "z": 144, "dir": "south" } },
+        { "op": "repeat", "count": 3, "dx": 8, "dz": 0, "item": { "type": "car", "x": 97, "z": 154, "dir": "south" } },
+        { "op": "repeat", "count": 3, "dx": 8, "dz": 0, "item": { "type": "car", "x": 101, "z": 178, "dir": "north" } },
+
+        { "type": "counter", "x": 70, "z": 212, "w": 4, "d": 1, "dir": "north", "label": "Турникеты (вход)" },
+        { "type": "counter", "x": 82, "z": 212, "w": 4, "d": 1, "dir": "north", "label": "Турникеты (выход)" },
+        { "type": "counter", "x": 88, "z": 203, "w": 4, "d": 1, "dir": "west", "label": "Кассы / пост охраны" },
+        { "type": "bench", "x": 57, "z": 218, "w": 3, "d": 1, "dir": "east", "label": "Скамья" },
+        { "type": "bench", "x": 90, "z": 218, "w": 3, "d": 1, "dir": "west", "label": "Скамья" }
+      ]
+    }
+  ]
+}
