@@ -113,4 +113,4 @@
     { "id": "tower-lantern-21", "name": "21-й этаж (Бельведер-фонарь 13×13 с подсветкой)", "height": 8, "repeat": 1, "commands": [], "labels": [], "furniture": [] },
     { "id": "spire", "name": "Шпиль (Ступенчатое навершие и золотая звезда, Y+144)", "height": 24, "repeat": 1, "commands": [], "labels": [], "furniture": [] }
   ]
-}
+} 
