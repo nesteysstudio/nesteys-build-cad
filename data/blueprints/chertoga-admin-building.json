@@ -46,8 +46,13 @@
     "references": []
   },
   "includes": [
-    "chertoga-admin-building/01-structure.json",
-    "chertoga-admin-building/02-interior.json"
+    "chertoga-admin-building/01-underground.json",
+    "chertoga-admin-building/02-base-kare.json",
+    "chertoga-admin-building/03-kare-roofs.json",
+    "chertoga-admin-building/04-flank-towers.json",
+    "chertoga-admin-building/05-center-tower.json",
+    "chertoga-admin-building/06-interior-walls.json",
+    "chertoga-admin-building/07-furniture.json"
   ],
   "palette": {
     ".": { "block": "minecraft:air", "role": "air" },
