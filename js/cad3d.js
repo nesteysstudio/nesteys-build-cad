@@ -1,1443 +1,2567 @@
 /* ==========================================================================
-   Nesteys Build CAD — 3D-движок v2.0 на Three.js
-   Два режима рендера: «Схема» (лёгкий) и «Minecraft» (реальные текстуры + ZIP),
-   повоксельная геометрия (stairs/slab/wall/fence/pane/door/carpet/rod),
-   Face Culling + 2D Greedy Meshing, исправленные лестницы/лифты/эскалаторы,
-   дневное небо, уровень земли (подвал < 0) и 3D-шкала высот X/Y/Z
+   Nesteys Build CAD — 2D-движок v2.0
+   Архитектурный чертёж (оси ГОСТ, штриховка стен, дуги дверей, стрелки лестниц,
+   отметки Y, роза Севера), режим «Блоки» на текстурах Minecraft (+ ZIP-паки),
+   повоксельный срез Y, Onion Skin, точная смета, экспорт PNG и связка с 3D
    ========================================================================== */
 
-const THREE_CDN_URL = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
-
-let threePromise = null;
-function loadThree() {
-  if (!threePromise) {
-    threePromise = import(THREE_CDN_URL);
-  }
-  return threePromise;
-}
-
-function injectStyles() {
-  if (document.getElementById("cad3dStyles")) return;
-  const style = document.createElement("style");
-  style.id = "cad3dStyles";
-  style.textContent = `
-    .cad3d-container {
-      position: absolute;
-      inset: 0;
-      z-index: 15;
-      background: #1A1D24;
-      overflow: hidden;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .cad3d-container[hidden] {
-      display: none !important;
-    }
-    .cad3d-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: grab;
-    }
-    .cad3d-canvas:active {
-      cursor: grabbing;
-    }
-    .cad3d-bar {
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      flex-wrap: nowrap;
-      gap: 4px;
-      padding: 4px;
-      max-width: calc(100% - 16px);
-      overflow-x: auto;
-      background: rgba(21, 24, 31, 0.92);
-      backdrop-filter: blur(6px);
-      border: 1px solid #3A4252;
-    }
-    .cad3d-btn {
-      height: 26px;
-      padding: 0 9px;
-      background: #1A1D24;
-      border: 1px solid #3A4252;
-      color: #FFFFFF;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .cad3d-btn[hidden] {
-      display: none;
-    }
-    .cad3d-btn:hover {
-      border-color: #FFFFFF;
-    }
-    .cad3d-btn.is-active {
-      background: #FFC400;
-      border-color: #FFC400;
-      color: #1A1D24;
-    }
-    .cad3d-btn--mc.is-active {
-      background: #52A83A;
-      border-color: #52A83A;
-      color: #FFFFFF;
-    }
-    .cad3d-btn--sky.is-active {
-      background: #38BDF8;
-      border-color: #38BDF8;
-      color: #0F172A;
-    }
-    .cad3d-btn--crimson.is-active {
-      background: #EE225A;
-      border-color: #EE225A;
-      color: #FFFFFF;
-    }
-    .cad3d-sep {
-      width: 1px;
-      height: 18px;
-      background: #3A4252;
-      margin: 0 2px;
-      flex-shrink: 0;
-    }
-    .cad3d-hud {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 20;
-      min-height: 36px;
-      padding: 4px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: rgba(21, 24, 31, 0.94);
-      border-top: 1px solid #3A4252;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 11px;
-      color: #94A3B8;
-    }
-    .cad3d-stepper {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-    .cad3d-layer-label {
-      color: #FFC400;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 55vw;
-    }
-    .cad3d-meta {
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .cad3d-loading {
-      position: absolute;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(26, 29, 36, 0.92);
-      color: #FFC400;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 13px;
-      font-weight: 700;
-      text-align: center;
-      padding: 20px;
-    }
-    .cad3d-loading[hidden] {
-      display: none;
-    }
-    @media (max-width: 560px) {
-      .cad3d-bar { top: 6px; gap: 3px; }
-      .cad3d-btn { padding: 0 7px; font-size: 10px; }
-      .cad3d-meta { display: none; }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-// --------------------------------------------------------------------------
-// Вспомогательная геометрия и упаковка вершин (с UV для режима Minecraft)
-// --------------------------------------------------------------------------
-function createGeoBuilder() {
-  return { positions: [], normals: [], uvs: [], colors: [], indices: [] };
-}
-
-function pushQuad(buf, v0, v1, v2, v3, nx, ny, nz, cr, cg, cb, u0, v0t, u1, v1t) {
-  const base = buf.positions.length / 3;
-  buf.positions.push(
-    v0[0], v0[1], v0[2],
-    v1[0], v1[1], v1[2],
-    v2[0], v2[1], v2[2],
-    v3[0], v3[1], v3[2]
-  );
-  for (let i = 0; i < 4; i++) {
-    buf.normals.push(nx, ny, nz);
-    buf.colors.push(cr, cg, cb);
-  }
-  buf.uvs.push(u0, v0t, u1, v0t, u1, v1t, u0, v1t);
-  buf.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-}
-
-// Направленное затенение граней в стиле Minecraft (делает объём читаемым даже без тяжёлых теней)
-const SHADE = {
-  py: 1.0,
-  ny: 0.62,
-  pz: 0.88,
-  nz: 0.88,
-  px: 0.78,
-  nx: 0.78
-};
-
-function appendFaceQuad(buf, face, x0, y0, z0, x1, y1, z1, r, g, b, uvOverride = null) {
-  const s = SHADE[face] || 1;
-  const cr = Math.min(1, r * s);
-  const cg = Math.min(1, g * s);
-  const cb = Math.min(1, b * s);
-
-  if (face === "py") {
-    const du = uvOverride ? uvOverride.u1 : (x1 - x0);
-    const dv = uvOverride ? uvOverride.v1 : (z1 - z0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, cr, cg, cb, u0, v0, du, dv);
-  } else if (face === "ny") {
-    const du = uvOverride ? uvOverride.u1 : (x1 - x0);
-    const dv = uvOverride ? uvOverride.v1 : (z1 - z0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, cr, cg, cb, u0, v0, du, dv);
-  } else if (face === "pz") {
-    const du = uvOverride ? uvOverride.u1 : (x1 - x0);
-    const dv = uvOverride ? uvOverride.v1 : (y1 - y0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, cr, cg, cb, u0, v0, du, dv);
-  } else if (face === "nz") {
-    const du = uvOverride ? uvOverride.u1 : (x1 - x0);
-    const dv = uvOverride ? uvOverride.v1 : (y1 - y0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, cr, cg, cb, u0, v0, du, dv);
-  } else if (face === "px") {
-    const du = uvOverride ? uvOverride.u1 : (z1 - z0);
-    const dv = uvOverride ? uvOverride.v1 : (y1 - y0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, cr, cg, cb, u0, v0, du, dv);
-  } else if (face === "nx") {
-    const du = uvOverride ? uvOverride.u1 : (z1 - z0);
-    const dv = uvOverride ? uvOverride.v1 : (y1 - y0);
-    const u0 = uvOverride ? uvOverride.u0 : 0;
-    const v0 = uvOverride ? uvOverride.v0 : 0;
-    pushQuad(buf, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, cr, cg, cb, u0, v0, du, dv);
-  }
-}
-
-// Бокс с раздельными буферами для top / side / bottom (или единым буфером в режиме Схема)
-function appendTexturedBox(getBuf, x0, y0, z0, x1, y1, z1, r, g, b, uvOpts = null) {
-  if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
-  const topBuf = getBuf("top");
-  const botBuf = getBuf("bottom");
-  const sideBuf = getBuf("side");
-
-  appendFaceQuad(topBuf, "py", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.top || null);
-  appendFaceQuad(botBuf, "ny", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.bottom || null);
-  appendFaceQuad(sideBuf, "pz", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.sideZ || uvOpts?.side || null);
-  appendFaceQuad(sideBuf, "nz", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.sideZ || uvOpts?.side || null);
-  appendFaceQuad(sideBuf, "px", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.sideX || uvOpts?.side || null);
-  appendFaceQuad(sideBuf, "nx", x0, y0, z0, x1, y1, z1, r, g, b, uvOpts?.sideX || uvOpts?.side || null);
-}
-
-function appendSimpleBox(buf, x0, y0, z0, x1, y1, z1, r, g, b) {
-  if (x1 <= x0 || y1 <= y0 || z1 <= z0) return;
-  appendFaceQuad(buf, "py", x0, y0, z0, x1, y1, z1, r, g, b);
-  appendFaceQuad(buf, "ny", x0, y0, z0, x1, y1, z1, r, g, b);
-  appendFaceQuad(buf, "pz", x0, y0, z0, x1, y1, z1, r, g, b);
-  appendFaceQuad(buf, "nz", x0, y0, z0, x1, y1, z1, r, g, b);
-  appendFaceQuad(buf, "px", x0, y0, z0, x1, y1, z1, r, g, b);
-  appendFaceQuad(buf, "nx", x0, y0, z0, x1, y1, z1, r, g, b);
-}
-
-function finalizeGeometry(THREE, buf) {
-  if (!buf || buf.indices.length === 0) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(buf.positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(buf.normals, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(buf.uvs, 2));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(buf.colors, 3));
-  geo.setIndex(new THREE.Uint32BufferAttribute(buf.indices, 1));
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-function getTransparencyClass(entry) {
-  if (!entry) return "opaque";
-  const role = String(entry.role || "").toLowerCase();
-  const id = String(entry.block || "").toLowerCase();
-  if (role === "water" || id.includes("water")) return "water";
-  if (role === "glass" || id.includes("glass")) return "glass";
-  if (/(leaves|iron_bars|_bars|_door|rail|flower|poppy|dandelion|vine|lantern)/.test(id)) return "cutout";
-  return "opaque";
-}
-
-function resolveEffectiveShape(entry, metaObj) {
-  if (metaObj && metaObj.shape && metaObj.shape !== "auto") return metaObj.shape;
-  if (entry && entry.shape && entry.shape !== "auto") return entry.shape;
-  const id = String(entry?.block || "").toLowerCase();
-  const role = String(entry?.role || "").toLowerCase();
-  if (role === "door" || id.endsWith("_door")) return "door";
-  if (id.endsWith("_stairs")) return "stairs";
-  if (id.endsWith("_slab")) return "slab";
-  if (id.endsWith("_carpet") || id.includes("rail")) return "carpet";
-  if (id.endsWith("_pane") || id.includes("iron_bars") || id.endsWith("_bars") || role === "glass") return "pane";
-  if (id.endsWith("_wall")) return "wall";
-  if (id.endsWith("_fence") || id.endsWith("_fence_gate")) return "fence";
-  if (id.includes("end_rod") || id.includes("lightning_rod")) return "rod";
-  return "cube";
-}
-
-function hasDistinctTopBottom(blockId) {
-  const id = String(blockId || "").toLowerCase();
-  return /(grass_block|podzol|mycelium|dirt_path|sandstone|quartz|deepslate|basalt|froglight|bookshelf|crafting_table|furnace|bone_block|hay_block|_log|_stem|smooth_stone_slab)/.test(id);
-}
-
-// --------------------------------------------------------------------------
-// Исправленная объёмная геометрия шахт (лестницы, лифты, эскалаторы, пандусы)
-// с чёткой привязкой к направлению входа sh.dir
-// --------------------------------------------------------------------------
-function appendShaftDetail(getMatBuf, getGlassBuf, sh, H, dimFactor, isMcMode) {
-  const x0 = sh.x1;
-  const x1 = sh.x2 + 1;
-  const z0 = sh.z1;
-  const z1 = sh.z2 + 1;
-  const sw = x1 - x0;
-  const sd = z1 - z0;
-  const type = sh.type || "stairs";
-  const dir = sh.dir || "south"; // сторона, с которой ВХОДЯТ в шахту
-
-  const yBase = H >= 2 ? 1.0 : 0.0;
-  const yTop = H;
-  const rise = Math.max(0.5, yTop - yBase);
-
-  const tone = (r, g, b) => isMcMode
-    ? [dimFactor, dimFactor, dimFactor]
-    : [r * dimFactor, g * dimFactor, b * dimFactor];
-
-  const boxBlock = (blockId, bx0, by0, bz0, bx1, by1, bz1, r, g, b) => {
-    const [cr, cg, cb] = tone(r, g, b);
-    const getB = (face) => getMatBuf(blockId, "wall", face, "opaque");
-    appendTexturedBox(getB, bx0, by0, bz0, bx1, by1, bz1, cr, cg, cb);
+(function () {
+  const THEME = {
+    bg: "#1A1D24",
+    panel: "#15181F",
+    gridMinor: "#262B36",
+    gridMajor: "#3A4252",
+    white: "#FFFFFF",
+    muted: "#94A3B8",
+    yellow: "#FFC400",
+    crimson: "#EE225A",
+    axis: "#5B6B82",
+    cyan: "#38BDF8"
   };
 
-  const boxGlass = (bx0, by0, bz0, bx1, by1, bz1, r, g, b) => {
-    const [cr, cg, cb] = tone(r, g, b);
-    const gb = getGlassBuf("minecraft:light_gray_stained_glass_pane");
-    appendSimpleBox(gb, bx0, by0, bz0, bx1, by1, bz1, cr, cg, cb);
+  const BLOCK_NAMES_RU = {
+    "minecraft:air": "Воздух",
+    "minecraft:grass_block": "Дёрн (газон)",
+    "minecraft:moss_block": "Блок мха",
+    "minecraft:dirt": "Земля",
+    "minecraft:coarse_dirt": "Каменистая земля",
+    "minecraft:podzol": "Подзол",
+    "minecraft:dirt_path": "Тропинка",
+    "minecraft:water": "Вода",
+    "minecraft:sand": "Песок",
+    "minecraft:sandstone": "Песчаник",
+    "minecraft:smooth_sandstone": "Гладкий песчаник",
+    "minecraft:cut_sandstone": "Резной песчаник",
+    "minecraft:sandstone_stairs": "Ступени из песчаника",
+    "minecraft:sandstone_slab": "Плита из песчаника",
+    "minecraft:sandstone_wall": "Ограда из песчаника",
+    "minecraft:oak_leaves": "Листва дуба",
+    "minecraft:spruce_leaves": "Хвоя ели",
+    "minecraft:birch_leaves": "Листва берёзы",
+    "minecraft:dark_oak_leaves": "Листва тёмного дуба",
+    "minecraft:azalea_leaves": "Листва азалии",
+    "minecraft:light_gray_concrete": "Светло-серый бетон",
+    "minecraft:gray_concrete": "Серый бетон",
+    "minecraft:white_concrete": "Белый бетон",
+    "minecraft:black_concrete": "Чёрный бетон",
+    "minecraft:yellow_concrete": "Жёлтый бетон",
+    "minecraft:red_concrete": "Красный бетон",
+    "minecraft:blue_concrete": "Синий бетон",
+    "minecraft:light_blue_concrete": "Голубой бетон",
+    "minecraft:cyan_concrete": "Бирюзовый бетон",
+    "minecraft:green_concrete": "Зелёный бетон",
+    "minecraft:lime_concrete": "Лаймовый бетон",
+    "minecraft:orange_concrete": "Оранжевый бетон",
+    "minecraft:brown_concrete": "Коричневый бетон",
+    "minecraft:smooth_stone": "Гладкий камень",
+    "minecraft:smooth_stone_slab": "Плита из гладк. камня",
+    "minecraft:stone": "Камень",
+    "minecraft:cobblestone": "Булыжник",
+    "minecraft:gravel": "Гравий",
+    "minecraft:stone_bricks": "Каменный кирпич",
+    "minecraft:stone_brick_stairs": "Ступени из кам. кирпича",
+    "minecraft:stone_brick_slab": "Плита из кам. кирпича",
+    "minecraft:stone_brick_wall": "Ограда из кам. кирпича",
+    "minecraft:bricks": "Кирпич",
+    "minecraft:andesite": "Андезит",
+    "minecraft:polished_andesite": "Полир. андезит",
+    "minecraft:diorite": "Диорит",
+    "minecraft:polished_diorite": "Полир. диорит",
+    "minecraft:granite": "Гранит",
+    "minecraft:polished_granite": "Полир. гранит",
+    "minecraft:deepslate": "Глубинный сланец",
+    "minecraft:polished_deepslate": "Полир. глубин. сланец",
+    "minecraft:deepslate_bricks": "Глубин. кам. кирпич",
+    "minecraft:deepslate_tiles": "Глубин. плитка",
+    "minecraft:blackstone": "Чернит",
+    "minecraft:polished_blackstone": "Полир. чернит",
+    "minecraft:basalt": "Базальт",
+    "minecraft:tuff": "Туф",
+    "minecraft:calcite": "Кальцит",
+    "minecraft:light_gray_stained_glass_pane": "Св.-серая стекл. панель",
+    "minecraft:gray_stained_glass_pane": "Серая стекл. панель",
+    "minecraft:glass_pane": "Стеклянная панель",
+    "minecraft:glass": "Стекло",
+    "minecraft:iron_bars": "Железные прутья",
+    "minecraft:iron_door": "Железная дверь",
+    "minecraft:oak_door": "Дубовая дверь",
+    "minecraft:spruce_door": "Еловая дверь",
+    "minecraft:dark_oak_door": "Дверь из тёмного дуба",
+    "minecraft:oak_planks": "Дубовые доски",
+    "minecraft:spruce_planks": "Еловые доски",
+    "minecraft:birch_planks": "Берёзовые доски",
+    "minecraft:dark_oak_planks": "Доски тёмного дуба",
+    "minecraft:dark_oak_stairs": "Ступени из тёмного дуба",
+    "minecraft:quartz_block": "Кварцевый блок",
+    "minecraft:quartz_pillar": "Кварцевая колонна",
+    "minecraft:quartz_stairs": "Кварцевые ступени",
+    "minecraft:quartz_slab": "Кварцевая плита",
+    "minecraft:smooth_quartz": "Гладкий кварц",
+    "minecraft:terracotta": "Терракота",
+    "minecraft:white_terracotta": "Белая терракота",
+    "minecraft:light_gray_terracotta": "Св.-серая терракота",
+    "minecraft:gray_terracotta": "Серая терракота",
+    "minecraft:cyan_terracotta": "Бирюзовая терракота",
+    "minecraft:red_terracotta": "Красная терракота",
+    "minecraft:yellow_terracotta": "Жёлтая терракота",
+    "minecraft:gold_block": "Золотой блок",
+    "minecraft:oxidized_copper": "Окисленная медь",
+    "minecraft:oxidized_cut_copper_stairs": "Медные ступени (окисл.)",
+    "minecraft:oxidized_cut_copper_slab": "Медная плита (окисл.)",
+    "minecraft:ochre_froglight": "Охристый квампа",
+    "minecraft:red_carpet": "Красный ковёр",
+    "minecraft:sea_lantern": "Морской фонарь",
+    "minecraft:glowstone": "Светокамень",
+    "minecraft:lantern": "Фонарь",
+    "minecraft:rail": "Рельсы",
+    "minecraft:powered_rail": "Энергорельсы"
   };
 
-  // 1. ЭСКАЛАТОР (привязан к направлению входа и длинной оси)
-  if (type === "escalator") {
-    const alongX = sw >= sd;
-    const len = alongX ? sw : sd;
-    const cross = alongX ? sd : sw;
-    const pad = Math.min(1.0, len * 0.16);
-    const runLen = Math.max(1, len - pad * 2);
-    const steps = Math.max(8, Math.round(rise * 2.5));
-    // Вход со стороны dir -> едем вверх ОТ входа
-    const reverse = alongX ? (dir === "east") : (dir === "south");
-
-    const landStart0 = reverse ? (alongX ? x1 - pad : z1 - pad) : (alongX ? x0 : z0);
-    const landEnd0 = reverse ? (alongX ? x0 : z0) : (alongX ? x1 - pad : z1 - pad);
-
-    if (alongX) {
-      boxBlock("minecraft:polished_andesite", landStart0, 0, z0, landStart0 + pad, yBase, z1, 0.48, 0.52, 0.58);
-      boxBlock("minecraft:polished_andesite", landEnd0, Math.max(0, yTop - 0.5), z0, landEnd0 + pad, yTop, z1, 0.48, 0.52, 0.58);
-    } else {
-      boxBlock("minecraft:polished_andesite", x0, 0, landStart0, x1, yBase, landStart0 + pad, 0.48, 0.52, 0.58);
-      boxBlock("minecraft:polished_andesite", x0, Math.max(0, yTop - 0.5), landEnd0, x1, yTop, landEnd0 + pad, 0.48, 0.52, 0.58);
-    }
-
-    const lanes = cross >= 5 ? 2 : 1;
-    const dividers = lanes === 2 ? [0, 0.5, 1] : [0, 1];
-
-    for (let i = 0; i < steps; i++) {
-      const t0 = i / steps;
-      const t1 = (i + 1) / steps;
-      const sy1 = yBase + t1 * rise;
-      const sy0 = Math.max(0, sy1 - 0.55);
-      const a0 = reverse ? (1 - t1) : t0;
-      const a1 = reverse ? (1 - t0) : t1;
-      const blk = i % 2 === 0 ? "minecraft:polished_andesite" : "minecraft:polished_deepslate";
-      const col = i % 2 === 0 ? [0.46, 0.50, 0.56] : [0.24, 0.27, 0.32];
-
-      if (alongX) {
-        const sx0 = x0 + pad + a0 * runLen;
-        const sx1 = x0 + pad + a1 * runLen + 0.02;
-        boxBlock(blk, sx0, sy0, z0 + 0.16, sx1, sy1, z1 - 0.16, col[0], col[1], col[2]);
-        dividers.forEach((f) => {
-          const cz = z0 + f * (sd - 0.24) + 0.12;
-          boxGlass(sx0, sy1, cz - 0.06, sx1, sy1 + 0.8, cz + 0.06, 0.58, 0.80, 0.92);
-          boxBlock("minecraft:black_concrete", sx0, sy1 + 0.8, cz - 0.12, sx1, sy1 + 0.94, cz + 0.12, 0.14, 0.16, 0.20);
-        });
-      } else {
-        const sz0 = z0 + pad + a0 * runLen;
-        const sz1 = z0 + pad + a1 * runLen + 0.02;
-        boxBlock(blk, x0 + 0.16, sy0, sz0, x1 - 0.16, sy1, sz1, col[0], col[1], col[2]);
-        dividers.forEach((f) => {
-          const cx = x0 + f * (sw - 0.24) + 0.12;
-          boxGlass(cx - 0.06, sy1, sz0, cx + 0.06, sy1 + 0.8, sz1, 0.58, 0.80, 0.92);
-          boxBlock("minecraft:black_concrete", cx - 0.12, sy1 + 0.8, sz0, cx + 0.12, sy1 + 0.94, sz1, 0.14, 0.16, 0.20);
-        });
-      }
-    }
-    return;
-  }
-
-  // 2. РАМПА / ПАНДУС
-  if (type === "ramp") {
-    const alongX = sw >= sd;
-    const len = alongX ? sw : sd;
-    const cross = alongX ? sd : sw;
-    const segs = Math.max(8, Math.round(rise * 3));
-    const reverse = alongX ? (dir === "east") : (dir === "south");
-
-    for (let i = 0; i < segs; i++) {
-      const t0 = i / segs;
-      const t1 = (i + 1) / segs;
-      const sy1 = yBase + t1 * rise;
-      const sy0 = Math.max(0, sy1 - 0.65);
-      const a0 = reverse ? (1 - t1) : t0;
-      const a1 = reverse ? (1 - t0) : t1;
-
-      if (alongX) {
-        const sx0 = x0 + a0 * len;
-        const sx1 = x0 + a1 * len + 0.02;
-        boxBlock("minecraft:gray_concrete", sx0, sy0, z0, sx1, sy1, z1, 0.32, 0.35, 0.40);
-        boxBlock("minecraft:light_gray_concrete", sx0, sy1, z0, sx1, sy1 + 0.35, z0 + 0.25, 0.65, 0.68, 0.72);
-        boxBlock("minecraft:light_gray_concrete", sx0, sy1, z1 - 0.25, sx1, sy1 + 0.35, z1, 0.65, 0.68, 0.72);
-        if (cross >= 4 && i % 2 === 0) {
-          const midZ = (z0 + z1) / 2;
-          boxBlock("minecraft:yellow_concrete", sx0, sy1, midZ - 0.09, sx1, sy1 + 0.05, midZ + 0.09, 0.94, 0.76, 0.15);
-        }
-      } else {
-        const sz0 = z0 + a0 * len;
-        const sz1 = z0 + a1 * len + 0.02;
-        boxBlock("minecraft:gray_concrete", x0, sy0, sz0, x1, sy1, sz1, 0.32, 0.35, 0.40);
-        boxBlock("minecraft:light_gray_concrete", x0, sy1, sz0, x0 + 0.25, sy1 + 0.35, sz1, 0.65, 0.68, 0.72);
-        boxBlock("minecraft:light_gray_concrete", x1 - 0.25, sy1, sz0, x1, sy1 + 0.35, sz1, 0.65, 0.68, 0.72);
-        if (cross >= 4 && i % 2 === 0) {
-          const midX = (x0 + x1) / 2;
-          boxBlock("minecraft:yellow_concrete", midX - 0.09, sy1, sz0, midX + 0.09, sy1 + 0.05, sz1, 0.94, 0.76, 0.15);
-        }
-      }
-    }
-    return;
-  }
-
-  // 3. ЛИФТ (двери всегда обращены ровно в сторону входа dir)
-  if (type === "elevator") {
-    const pad = Math.min(0.2, Math.min(sw, sd) * 0.12);
-    const cx0 = x0 + pad;
-    const cx1 = x1 - pad;
-    const cz0 = z0 + pad;
-    const cz1 = z1 - pad;
-    const cabY0 = yBase;
-    const cabY1 = Math.min(H - 0.25, yBase + Math.min(2.7, rise));
-    const midX = (x0 + x1) / 2;
-    const midZ = (z0 + z1) / 2;
-
-    boxBlock("minecraft:polished_deepslate", x0, 0, z0, x1, Math.min(0.95, yBase), z1, 0.24, 0.27, 0.32);
-
-    // Стальные направляющие
-    if (dir === "north" || dir === "south") {
-      boxBlock("minecraft:iron_block", x0 + 0.04, 0, midZ - 0.1, x0 + 0.18, H, midZ + 0.1, 0.32, 0.35, 0.40);
-      boxBlock("minecraft:iron_block", x1 - 0.18, 0, midZ - 0.1, x1 - 0.04, H, midZ + 0.1, 0.32, 0.35, 0.40);
-    } else {
-      boxBlock("minecraft:iron_block", midX - 0.1, 0, z0 + 0.04, midX + 0.1, H, z0 + 0.18, 0.32, 0.35, 0.40);
-      boxBlock("minecraft:iron_block", midX - 0.1, 0, z1 - 0.18, midX + 0.1, H, z1 - 0.04, 0.32, 0.35, 0.40);
-    }
-
-    if (cabY1 > cabY0 + 0.3) {
-      boxBlock("minecraft:polished_andesite", cx0, cabY0, cz0, cx1, cabY1, cz1, 0.50, 0.54, 0.60);
-      boxBlock("minecraft:polished_deepslate", cx0 - 0.03, cabY1 - 0.18, cz0 - 0.03, cx1 + 0.03, cabY1, cz1 + 0.03, 0.26, 0.29, 0.34);
-
-      const dTop = cabY1 - 0.32;
-      const dSpanX = (cx1 - cx0) * 0.38;
-      const dSpanZ = (cz1 - cz0) * 0.38;
-
-      if (dir === "south") {
-        boxBlock("minecraft:iron_block", midX - dSpanX, cabY0 + 0.05, cz1, midX - 0.04, dTop, cz1 + 0.09, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:iron_block", midX + 0.04, cabY0 + 0.05, cz1, midX + dSpanX, dTop, cz1 + 0.09, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:gold_block", midX - 0.28, dTop + 0.06, cz1, midX + 0.28, dTop + 0.2, cz1 + 0.11, 0.98, 0.78, 0.12);
-      } else if (dir === "north") {
-        boxBlock("minecraft:iron_block", midX - dSpanX, cabY0 + 0.05, cz0 - 0.09, midX - 0.04, dTop, cz0, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:iron_block", midX + 0.04, cabY0 + 0.05, cz0 - 0.09, midX + dSpanX, dTop, cz0, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:gold_block", midX - 0.28, dTop + 0.06, cz0 - 0.11, midX + 0.28, dTop + 0.2, cz0, 0.98, 0.78, 0.12);
-      } else if (dir === "east") {
-        boxBlock("minecraft:iron_block", cx1, cabY0 + 0.05, midZ - dSpanZ, cx1 + 0.09, dTop, midZ - 0.04, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:iron_block", cx1, cabY0 + 0.05, midZ + 0.04, cx1 + 0.09, dTop, midZ + dSpanZ, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:gold_block", cx1, dTop + 0.06, midZ - 0.28, cx1 + 0.11, dTop + 0.2, midZ + 0.28, 0.98, 0.78, 0.12);
-      } else {
-        boxBlock("minecraft:iron_block", cx0 - 0.09, cabY0 + 0.05, midZ - dSpanZ, cx0, dTop, midZ - 0.04, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:iron_block", cx0 - 0.09, cabY0 + 0.05, midZ + 0.04, cx0, dTop, midZ + dSpanZ, 0.78, 0.82, 0.88);
-        boxBlock("minecraft:gold_block", cx0 - 0.11, dTop + 0.06, midZ - 0.28, cx0, dTop + 0.2, midZ + 0.28, 0.98, 0.78, 0.12);
-      }
-
-      if (H > cabY1 + 0.1) {
-        boxBlock("minecraft:polished_deepslate", midX - 0.16, cabY1, midZ - 0.04, midX - 0.08, H, midZ + 0.04, 0.28, 0.31, 0.36);
-        boxBlock("minecraft:polished_deepslate", midX + 0.08, cabY1, midZ - 0.04, midX + 0.16, H, midZ + 0.04, 0.28, 0.31, 0.36);
-      }
-    }
-    return;
-  }
-
-  // 4. ЛЕСТНИЦА — ориентирована строго от входа sh.dir, широкие реалистичные ступени
-  const stepBlk = "minecraft:stone_bricks";
-  const landBlk = "minecraft:smooth_stone";
-  const railBlk = "minecraft:polished_deepslate";
-
-  const drawFlight = (fx0, fx1, fz0, fz1, y0, y1, climbDir) => {
-    const alongX = climbDir === "east" || climbDir === "west";
-    const span = alongX ? (fx1 - fx0) : (fz1 - fz0);
-    const steps = Math.max(4, Math.min(14, Math.round(Math.abs(y1 - y0) * 2)));
-    const stepLen = span / steps;
-
-    for (let i = 0; i < steps; i++) {
-      const sy1 = y0 + ((i + 1) / steps) * (y1 - y0);
-      const sy0 = Math.max(0, sy1 - 0.55);
-      const col = i % 2 === 0 ? [0.72, 0.75, 0.79] : [0.62, 0.65, 0.70];
-
-      if (alongX) {
-        const sx0 = climbDir === "east" ? (fx0 + i * stepLen) : (fx1 - (i + 1) * stepLen);
-        boxBlock(stepBlk, sx0, sy0, fz0, sx0 + stepLen + 0.01, sy1, fz1, col[0], col[1], col[2]);
-      } else {
-        const sz0 = climbDir === "south" ? (fz0 + i * stepLen) : (fz1 - (i + 1) * stepLen);
-        boxBlock(stepBlk, fx0, sy0, sz0, fx1, sy1, sz0 + stepLen + 0.01, col[0], col[1], col[2]);
-      }
-    }
+  const ROLE_LABELS = {
+    wall: "Несущая стена",
+    partition: "Перегородка",
+    column: "Колонна",
+    glass: "Остекление",
+    shaft: "Шахта",
+    floor: "Пол / покрытие",
+    roof: "Кровля",
+    road: "Дорога",
+    marking: "Разметка",
+    water: "Вода",
+    park: "Парк / газон",
+    tree: "Дерево",
+    building: "Здание",
+    furniture: "Мебель / обстановка",
+    air: "Пустота"
   };
 
-  // П-образная двухмаршевая лестница — ТОЛЬКО если шахта реально широкая (>= 5 поперёк входа)
-  const entryAlongX = dir === "west" || dir === "east";
-  const crossWidth = entryAlongX ? sd : sw;
-  const runDepth = entryAlongX ? sw : sd;
-  const useTwoFlights = crossWidth >= 5 && runDepth >= 4 && sh.style !== "straight";
+  const texEngine = () => window.NesteysCAD?.textures || null;
 
-  // Нижняя входная площадка у проёма dir
-  boxBlock(landBlk, x0, 0, z0, x1, Math.min(0.98, yBase), z1, 0.56, 0.59, 0.64);
+  const layerBitmapCache = new Map();
+  let hatchPatternCache = null;
 
-  if (useTwoFlights) {
-    const yMid = yBase + rise * 0.5;
-    const landSz = Math.min(1.5, runDepth * 0.3);
-
-    if (dir === "west") {
-      const midZ = (z0 + z1) / 2;
-      boxBlock(landBlk, x1 - landSz, yMid - 0.4, z0, x1, yMid, z1, 0.66, 0.69, 0.74);
-      drawFlight(x0, x1 - landSz, z0, midZ - 0.12, yBase, yMid, "east");
-      drawFlight(x0, x1 - landSz, midZ + 0.12, z1, yMid, yTop, "west");
-      boxBlock(railBlk, x0, yBase, midZ - 0.09, x1 - landSz, yTop - 0.1, midZ + 0.09, 0.28, 0.31, 0.36);
-    } else if (dir === "east") {
-      const midZ = (z0 + z1) / 2;
-      boxBlock(landBlk, x0, yMid - 0.4, z0, x0 + landSz, yMid, z1, 0.66, 0.69, 0.74);
-      drawFlight(x0 + landSz, x1, z0, midZ - 0.12, yBase, yMid, "west");
-      drawFlight(x0 + landSz, x1, midZ + 0.12, z1, yMid, yTop, "east");
-      boxBlock(railBlk, x0 + landSz, yBase, midZ - 0.09, x1, yTop - 0.1, midZ + 0.09, 0.28, 0.31, 0.36);
-    } else if (dir === "north") {
-      const midX = (x0 + x1) / 2;
-      boxBlock(landBlk, x0, yMid - 0.4, z1 - landSz, x1, yMid, z1, 0.66, 0.69, 0.74);
-      drawFlight(x0, midX - 0.12, z0, z1 - landSz, yBase, yMid, "south");
-      drawFlight(midX + 0.12, x1, z0, z1 - landSz, yMid, yTop, "north");
-      boxBlock(railBlk, midX - 0.09, yBase, z0, midX + 0.09, yTop - 0.1, z1 - landSz, 0.28, 0.31, 0.36);
-    } else {
-      const midX = (x0 + x1) / 2;
-      boxBlock(landBlk, x0, yMid - 0.4, z0, x1, yMid, z0 + landSz, 0.66, 0.69, 0.74);
-      drawFlight(x0, midX - 0.12, z0 + landSz, z1, yBase, yMid, "north");
-      drawFlight(midX + 0.12, x1, z0 + landSz, z1, yMid, yTop, "south");
-      boxBlock(railBlk, midX - 0.09, yBase, z0 + landSz, midX + 0.09, yTop - 0.1, z1, 0.28, 0.31, 0.36);
-    }
-  } else {
-    // Широкий единый марш во всю ширину шахты, поднимающийся строго ОТ входа dir
-    const climbDir = dir === "west" ? "east" : dir === "east" ? "west" : dir === "north" ? "south" : "north";
-    const entryPad = runDepth >= 4 ? 0.65 : 0.25;
-    if (climbDir === "east") {
-      drawFlight(x0 + entryPad, x1, z0 + 0.1, z1 - 0.1, yBase, yTop, "east");
-      boxBlock(railBlk, x0 + entryPad, yBase, z0, x1, yBase + 0.9, z0 + 0.1, 0.26, 0.29, 0.34);
-      boxBlock(railBlk, x0 + entryPad, yBase, z1 - 0.1, x1, yBase + 0.9, z1, 0.26, 0.29, 0.34);
-    } else if (climbDir === "west") {
-      drawFlight(x0, x1 - entryPad, z0 + 0.1, z1 - 0.1, yBase, yTop, "west");
-      boxBlock(railBlk, x0, yBase, z0, x1 - entryPad, yBase + 0.9, z0 + 0.1, 0.26, 0.29, 0.34);
-      boxBlock(railBlk, x0, yBase, z1 - 0.1, x1 - entryPad, yBase + 0.9, z1, 0.26, 0.29, 0.34);
-    } else if (climbDir === "south") {
-      drawFlight(x0 + 0.1, x1 - 0.1, z0 + entryPad, z1, yBase, yTop, "south");
-      boxBlock(railBlk, x0, yBase, z0 + entryPad, x0 + 0.1, yBase + 0.9, z1, 0.26, 0.29, 0.34);
-      boxBlock(railBlk, x1 - 0.1, yBase, z0 + entryPad, x1, yBase + 0.9, z1, 0.26, 0.29, 0.34);
-    } else {
-      drawFlight(x0 + 0.1, x1 - 0.1, z0, z1 - entryPad, yBase, yTop, "north");
-      boxBlock(railBlk, x0, yBase, z0, x0 + 0.1, yBase + 0.9, z1 - entryPad, 0.26, 0.29, 0.34);
-      boxBlock(railBlk, x1 - 0.1, yBase, z0, x1, yBase + 0.9, z1 - entryPad, 0.26, 0.29, 0.34);
-    }
-  }
-}
-
-// --------------------------------------------------------------------------
-// Sprite-подписи для 3D-сетки высот
-// --------------------------------------------------------------------------
-function createLabelSprite(THREE, text, opts = {}) {
-  const {
-    color = "#E2E8F0",
-    bg = "rgba(21, 24, 31, 0.88)",
-    border = "#3A4252",
-    scale = 3.2
-  } = opts;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 96;
-  const ctx = canvas.getContext("2d");
-
-  ctx.font = '700 44px "JetBrains Mono", monospace';
-  const tw = Math.min(220, ctx.measureText(text).width + 36);
-  const bx = (256 - tw) / 2;
-  const by = 14;
-  const bh = 68;
-
-  ctx.fillStyle = bg;
-  ctx.fillRect(bx, by, tw, bh);
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(bx, by, tw, bh);
-
-  ctx.fillStyle = color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 128, 50);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthTest: false
-  });
-
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(scale * (256 / 96), scale, 1);
-  sprite.renderOrder = 10;
-  return sprite;
-}
-
-// --------------------------------------------------------------------------
-// Главный экспорт createCad3DViewer
-// --------------------------------------------------------------------------
-export async function createCad3DViewer(container, options = {}) {
-  injectStyles();
-
-  container.classList.add("cad3d-container");
-  container.innerHTML = `
-    <div class="cad3d-loading" id="cad3dLoading">Загрузка 3D-движка (Three.js)...</div>
-    <div class="cad3d-bar" id="cad3dBar">
-      <button type="button" class="cad3d-btn is-active" data-c3d-slice="all">Всё</button>
-      <button type="button" class="cad3d-btn" data-c3d-slice="upto">До слоя</button>
-      <button type="button" class="cad3d-btn" data-c3d-slice="single">1 слой</button>
-      <span class="cad3d-sep"></span>
-      <button type="button" class="cad3d-btn" data-c3d-style="scheme">Схема</button>
-      <button type="button" class="cad3d-btn cad3d-btn--mc is-active" data-c3d-style="minecraft">Minecraft</button>
-      <button type="button" class="cad3d-btn cad3d-btn--sky is-active" id="c3dSkyBtn">Небо</button>
-      <span class="cad3d-sep"></span>
-      <button type="button" class="cad3d-btn" id="c3dBasementBtn" hidden>Подвал</button>
-      <button type="button" class="cad3d-btn is-active" id="c3dGridBtn">Сетка 3D</button>
-      <button type="button" class="cad3d-btn cad3d-btn--crimson" id="c3dShaftsBtn">Шахты</button>
-      <button type="button" class="cad3d-btn" id="c3dEdgesBtn">Контуры</button>
-      <button type="button" class="cad3d-btn" id="c3dResetBtn">Сброс</button>
-    </div>
-    <div class="cad3d-hud">
-      <div class="cad3d-stepper">
-        <button type="button" class="cad3d-btn" id="c3dPrevLayer">◀</button>
-        <span class="cad3d-layer-label" id="c3dLayerLabel">—</span>
-        <button type="button" class="cad3d-btn" id="c3dNextLayer">▶</button>
-      </div>
-      <span class="cad3d-meta" id="c3dMeta">1 палец: вращать · 2: зум/сдвиг</span>
-    </div>
-  `;
-
-  const loadingEl = container.querySelector("#cad3dLoading");
-  const barEl = container.querySelector("#cad3dBar");
-  const layerLabelEl = container.querySelector("#c3dLayerLabel");
-  const skyBtn = container.querySelector("#c3dSkyBtn");
-  const basementBtn = container.querySelector("#c3dBasementBtn");
-  const gridBtn = container.querySelector("#c3dGridBtn");
-  const shaftsBtn = container.querySelector("#c3dShaftsBtn");
-  const edgesBtn = container.querySelector("#c3dEdgesBtn");
-  const resetBtn = container.querySelector("#c3dResetBtn");
-  const prevLayerBtn = container.querySelector("#c3dPrevLayer");
-  const nextLayerBtn = container.querySelector("#c3dNextLayer");
-
-  let THREE;
-  try {
-    THREE = await loadThree();
-  } catch (err) {
-    loadingEl.textContent = "Не удалось загрузить Three.js (проверьте интернет).";
-    throw err;
-  }
-
-  loadingEl.hidden = true;
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.domElement.className = "cad3d-canvas";
-  container.insertBefore(renderer.domElement, barEl);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 4000);
-
-  const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.95);
-  scene.add(hemiLight);
-
-  const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
-  sunLight.position.set(170, 280, 130);
-  scene.add(sunLight);
-
-  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
-  fillLight.position.set(-150, 120, -170);
-  scene.add(fillLight);
-
-  // Базовые материалы режима «Схема»
-  const schemeOpaqueMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const schemeGlassMat = new THREE.MeshLambertMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.56,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  const shaftMat = new THREE.MeshBasicMaterial({
-    color: 0xee225a,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false
-  });
-  const edgeMat = new THREE.LineBasicMaterial({
-    color: 0x0f1218,
-    transparent: true,
-    opacity: 0.42
-  });
-  const basePlaneMat = new THREE.MeshBasicMaterial({ color: 0x15181f, side: THREE.DoubleSide });
-  const baseGridMat = new THREE.LineBasicMaterial({ color: 0x3a4252 });
-  const rulerAxisMat = new THREE.LineBasicMaterial({ color: 0xffc400 });
-  const rulerMajorMat = new THREE.LineBasicMaterial({
-    color: 0x475569,
-    transparent: true,
-    opacity: 0.45
-  });
-  const rulerLevelMat = new THREE.LineBasicMaterial({
-    color: 0xffc400,
-    transparent: true,
-    opacity: 0.25
-  });
-
-  const SHARED_MATS = new Set([
-    schemeOpaqueMat, schemeGlassMat, shaftMat, edgeMat,
-    basePlaneMat, baseGridMat, rulerAxisMat, rulerMajorMat, rulerLevelMat
-  ]);
-
-  // Кэш текстур и материалов для режима «Minecraft» (обновляется мгновенно при загрузке PNG / .zip)
-  const mcTextureCache = new Map(); // texKey -> THREE.CanvasTexture
-  const mcMaterialCache = new Map(); // matKey -> THREE.MeshLambertMaterial
-
-  const getTexEngine = () => options.textures || window.NesteysCAD?.textures || null;
-
-  function getMinecraftMaterial(blockId, role, face, transClass) {
-    const actualFace = face === "door"
-      ? "door"
-      : (hasDistinctTopBottom(blockId) ? face : "top");
-
-    const matKey = `${blockId}|${actualFace}|${transClass}`;
-    if (mcMaterialCache.has(matKey)) return mcMaterialCache.get(matKey);
-
-    const te = getTexEngine();
-    const texKey = `${blockId}|${actualFace}`;
-    let threeTex = mcTextureCache.get(texKey);
-    if (!threeTex && te && te.getTileCanvas) {
-      const tileCanvas = te.getTileCanvas(blockId, role, actualFace);
-      threeTex = new THREE.CanvasTexture(tileCanvas);
-      threeTex.magFilter = THREE.NearestFilter;
-      threeTex.minFilter = THREE.NearestFilter;
-      threeTex.generateMipmaps = false;
-      threeTex.wrapS = THREE.RepeatWrapping;
-      threeTex.wrapT = THREE.RepeatWrapping;
-      threeTex.colorSpace = THREE.SRGBColorSpace;
-      threeTex.needsUpdate = true;
-      mcTextureCache.set(texKey, threeTex);
-    }
-
-    let mat;
-    if (transClass === "glass" || transClass === "water") {
-      mat = new THREE.MeshLambertMaterial({
-        map: threeTex || null,
-        vertexColors: true,
-        transparent: true,
-        opacity: transClass === "water" ? 0.78 : 0.86,
-        depthWrite: false,
-        side: THREE.DoubleSide
-      });
-    } else if (transClass === "cutout") {
-      mat = new THREE.MeshLambertMaterial({
-        map: threeTex || null,
-        vertexColors: true,
-        alphaTest: 0.35,
-        side: THREE.DoubleSide
-      });
-    } else {
-      mat = new THREE.MeshLambertMaterial({
-        map: threeTex || null,
-        vertexColors: true
-      });
-    }
-
-    SHARED_MATS.add(mat);
-    mcMaterialCache.set(matKey, mat);
-    return mat;
-  }
-
-  const rootGroup = new THREE.Group();
-  scene.add(rootGroup);
-
-  const baseGroup = new THREE.Group();
-  scene.add(baseGroup);
-
-  const grid3dGroup = new THREE.Group();
-  scene.add(grid3dGroup);
-
-  let groundPlaneMesh = null;
-  let gridBelowGroup = null;
-
-  const viewState = {
+  const state = {
     model: null,
     activeLayerIdx: 0,
+    sliceYAuto: true,
+    sliceY: 1,
+    viewMode: "blueprint", // "blueprint" | "blocks" | "3d"
+    showAxes: true,
+    showGrid: true,
+    showMajorGrid: true,
+    showRulers: true,
+    showShaftLabels: true,
+    onionEnabled: true,
+    onionOpacity: 0.3,
+    onionRef: "auto",
+    bomScope: "floor",
     highlightKey: null,
-    sliceMode: "all", // "all" | "upto" | "single"
-    renderStyle: "minecraft", // "scheme" | "minecraft"
-    daySky: true,
-    hasBasement: false,
-    showBasement: false,
-    showGrid3D: true,
-    showShafts: false,
-    showEdges: false,
-    visible: false,
-    rafId: 0,
-    layerEntries: [],
-    basementDepth: 0,
-    aboveGroundHeight: 10
+    rulerMode: false,
+    rulerStart: null,
+    rulerEnd: null,
+    rulerLocked: false,
+    hoverCell: null,
+    camera: {
+      x: 60,
+      y: 60,
+      cellPx: 24
+    },
+    exportOpts: {
+      transparent: false,
+      showBadge: true,
+      showFrame: true,
+      showLegend: true,
+      showOnion: true,
+      preset: "auto-2x"
+    }
   };
 
-  function applyAtmosphere() {
-    const isDay = viewState.daySky;
-    if (isDay) {
-      renderer.setClearColor(0x90c0ec, 1);
-      scene.fog = new THREE.Fog(0xaed0f2, 320, 1400);
-      hemiLight.color.setHex(0xffffff);
-      hemiLight.groundColor.setHex(0x64748b);
-      hemiLight.intensity = 1.05;
-      sunLight.intensity = 1.0;
-      fillLight.intensity = 0.38;
-      basePlaneMat.color.setHex(0x475569);
-      baseGridMat.color.setHex(0x64748b);
-      rulerMajorMat.color.setHex(0x334155);
-    } else {
-      renderer.setClearColor(0x1a1d24, 1);
-      scene.fog = null;
-      hemiLight.color.setHex(0xf1f5f9);
-      hemiLight.groundColor.setHex(0x334155);
-      hemiLight.intensity = 0.92;
-      sunLight.intensity = 0.92;
-      fillLight.intensity = 0.42;
-      basePlaneMat.color.setHex(0x15181f);
-      baseGridMat.color.setHex(0x3a4252);
-      rulerMajorMat.color.setHex(0x475569);
+  const els = {};
+  let ctx = null;
+  let rafPending = false;
+  let toastTimer = null;
+  let cad3d = null;
+  let cad3dInitPromise = null;
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[ch]));
+  }
+
+  function safeUrl(url, allowRelative = false) {
+    if (!url || typeof url !== "string") return "";
+    let trimmed = url.trim();
+    if (!trimmed) return "";
+
+    if (allowRelative && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !trimmed.startsWith("//")) {
+      if (trimmed.startsWith("/")) trimmed = trimmed.slice(1);
+      return trimmed;
     }
-    skyBtn.classList.toggle("is-active", isDay);
-  }
-  applyAtmosphere();
 
-  const cam = {
-    target: new THREE.Vector3(20, 10, 20),
-    desiredTarget: new THREE.Vector3(20, 10, 20),
-    theta: Math.PI * 0.25,
-    phi: Math.PI * 0.34,
-    radius: 120,
-    desiredTheta: Math.PI * 0.25,
-    desiredPhi: Math.PI * 0.34,
-    desiredRadius: 120,
-    minRadius: 8,
-    maxRadius: 1200
-  };
-
-  function updateCameraTransform(immediate = false) {
-    const k = immediate ? 1 : 0.22;
-    cam.theta += (cam.desiredTheta - cam.theta) * k;
-    cam.phi += (cam.desiredPhi - cam.phi) * k;
-    cam.radius += (cam.desiredRadius - cam.radius) * k;
-    cam.target.lerp(cam.desiredTarget, k);
-
-    const sinPhi = Math.sin(cam.phi);
-    const x = cam.target.x + cam.radius * sinPhi * Math.sin(cam.theta);
-    const y = cam.target.y + cam.radius * Math.cos(cam.phi);
-    const z = cam.target.z + cam.radius * sinPhi * Math.cos(cam.theta);
-
-    camera.position.set(x, y, z);
-    camera.lookAt(cam.target);
-  }
-
-  function resetCamera(immediate = false) {
-    if (!viewState.model) return;
-    const { x: w, z: h } = viewState.model.dimensions;
-    const yMin = viewState.hasBasement && viewState.showBasement ? -viewState.basementDepth : 0;
-    const yMax = Math.max(1, viewState.aboveGroundHeight);
-    const spanY = Math.max(1, yMax - yMin);
-    const diag = Math.hypot(w, h, spanY);
-
-    cam.minRadius = Math.max(6, diag * 0.04);
-    cam.maxRadius = Math.max(300, diag * 3.8);
-    camera.near = Math.max(0.5, diag * 0.002);
-    camera.far = Math.max(2000, diag * 8);
-    camera.updateProjectionMatrix();
-
-    cam.desiredTarget.set(w / 2, yMin + spanY * 0.42, h / 2);
-    cam.desiredTheta = Math.PI * 0.24;
-    cam.desiredPhi = Math.PI * 0.33;
-    cam.desiredRadius = Math.max(28, diag * 0.92);
-
-    if (immediate) updateCameraTransform(true);
-  }
-
-  function panCamera(dxPx, dyPx) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    const hPx = Math.max(1, rect.height);
-    const worldPerPx = (2 * cam.radius * Math.tan((camera.fov * Math.PI) / 360)) / hPx;
-
-    const forward = new THREE.Vector3().subVectors(cam.target, camera.position).normalize();
-    const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
-    const up = new THREE.Vector3().crossVectors(right, forward).normalize();
-
-    cam.desiredTarget.addScaledVector(right, -dxPx * worldPerPx);
-    cam.desiredTarget.addScaledVector(up, dyPx * worldPerPx);
-  }
-
-  function disposeGroup(group) {
-    const geos = new Set();
-    const mats = new Set();
-    const texs = new Set();
-    group.traverse((obj) => {
-      if (obj.geometry) geos.add(obj.geometry);
-      if (obj.material && !SHARED_MATS.has(obj.material)) {
-        mats.add(obj.material);
-        if (obj.material.map) texs.add(obj.material.map);
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.href;
       }
-    });
-    geos.forEach((g) => g.dispose());
-    texs.forEach((t) => t.dispose());
-    mats.forEach((m) => m.dispose());
-    while (group.children.length > 0) {
-      group.remove(group.children[0]);
+    } catch (_) {
+      return "";
     }
+    return "";
   }
 
-  function buildBaseGrid(w, h) {
-    disposeGroup(baseGroup);
-
-    const planeGeo = new THREE.PlaneGeometry(w, h);
-    groundPlaneMesh = new THREE.Mesh(planeGeo, basePlaneMat);
-    groundPlaneMesh.rotation.x = -Math.PI / 2;
-    groundPlaneMesh.position.set(w / 2, -0.08, h / 2);
-    baseGroup.add(groundPlaneMesh);
-
-    const step = Math.max(w, h) > 160 ? 20 : Math.max(w, h) > 60 ? 10 : 5;
-    const pts = [];
-    for (let x = 0; x <= w; x += step) {
-      pts.push(x, -0.02, 0, x, -0.02, h);
-    }
-    for (let z = 0; z <= h; z += step) {
-      pts.push(0, -0.02, z, w, -0.02, z);
-    }
-    pts.push(0, -0.01, 0, w, -0.01, 0);
-    pts.push(w, -0.01, 0, w, -0.01, h);
-    pts.push(w, -0.01, h, 0, -0.01, h);
-    pts.push(0, -0.01, h, 0, -0.01, 0);
-
-    const gridGeo = new THREE.BufferGeometry();
-    gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    baseGroup.add(new THREE.LineSegments(gridGeo, baseGridMat));
+  function blockReadableName(blockId) {
+    if (BLOCK_NAMES_RU[blockId]) return BLOCK_NAMES_RU[blockId];
+    return String(blockId || "air")
+      .replace(/^minecraft:/, "")
+      .replace(/_/g, " ");
   }
 
-  function build3DMeasurementGrid(w, h, basementDepth, aboveHeight) {
-    disposeGroup(grid3dGroup);
+  function getBlockColorPair(blockId, role) {
+    const te = texEngine();
+    if (te && te.getBlockColorPair) return te.getBlockColorPair(blockId, role);
+    return { base: "#8b929e", alt: "#6e7480" };
+  }
 
-    const aboveGroup = new THREE.Group();
-    gridBelowGroup = new THREE.Group();
-    grid3dGroup.add(aboveGroup);
-    grid3dGroup.add(gridBelowGroup);
+  function getTileCanvas(blockId, role) {
+    const te = texEngine();
+    if (te && te.getTileCanvas) return te.getTileCanvas(blockId, role, "top");
+    return null;
+  }
 
-    const maxPlan = Math.max(w, h);
-    const planStep = maxPlan > 180 ? 25 : maxPlan > 80 ? 20 : maxPlan > 35 ? 10 : 5;
-    const yLabelStep = aboveHeight > 80 ? 10 : 5;
-    const spriteScale = Math.max(1.8, Math.min(5.2, maxPlan * 0.03));
+  function getBlueprintFillColor(entry) {
+    const id = String(entry.block || "").toLowerCase();
+    const role = entry.role;
 
-    const makeLines = (pts, mat) => {
-      if (pts.length === 0) return null;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-      return new THREE.LineSegments(geo, mat);
-    };
+    if (role === "column") return THEME.white;
+    if (role === "wall") return "#333c4d";
+    if (role === "partition") return "#232936";
+    if (role === "glass") return "rgba(255, 196, 0, 0.25)";
+    if (role === "shaft") return "rgba(238, 34, 90, 0.26)";
+    if (role === "furniture") return "rgba(148, 163, 184, 0.22)";
 
-    const axisAbovePts = [-2, 0, -2, -2, aboveHeight, -2];
-    const gridAbovePts = [];
-    const levelAbovePts = [];
+    if (id.includes("water") || role === "water") return "#295ec4";
+    if (id.includes("leaves") || role === "tree") return "#2c5f32";
+    if (id.includes("grass") || id.includes("moss") || role === "park") return "#3d6e3b";
+    if (id.includes("yellow_")) return THEME.yellow;
+    if (id.includes("red_")) return "#9e2a3b";
+    if (id.includes("white_concrete") || id.includes("quartz")) return "#333a47";
+    if (id.includes("sandstone")) return "#6e6552";
+    if (id.includes("black_concrete") || id.includes("blackstone") || id.includes("deepslate")) return "#1e222b";
+    if (id.includes("gray_concrete")) return "#2b313d";
+    if (id.includes("light_gray_concrete") || id.includes("smooth_stone") || id.includes("andesite")) return "#353c4a";
+    if (id.includes("copper")) return "#2d5c50";
 
-    for (let y = 0; y <= aboveHeight; y++) {
-      const isMajor = y % 5 === 0 || y === aboveHeight;
-      const tick = isMajor ? 1.4 : 0.5;
-      axisAbovePts.push(-2, y, -2, -2 + tick, y, -2);
-      axisAbovePts.push(-2, y, -2, -2, y, -2 + tick);
+    if (role === "floor" || role === "roof") return "#222733";
+    return getBlockColorPair(entry.block, role).base;
+  }
 
-      if (y > 0 && y % yLabelStep === 0) {
-        gridAbovePts.push(0, y, 0, w, y, 0);
-        gridAbovePts.push(0, y, 0, 0, y, h);
-      }
+  function getWallHatchPattern(targetCtx) {
+    if (hatchPatternCache) return hatchPatternCache;
+    const p = document.createElement("canvas");
+    p.width = 8;
+    p.height = 8;
+    const g = p.getContext("2d");
+    g.fillStyle = "#2b3342";
+    g.fillRect(0, 0, 8, 8);
+    g.strokeStyle = "rgba(226, 232, 240, 0.24)";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(-2, 8);
+    g.lineTo(8, -2);
+    g.moveTo(2, 10);
+    g.lineTo(10, 2);
+    g.stroke();
+    hatchPatternCache = targetCtx.createPattern(p, "repeat");
+    return hatchPatternCache;
+  }
+
+  function getActiveLayer() {
+    if (!state.model) return null;
+    return state.model.layers[state.activeLayerIdx] || state.model.layers[0];
+  }
+
+  function getLayerGridForDisplay(layer, useSlice = false) {
+    if (!layer) return [];
+    if (useSlice && !state.sliceYAuto && typeof layer.getSliceGrid === "function") {
+      return layer.getSliceGrid(state.sliceY);
     }
+    return layer.grid;
+  }
 
-    for (let x = 0; x <= w; x += planStep) gridAbovePts.push(x, 0, 0, x, aboveHeight, 0);
-    gridAbovePts.push(w, 0, 0, w, aboveHeight, 0);
-    for (let z = 0; z <= h; z += planStep) gridAbovePts.push(0, 0, z, 0, aboveHeight, z);
-    gridAbovePts.push(0, 0, h, 0, aboveHeight, h);
-
-    viewState.layerEntries.forEach((entry) => {
-      if (entry.yEnd > 0) {
-        levelAbovePts.push(0, entry.yEnd, 0, w, entry.yEnd, 0);
-        levelAbovePts.push(0, entry.yEnd, 0, 0, entry.yEnd, h);
-      }
-    });
-
-    aboveGroup.add(makeLines(axisAbovePts, rulerAxisMat));
-    const gmAbove = makeLines(gridAbovePts, rulerMajorMat);
-    if (gmAbove) aboveGroup.add(gmAbove);
-    const lmAbove = makeLines(levelAbovePts, rulerLevelMat);
-    if (lmAbove) aboveGroup.add(lmAbove);
-
-    for (let y = 0; y <= aboveHeight; y += yLabelStep) {
-      const sp = createLabelSprite(THREE, `Y:${y}`, {
-        color: y === 0 ? "#FFC400" : "#E2E8F0",
-        border: y === 0 ? "#FFC400" : "#475569",
-        scale: spriteScale
-      });
-      sp.position.set(-2 - spriteScale * 1.4, y, -2);
-      aboveGroup.add(sp);
+  function getOnionLayer() {
+    if (!state.model) return null;
+    if (state.onionRef === "auto") {
+      return state.activeLayerIdx > 0 ? state.model.layers[state.activeLayerIdx - 1] : null;
     }
-    if (aboveHeight % yLabelStep !== 0) {
-      const spTop = createLabelSprite(THREE, `Y:${aboveHeight}`, {
-        color: "#FFC400",
-        border: "#FFC400",
-        scale: spriteScale
-      });
-      spTop.position.set(-2 - spriteScale * 1.4, aboveHeight, -2);
-      aboveGroup.add(spTop);
+    const idx = Number(state.onionRef);
+    if (Number.isInteger(idx) && idx >= 0 && idx < state.model.layers.length && idx !== state.activeLayerIdx) {
+      return state.model.layers[idx];
     }
+    return null;
+  }
 
-    for (let x = planStep; x < w; x += planStep) {
-      const sp = createLabelSprite(THREE, `${x}`, { color: "#94A3B8", scale: spriteScale * 0.82 });
-      sp.position.set(x, 0.2, h + 3.2);
-      aboveGroup.add(sp);
-    }
-    const spXEnd = createLabelSprite(THREE, `X:${w}`, { color: "#FFC400", border: "#FFC400", scale: spriteScale * 0.92 });
-    spXEnd.position.set(w, 0.2, h + 3.6);
-    aboveGroup.add(spXEnd);
+  function getLayerBitmap(layer, grid, palette, dims, mode, isOnion, highlightKey) {
+    const te = texEngine();
+    const texVer = mode === "blocks" && te ? te.getVersion() : 0;
+    const sliceTag = state.sliceYAuto || isOnion ? "auto" : `y${state.sliceY}`;
+    const cacheKey = `${layer.id}|${sliceTag}|${mode}|${isOnion ? 1 : 0}|${highlightKey || ""}|v${texVer}`;
+    if (layerBitmapCache.has(cacheKey)) return layerBitmapCache.get(cacheKey);
 
-    for (let z = planStep; z < h; z += planStep) {
-      const sp = createLabelSprite(THREE, `${z}`, { color: "#94A3B8", scale: spriteScale * 0.82 });
-      sp.position.set(w + 3.6, 0.2, z);
-      aboveGroup.add(sp);
-    }
-    const spZEnd = createLabelSprite(THREE, `Z:${h}`, { color: "#FFC400", border: "#FFC400", scale: spriteScale * 0.92 });
-    spZEnd.position.set(w + 4.0, 0.2, h);
-    aboveGroup.add(spZEnd);
+    const w = dims.x;
+    const h = dims.z;
+    // В режиме «Блоки» рисуем кэш 4–8 px на блок (до ~1024 px), чтобы текстуры читались даже на общем плане
+    const scale = mode === "blocks" && !isOnion
+      ? Math.max(1, Math.min(8, Math.floor(1024 / Math.max(w, h))))
+      : 1;
 
-    if (basementDepth > 0) {
-      const axisBelowPts = [-2, 0, -2, -2, -basementDepth, -2];
-      const gridBelowPts = [];
-      for (let y = -1; y >= -basementDepth; y--) {
-        const isMajor = Math.abs(y) % 5 === 0 || y === -basementDepth;
-        const tick = isMajor ? 1.4 : 0.5;
-        axisBelowPts.push(-2, y, -2, -2 + tick, y, -2);
-        axisBelowPts.push(-2, y, -2, -2, y, -2 + tick);
-        if (Math.abs(y) % 5 === 0 || y === -basementDepth) {
-          gridBelowPts.push(0, y, 0, w, y, 0);
-          gridBelowPts.push(0, y, 0, 0, y, h);
-          const sp = createLabelSprite(THREE, `Y:${y}`, {
-            color: "#EE225A",
-            border: "#EE225A",
-            scale: spriteScale
-          });
-          sp.position.set(-2 - spriteScale * 1.4, y, -2);
-          gridBelowGroup.add(sp);
+    const off = document.createElement("canvas");
+    off.width = w * scale;
+    off.height = h * scale;
+    const g = off.getContext("2d");
+    g.imageSmoothingEnabled = false;
+
+    for (let z = 0; z < h; z++) {
+      const row = z * w;
+      for (let x = 0; x < w; x++) {
+        const key = grid[row + x];
+        if (!key || key === ".") continue;
+        const entry = palette[key];
+        if (!entry || entry.role === "air") continue;
+
+        if (isOnion) {
+          if (entry.role === "floor" || entry.role === "road" || entry.role === "park") continue;
+          g.fillStyle = entry.role === "shaft" ? THEME.crimson : (entry.role === "column" ? THEME.white : THEME.muted);
+          g.fillRect(x * scale, z * scale, scale, scale);
+          continue;
+        }
+
+        const dimmed = highlightKey && key !== highlightKey;
+        g.globalAlpha = dimmed ? 0.16 : 1;
+
+        if (highlightKey && key === highlightKey) {
+          g.fillStyle = THEME.yellow;
+          g.fillRect(x * scale, z * scale, scale, scale);
+        } else if (mode === "blocks") {
+          const tile = scale >= 3 ? getTileCanvas(entry.block, entry.role) : null;
+          if (tile) {
+            g.drawImage(tile, x * scale, z * scale, scale, scale);
+          } else {
+            g.fillStyle = getBlockColorPair(entry.block, entry.role).base;
+            g.fillRect(x * scale, z * scale, scale, scale);
+          }
+        } else {
+          g.fillStyle = getBlueprintFillColor(entry);
+          g.fillRect(x * scale, z * scale, scale, scale);
         }
       }
-      gridBelowGroup.add(makeLines(axisBelowPts, rulerAxisMat));
-      const gmBelow = makeLines(gridBelowPts, rulerMajorMat);
-      if (gmBelow) gridBelowGroup.add(gmBelow);
     }
+
+    g.globalAlpha = 1;
+    // Ограничиваем размер кэша, чтобы не копить старые версии при подгрузке текстур
+    if (layerBitmapCache.size > 40) layerBitmapCache.clear();
+    layerBitmapCache.set(cacheKey, off);
+    return off;
   }
 
-  function ensureEdgesForAll() {
-    viewState.layerEntries.forEach((entry) => {
-      if (entry.edgeMeshes.length > 0 || entry.opaqueGeos.length === 0) return;
-      const edgeGeos = entry.opaqueGeos.map((g) => new THREE.EdgesGeometry(g, 35));
-      entry.sliceGroups.forEach((sg) => {
-        edgeGeos.forEach((eg) => {
-          const lines = new THREE.LineSegments(eg, edgeMat);
-          lines.visible = viewState.showEdges;
-          sg.add(lines);
-          entry.edgeMeshes.push(lines);
-        });
-      });
-    });
-  }
-
-  function updateVisibility() {
-    if (!viewState.model) return;
-    const activeIdx = viewState.activeLayerIdx;
-    const activeEntry = viewState.layerEntries[activeIdx];
-    const activeIsUnderground = Boolean(activeEntry?.isUnderground);
-
-    let anyBasementVisible = false;
-
-    viewState.layerEntries.forEach((entry) => {
-      let show = true;
-      if (viewState.sliceMode === "single") {
-        show = entry.layerIdx === activeIdx;
-      } else if (viewState.sliceMode === "upto") {
-        show = entry.layerIdx <= activeIdx && (activeIsUnderground || !entry.isUnderground || viewState.showBasement);
-      } else {
-        show = !entry.isUnderground || viewState.showBasement;
-      }
-
-      if (show && entry.isUnderground) anyBasementVisible = true;
-
-      entry.sliceGroups.forEach((sg) => {
-        sg.visible = show;
-      });
-      entry.shaftMeshes.forEach((sm) => {
-        sm.visible = show && viewState.showShafts;
-      });
-      entry.edgeMeshes.forEach((em) => {
-        em.visible = show && viewState.showEdges;
-      });
-    });
-
-    if (groundPlaneMesh) {
-      groundPlaneMesh.visible = !anyBasementVisible;
-    }
-
-    grid3dGroup.visible = viewState.showGrid3D;
-    if (gridBelowGroup) {
-      gridBelowGroup.visible = viewState.showGrid3D && anyBasementVisible;
-    }
-
-    basementBtn.hidden = !viewState.hasBasement;
-    basementBtn.classList.toggle("is-active", viewState.showBasement);
-    gridBtn.classList.toggle("is-active", viewState.showGrid3D);
-    shaftsBtn.classList.toggle("is-active", viewState.showShafts);
-
-    const activeLayer = viewState.model.layers[activeIdx];
-    if (activeLayer && activeEntry) {
-      layerLabelEl.textContent = `${activeLayer.name} (H:${activeLayer.height}×${activeLayer.repeat} · Y:${activeEntry.yStart}..${activeEntry.yEnd})`;
-    }
-  }
-
-  // --------------------------------------------------------------------------
-  // Компиляция 3D-геометрии одного слоя (Face Culling + Greedy Meshing + формы)
-  // --------------------------------------------------------------------------
-  function buildLayerMeshes(layer, model, isMcMode, hlKey, getColor) {
-    const w = model.dimensions.x;
-    const h = model.dimensions.z;
-    const sliceLen = w * h;
-    const H = Math.max(1, layer.height || 1);
-    const voxelH = layer.voxelH || 1;
-    const voxels = layer.voxels;
-    const meta = layer.meta;
-    const palette = model.palette;
-    const paletteKeys = model.paletteKeys;
-    const unpackMeta = window.NesteysCAD?.VOXEL_META?.unpackVoxelMeta || (() => ({ shape: "auto", facing: "auto", half: "bottom" }));
-
-    // Маска проёмов шахт (внутри них рисуются детальные лестницы/лифты/эскалаторы)
-    const shaftInteriorMask = new Uint8Array(sliceLen);
+  function collectLayerLabels(layer) {
+    const result = [];
     if (Array.isArray(layer.shafts)) {
       layer.shafts.forEach((sh) => {
-        for (let sz = sh.z1; sz <= sh.z2; sz++) {
-          for (let sx = sh.x1; sx <= sh.x2; sx++) {
-            if (sx >= 0 && sz >= 0 && sx < w && sz < h) {
-              shaftInteriorMask[sz * w + sx] = 1;
-            }
-          }
-        }
+        if (!sh.label) return;
+        result.push({
+          x: (sh.x1 + sh.x2 + 1) / 2,
+          z: (sh.z1 + sh.z2 + 1) / 2,
+          text: String(sh.label),
+          accent: "crimson"
+        });
       });
     }
 
-    // Ведра геометрии: в «Схема» 2 буфера (opaque/glass), в «Minecraft» — по 1 буферу на (текстура+материал)
-    const buckets = new Map();
-    const shaftBuf = createGeoBuilder();
+    const raw = state.model?.rawJson;
+    const rawLayer = raw?.layers?.[state.activeLayerIdx];
+    const pools = [
+      layer.labels,
+      rawLayer?.labels,
+      rawLayer?.zones,
+      rawLayer?.annotations,
+      raw?.labels,
+      raw?.zones,
+      raw?.annotations
+    ];
 
-    const getBucket = (blockId, role, face, transClass) => {
-      if (!isMcMode) {
-        const key = (transClass === "glass" || transClass === "water") ? "__scheme_glass" : "__scheme_opaque";
-        let b = buckets.get(key);
-        if (!b) {
-          b = {
-            buf: createGeoBuilder(),
-            mat: key === "__scheme_glass" ? schemeGlassMat : schemeOpaqueMat,
-            isOpaque: key === "__scheme_opaque"
-          };
-          buckets.set(key, b);
+    const seen = new Set();
+    pools.forEach((list) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((item) => {
+        if (!item || typeof item !== "object") return;
+        const text = item.label || item.text || item.name || item.title;
+        if (!text) return;
+        let lx, lz;
+        if (item.x1 !== undefined && item.x2 !== undefined && item.z1 !== undefined && item.z2 !== undefined) {
+          lx = (Number(item.x1) + Number(item.x2) + 1) / 2;
+          lz = (Number(item.z1) + Number(item.z2) + 1) / 2;
+        } else if (item.x !== undefined && item.z !== undefined) {
+          lx = Number(item.x) + 0.5;
+          lz = Number(item.z) + 0.5;
+        } else {
+          return;
         }
-        return b.buf;
-      }
+        if (Number.isFinite(lx) && Number.isFinite(lz)) {
+          const sig = `${lx.toFixed(1)}|${lz.toFixed(1)}|${text}`;
+          if (seen.has(sig)) return;
+          seen.add(sig);
+          result.push({
+            x: lx,
+            z: lz,
+            text: String(text),
+            accent: item.accent || "white"
+          });
+        }
+      });
+    });
 
-      const actualFace = face === "door"
-        ? "door"
-        : (hasDistinctTopBottom(blockId) ? face : "top");
-      const key = `${blockId}|${actualFace}|${transClass}`;
-      let b = buckets.get(key);
-      if (!b) {
-        b = {
-          buf: createGeoBuilder(),
-          mat: getMinecraftMaterial(blockId, role, actualFace, transClass),
-          isOpaque: transClass === "opaque"
-        };
-        buckets.set(key, b);
+    return result;
+  }
+
+  function pickStep(cell, minPx) {
+    const steps = [1, 2, 5, 10, 20, 25, 50, 100];
+    return steps.find((s) => s * cell >= minPx) || 100;
+  }
+
+  function formatStacks(qty) {
+    if (qty < 64) return `${qty} шт.`;
+    const st = Math.floor(qty / 64);
+    const rem = qty % 64;
+    return rem === 0 ? `${st} ст.` : `${st} ст. + ${rem}`;
+  }
+
+  function formatElevation(yVal) {
+    if (!Number.isFinite(yVal)) return "±0.00";
+    if (yVal === 0) return "±0.00";
+    return yVal > 0 ? `+${yVal}.00` : `${yVal}.00`;
+  }
+
+  function showToast(msg, isError = false, ms = 4200) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.classList.toggle("is-error", isError);
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    if (ms > 0) {
+      toastTimer = setTimeout(() => {
+        els.toast.hidden = true;
+      }, ms);
+    }
+  }
+
+  function getSwatchColor(key) {
+    const entry = state.model?.palette[key];
+    if (!entry) return THEME.muted;
+    if (state.viewMode === "blueprint") {
+      return getBlueprintFillColor(entry);
+    }
+    return getBlockColorPair(entry.block, entry.role).base;
+  }
+
+  function syncSliceControls() {
+    const layer = getActiveLayer();
+    if (!layer || !els.sliceYRange) return;
+    const maxY = Math.max(0, (layer.voxelH || 1) - 1);
+    els.sliceYRange.max = String(maxY);
+    if (state.sliceY > maxY) state.sliceY = Math.min(1, maxY);
+    els.sliceYRange.value = String(state.sliceY);
+    els.sliceYRange.disabled = state.sliceYAuto || maxY === 0;
+    if (els.sliceYAutoToggle) els.sliceYAutoToggle.checked = state.sliceYAuto;
+    if (els.sliceYVal) {
+      if (state.sliceYAuto) {
+        els.sliceYVal.textContent = "План";
+      } else {
+        const absY = (layer.yStart || 0) + state.sliceY;
+        els.sliceYVal.textContent = `y=+${state.sliceY} (Y:${absY})`;
       }
-      return b.buf;
+    }
+  }
+
+  function updateTexPackUi() {
+    const te = texEngine();
+    if (!te || !els.texPackStatus) return;
+    const st = te.getStatus();
+    if (st.mode === "custom") {
+      els.texPackStatus.textContent = `Пак: ${st.packName} (${st.customCount} PNG)`;
+      if (els.resetTexPackBtn) els.resetTexPackBtn.hidden = false;
+    } else {
+      els.texPackStatus.textContent = "Источник: Ваниль (онлайн)";
+      if (els.resetTexPackBtn) els.resetTexPackBtn.hidden = true;
+    }
+  }
+
+  function selectLayer(idx) {
+    if (!state.model) return;
+    const clamped = Math.max(0, Math.min(state.model.layers.length - 1, idx));
+    state.activeLayerIdx = clamped;
+    state.highlightKey = null;
+    syncSliceControls();
+    renderLayersPanel();
+    renderBomPanel();
+    if (cad3d) {
+      cad3d.setHighlightKey(null);
+      cad3d.setActiveLayer(clamped);
+    }
+    scheduleRender();
+  }
+
+  async function ensure3DViewer() {
+    if (cad3d) return cad3d;
+    if (!cad3dInitPromise) {
+      const modUrl = new URL("js/cad3d.js", window.location.href).href;
+      cad3dInitPromise = import(modUrl)
+        .then((mod) =>
+          mod.createCad3DViewer(els.cad3dContainer, {
+            getBlockColorPair,
+            textures: texEngine(),
+            onSelectLayer: (idx) => selectLayer(idx)
+          })
+        )
+        .then((viewer) => {
+          cad3d = viewer;
+          if (state.model) {
+            cad3d.setModel(state.model, state.activeLayerIdx, state.highlightKey);
+          }
+          return viewer;
+        })
+        .catch((err) => {
+          cad3dInitPromise = null;
+          showToast(`Ошибка 3D-вьювера: ${err.message}`, true, 6000);
+          throw err;
+        });
+    }
+    return cad3dInitPromise;
+  }
+
+  async function applyViewMode(mode) {
+    state.viewMode = mode;
+    document.querySelectorAll("[data-view-mode]").forEach((b) =>
+      b.classList.toggle("is-active", b.dataset.viewMode === mode)
+    );
+    renderBomPanel();
+
+    const is3d = mode === "3d";
+    if (els.canvasTools) els.canvasTools.hidden = is3d;
+    if (els.canvasHud) els.canvasHud.hidden = is3d;
+
+    if (is3d) {
+      els.cad3dContainer.hidden = false;
+      try {
+        const viewer = await ensure3DViewer();
+        if (state.viewMode === "3d") {
+          viewer.setHighlightKey(state.highlightKey);
+          viewer.setActiveLayer(state.activeLayerIdx);
+          viewer.show();
+        }
+      } catch (_) {}
+    } else {
+      if (cad3d) cad3d.hide();
+      else if (els.cad3dContainer) els.cad3dContainer.hidden = true;
+      scheduleRender();
+    }
+  }
+
+  function scheduleRender() {
+    if (state.viewMode === "3d") return;
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      renderCanvas();
+    });
+  }
+
+  function fitToScreen() {
+    if (!state.model || !els.canvas) return;
+    const rect = els.canvas.getBoundingClientRect();
+    const w = state.model.dimensions.x;
+    const h = state.model.dimensions.z;
+    const axesExtra = state.viewMode === "blueprint" && state.showAxes ? 36 : 0;
+    const padLeft = (state.showRulers ? 42 : 16) + axesExtra;
+    const padRight = state.showRulers ? 34 : 16;
+    const padTop = (state.showRulers ? 72 : 52) + axesExtra;
+    const padBottom = state.showRulers ? 62 : 42;
+    const availW = Math.max(80, rect.width - padLeft - padRight);
+    const availH = Math.max(80, rect.height - padTop - padBottom);
+
+    let cellPx = Math.min(availW / w, availH / h);
+    if (cellPx >= 4) cellPx = Math.floor(cellPx);
+    cellPx = Math.max(0.2, Math.min(56, cellPx));
+
+    state.camera.cellPx = cellPx;
+    state.camera.x = Math.round(padLeft + (availW - w * cellPx) / 2);
+    state.camera.y = Math.round(padTop + (availH - h * cellPx) / 2);
+    updateZoomHud();
+    scheduleRender();
+  }
+
+  function updateZoomHud() {
+    const pct = Math.max(1, Math.round((state.camera.cellPx / 24) * 100));
+    if (els.zoomPct) els.zoomPct.textContent = `${pct}%`;
+    if (els.hudZoom) els.hudZoom.textContent = `${pct}%`;
+  }
+
+  function zoomAt(factor, screenX, screenY) {
+    const prev = state.camera.cellPx;
+    const next = Math.max(0.2, Math.min(96, prev * factor));
+    if (next === prev) return;
+    const worldX = (screenX - state.camera.x) / prev;
+    const worldY = (screenY - state.camera.y) / prev;
+    state.camera.cellPx = next;
+    state.camera.x = screenX - worldX * next;
+    state.camera.y = screenY - worldY * next;
+    updateZoomHud();
+    scheduleRender();
+  }
+
+  function screenToCell(clientX, clientY) {
+    const rect = els.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const cx = Math.floor((sx - state.camera.x) / state.camera.cellPx);
+    const cz = Math.floor((sy - state.camera.y) / state.camera.cellPx);
+    if (!state.model || cx < 0 || cz < 0 || cx >= state.model.dimensions.x || cz >= state.model.dimensions.z) {
+      return null;
+    }
+    return { x: cx, z: cz };
+  }
+
+  // --------------------------------------------------------------------------
+  // Отрисовка строительных осей ГОСТ (1, 2, 3... / А, Б, В...) + цепочки пролётов
+  // --------------------------------------------------------------------------
+  function drawBuildingAxes(targetCtx, axes, dims, ox, oy, cell, uiScale = 1) {
+    if (!axes) return;
+    const w = dims.x;
+    const h = dims.z;
+    const totalW = w * cell;
+    const totalH = h * cell;
+    const radius = 10 * uiScale;
+    const topOff = 24 * uiScale;
+    const leftOff = 26 * uiScale;
+    const fontSize = Math.round(9.5 * uiScale);
+
+    targetCtx.save();
+
+    // Тонкие штрих-пунктирные линии осей через чертёж
+    targetCtx.strokeStyle = "rgba(148, 163, 184, 0.32)";
+    targetCtx.lineWidth = 1 * uiScale;
+    targetCtx.setLineDash([10 * uiScale, 4 * uiScale, 2 * uiScale, 4 * uiScale]);
+
+    const xAxes = Array.isArray(axes.x) ? axes.x : [];
+    const zAxes = Array.isArray(axes.z) ? axes.z : [];
+
+    targetCtx.beginPath();
+    xAxes.forEach((ax) => {
+      const px = ox + (ax.pos + 0.5) * cell;
+      targetCtx.moveTo(px, oy - topOff);
+      targetCtx.lineTo(px, oy + totalH + 6 * uiScale);
+    });
+    zAxes.forEach((ax) => {
+      const py = oy + (ax.pos + 0.5) * cell;
+      targetCtx.moveTo(ox - leftOff, py);
+      targetCtx.lineTo(ox + totalW + 6 * uiScale, py);
+    });
+    targetCtx.stroke();
+    targetCtx.setLineDash([]);
+
+    // Размерная цепочка между осями X (сверху)
+    if (xAxes.length >= 2) {
+      const dimY = oy - topOff + 11 * uiScale;
+      targetCtx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      targetCtx.fillStyle = THEME.muted;
+      targetCtx.font = `500 ${Math.round(8.5 * uiScale)}px "JetBrains Mono", monospace`;
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "bottom";
+
+      for (let i = 0; i < xAxes.length - 1; i++) {
+        const ax1 = ox + (xAxes[i].pos + 0.5) * cell;
+        const ax2 = ox + (xAxes[i + 1].pos + 0.5) * cell;
+        const span = xAxes[i + 1].pos - xAxes[i].pos;
+        if (ax2 - ax1 >= 22 * uiScale) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(ax1, dimY);
+          targetCtx.lineTo(ax2, dimY);
+          targetCtx.moveTo(ax1 - 2.5 * uiScale, dimY + 2.5 * uiScale);
+          targetCtx.lineTo(ax1 + 2.5 * uiScale, dimY - 2.5 * uiScale);
+          targetCtx.moveTo(ax2 - 2.5 * uiScale, dimY + 2.5 * uiScale);
+          targetCtx.lineTo(ax2 + 2.5 * uiScale, dimY - 2.5 * uiScale);
+          targetCtx.stroke();
+          targetCtx.fillText(String(span), (ax1 + ax2) / 2, dimY - 1.5 * uiScale);
+        }
+      }
+    }
+
+    // Размерная цепочка между осями Z (слева)
+    if (zAxes.length >= 2) {
+      const dimX = ox - leftOff + 12 * uiScale;
+      targetCtx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      targetCtx.fillStyle = THEME.muted;
+      targetCtx.font = `500 ${Math.round(8.5 * uiScale)}px "JetBrains Mono", monospace`;
+
+      for (let i = 0; i < zAxes.length - 1; i++) {
+        const az1 = oy + (zAxes[i].pos + 0.5) * cell;
+        const az2 = oy + (zAxes[i + 1].pos + 0.5) * cell;
+        const span = zAxes[i + 1].pos - zAxes[i].pos;
+        if (az2 - az1 >= 22 * uiScale) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(dimX, az1);
+          targetCtx.lineTo(dimX, az2);
+          targetCtx.moveTo(dimX - 2.5 * uiScale, az1 - 2.5 * uiScale);
+          targetCtx.lineTo(dimX + 2.5 * uiScale, az1 + 2.5 * uiScale);
+          targetCtx.moveTo(dimX - 2.5 * uiScale, az2 - 2.5 * uiScale);
+          targetCtx.lineTo(dimX + 2.5 * uiScale, az2 + 2.5 * uiScale);
+          targetCtx.stroke();
+
+          targetCtx.save();
+          targetCtx.translate(dimX - 3 * uiScale, (az1 + az2) / 2);
+          targetCtx.rotate(-Math.PI / 2);
+          targetCtx.textAlign = "center";
+          targetCtx.textBaseline = "bottom";
+          targetCtx.fillText(String(span), 0, 0);
+          targetCtx.restore();
+        }
+      }
+    }
+
+    // Маркеры-кружки осей
+    targetCtx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+
+    let lastBx = -1e9;
+    xAxes.forEach((ax) => {
+      const px = ox + (ax.pos + 0.5) * cell;
+      if (px - lastBx < radius * 2.1) return;
+      lastBx = px;
+      const cy = oy - topOff - radius;
+
+      targetCtx.fillStyle = THEME.panel;
+      targetCtx.beginPath();
+      targetCtx.arc(px, cy, radius, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = THEME.white;
+      targetCtx.lineWidth = 1.2 * uiScale;
+      targetCtx.stroke();
+      targetCtx.fillStyle = THEME.white;
+      targetCtx.fillText(ax.label, px, cy + 0.5 * uiScale);
+    });
+
+    let lastBz = -1e9;
+    zAxes.forEach((ax) => {
+      const py = oy + (ax.pos + 0.5) * cell;
+      if (py - lastBz < radius * 2.1) return;
+      lastBz = py;
+      const cx = ox - leftOff - radius;
+
+      targetCtx.fillStyle = THEME.panel;
+      targetCtx.beginPath();
+      targetCtx.arc(cx, py, radius, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = THEME.yellow;
+      targetCtx.lineWidth = 1.2 * uiScale;
+      targetCtx.stroke();
+      targetCtx.fillStyle = THEME.yellow;
+      targetCtx.fillText(ax.label, cx, py + 0.5 * uiScale);
+    });
+
+    targetCtx.restore();
+  }
+
+  // Архитектурные символы шахт (лестницы со стрелкой подъёма, лифт с дверьми, эскалатор, пандус)
+  function drawShaftSymbolBlueprint(targetCtx, sh, ox, oy, cell, isOnion, opacity, highlightKey) {
+    const sx = ox + sh.x1 * cell;
+    const sy = oy + sh.z1 * cell;
+    const sw = (sh.x2 - sh.x1 + 1) * cell;
+    const shH = (sh.z2 - sh.z1 + 1) * cell;
+    const dir = sh.dir || "south";
+    const type = sh.type || "stairs";
+
+    targetCtx.save();
+    targetCtx.globalAlpha = isOnion ? opacity : (highlightKey && sh.block !== highlightKey ? 0.25 : 0.95);
+
+    // Заливка проёма и рамка
+    targetCtx.fillStyle = isOnion ? "rgba(238, 34, 90, 0.08)" : "rgba(238, 34, 90, 0.14)";
+    targetCtx.fillRect(sx, sy, sw, shH);
+
+    targetCtx.strokeStyle = THEME.crimson;
+    targetCtx.lineWidth = isOnion ? 1.2 : Math.max(1.2, Math.min(2.2, cell * 0.08));
+    if (isOnion) targetCtx.setLineDash([4, 3]);
+    targetCtx.strokeRect(sx + 0.5, sy + 0.5, Math.max(1, sw - 1), Math.max(1, shH - 1));
+    targetCtx.setLineDash([]);
+
+    if (sw < 10 || shH < 10) {
+      targetCtx.restore();
+      return;
+    }
+
+    const drawArrow = (x1, y1, x2, y2, color) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const head = Math.max(4, Math.min(9, Math.min(sw, shH) * 0.2));
+      targetCtx.strokeStyle = color;
+      targetCtx.fillStyle = color;
+      targetCtx.lineWidth = Math.max(1.2, Math.min(2, cell * 0.07));
+      targetCtx.beginPath();
+      targetCtx.moveTo(x1, y1);
+      targetCtx.lineTo(x2, y2);
+      targetCtx.stroke();
+
+      // Кружок начала подъёма
+      targetCtx.beginPath();
+      targetCtx.arc(x1, y1, Math.max(2, head * 0.32), 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Наконечник стрелки
+      targetCtx.beginPath();
+      targetCtx.moveTo(x2, y2);
+      targetCtx.lineTo(x2 - head * Math.cos(ang - 0.5), y2 - head * Math.sin(ang - 0.5));
+      targetCtx.lineTo(x2 - head * Math.cos(ang + 0.5), y2 - head * Math.sin(ang + 0.5));
+      targetCtx.closePath();
+      targetCtx.fill();
     };
 
-    const tmpColor = new THREE.Color();
-    const getVertexRGB = (key, entry) => {
-      const dim = hlKey && key !== hlKey ? 0.28 : 1;
-      if (hlKey && key === hlKey) {
-        tmpColor.set("#FFC400");
-        return [tmpColor.r, tmpColor.g, tmpColor.b];
+    if (type === "elevator") {
+      // Крест лифтовой шахты + полоска дверей со стороны входа
+      targetCtx.strokeStyle = "rgba(238, 34, 90, 0.65)";
+      targetCtx.lineWidth = 1;
+      targetCtx.beginPath();
+      targetCtx.moveTo(sx + 2, sy + 2);
+      targetCtx.lineTo(sx + sw - 2, sy + shH - 2);
+      targetCtx.moveTo(sx + sw - 2, sy + 2);
+      targetCtx.lineTo(sx + 2, sy + shH - 2);
+      targetCtx.stroke();
+
+      targetCtx.strokeStyle = THEME.yellow;
+      targetCtx.lineWidth = Math.max(2, cell * 0.14);
+      targetCtx.beginPath();
+      if (dir === "north") { targetCtx.moveTo(sx + sw * 0.2, sy + 1); targetCtx.lineTo(sx + sw * 0.8, sy + 1); }
+      else if (dir === "south") { targetCtx.moveTo(sx + sw * 0.2, sy + shH - 1); targetCtx.lineTo(sx + sw * 0.8, sy + shH - 1); }
+      else if (dir === "west") { targetCtx.moveTo(sx + 1, sy + shH * 0.2); targetCtx.lineTo(sx + 1, sy + shH * 0.8); }
+      else { targetCtx.moveTo(sx + sw - 1, sy + shH * 0.2); targetCtx.lineTo(sx + sw - 1, sy + shH * 0.8); }
+      targetCtx.stroke();
+    } else if (type === "escalator" || type === "ramp") {
+      const horiz = sw >= shH;
+      const steps = type === "escalator" ? Math.max(5, Math.floor((horiz ? sw : shH) / Math.max(3, cell * 0.35))) : 3;
+      targetCtx.strokeStyle = "rgba(255, 255, 255, 0.38)";
+      targetCtx.lineWidth = 1;
+      targetCtx.beginPath();
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        if (horiz) {
+          const lx = sx + t * sw;
+          targetCtx.moveTo(lx, sy + 2);
+          targetCtx.lineTo(lx, sy + shH - 2);
+        } else {
+          const ly = sy + t * shH;
+          targetCtx.moveTo(sx + 2, ly);
+          targetCtx.lineTo(sx + sw - 2, ly);
+        }
       }
-      if (isMcMode) {
-        return [dim, dim, dim];
+      targetCtx.stroke();
+
+      const pad = Math.min(sw, shH) * 0.2;
+      if (horiz) {
+        const rev = dir === "east";
+        drawArrow(rev ? sx + sw - pad : sx + pad, sy + shH / 2, rev ? sx + pad : sx + sw - pad, sy + shH / 2, THEME.yellow);
+      } else {
+        const rev = dir === "south";
+        drawArrow(sx + sw / 2, rev ? sy + shH - pad : sy + pad, sx + sw / 2, rev ? sy + pad : sy + shH - pad, THEME.yellow);
       }
-      const roleForCol = entry.role === "shaft" ? "wall" : entry.role;
-      tmpColor.set(getColor(entry.block, roleForCol).base);
-      return [tmpColor.r * dim, tmpColor.g * dim, tmpColor.b * dim];
+    } else {
+      // Лестница: параллельные ступени + стрелка подъёма от входа
+      const horiz = dir === "west" || dir === "east";
+      const steps = Math.max(4, Math.min(12, Math.floor((horiz ? sw : shH) / Math.max(3, cell * 0.45))));
+      targetCtx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      targetCtx.lineWidth = 1;
+      targetCtx.beginPath();
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        if (horiz) {
+          const lx = sx + t * sw;
+          targetCtx.moveTo(lx, sy + 2);
+          targetCtx.lineTo(lx, sy + shH - 2);
+        } else {
+          const ly = sy + t * shH;
+          targetCtx.moveTo(sx + 2, ly);
+          targetCtx.lineTo(sx + sw - 2, ly);
+        }
+      }
+      targetCtx.stroke();
+
+      const pad = Math.min(sw, shH) * 0.22;
+      if (dir === "west") drawArrow(sx + pad, sy + shH / 2, sx + sw - pad, sy + shH / 2, THEME.white);
+      else if (dir === "east") drawArrow(sx + sw - pad, sy + shH / 2, sx + pad, sy + shH / 2, THEME.white);
+      else if (dir === "north") drawArrow(sx + sw / 2, sy + pad, sx + sw / 2, sy + shH - pad, THEME.white);
+      else drawArrow(sx + sw / 2, sy + shH - pad, sx + sw / 2, sy + pad, THEME.white);
+    }
+
+    targetCtx.restore();
+  }
+
+  function drawLayerCells(targetCtx, layer, grid, palette, dims, ox, oy, cell, opts) {
+    const {
+      mode,
+      isOnion = false,
+      opacity = 1,
+      highlightKey = null,
+      showShaftLabels = true,
+      viewBounds = null,
+      uiScale = 1
+    } = opts;
+
+    const w = dims.x;
+    const h = dims.z;
+
+    const isSolidAt = (x, z) => {
+      if (x < 0 || z < 0 || x >= w || z >= h) return false;
+      const k = grid[z * w + x];
+      if (!k || k === ".") return false;
+      const r = palette[k]?.role;
+      return r === "wall" || r === "partition" || r === "column" || r === "glass" || r === "shaft";
     };
 
-    // Классификация каждого вокселя: является ли он полным непрозрачным кубом (для Face Culling и Greedy Mesh)
-    const isFullCubeAt = (x, y, z) => {
-      if (x < 0 || z < 0 || x >= w || z >= h || y < 0 || y >= voxelH) return false;
-      const cellIdx = z * w + x;
-      if (shaftInteriorMask[cellIdx]) return false;
-      const vIdx = y * sliceLen + cellIdx;
-      const kIdx = voxels[vIdx];
-      if (kIdx === 0) return false;
-      const entry = palette[paletteKeys[kIdx]];
-      if (!entry || entry.role === "air") return false;
-      if (getTransparencyClass(entry) !== "opaque") return false;
-      const shp = resolveEffectiveShape(entry, unpackMeta(meta[vIdx]));
-      return shp === "cube" || shp === "pillar";
-    };
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = false;
 
-    const isSolidNeighborAt = (x, y, z) => {
-      if (x < 0 || z < 0 || x >= w || z >= h || y < 0 || y >= voxelH) return false;
-      const cellIdx = z * w + x;
-      if (shaftInteriorMask[cellIdx]) return false;
-      const kIdx = voxels[y * sliceLen + cellIdx];
-      if (kIdx === 0) return false;
-      const entry = palette[paletteKeys[kIdx]];
-      if (!entry || entry.role === "air") return false;
-      const shp = resolveEffectiveShape(entry, unpackMeta(meta[y * sliceLen + cellIdx]));
-      return shp !== "carpet" && shp !== "rod";
-    };
+    if (cell < 10) {
+      const bmp = getLayerBitmap(layer, grid, palette, dims, mode, isOnion, highlightKey);
+      targetCtx.globalAlpha = opacity;
+      targetCtx.drawImage(bmp, ox, oy, w * cell, h * cell);
+    } else {
+      const startX = viewBounds ? Math.max(0, Math.floor((viewBounds.left - ox) / cell)) : 0;
+      const endX = viewBounds ? Math.min(w - 1, Math.ceil((viewBounds.right - ox) / cell)) : w - 1;
+      const startZ = viewBounds ? Math.max(0, Math.floor((viewBounds.top - oy) / cell)) : 0;
+      const endZ = viewBounds ? Math.min(h - 1, Math.ceil((viewBounds.bottom - oy) / cell)) : h - 1;
 
-    const yScale = layer.isUniformY ? H : 1;
+      const hatch = mode === "blueprint" && !isOnion ? getWallHatchPattern(targetCtx) : null;
 
-    // ------------------------------------------------------------------------
-    // 1. Greedy Meshing + Face Culling для всех полных непрозрачных кубов
-    // ------------------------------------------------------------------------
-    const visitedXZ = new Uint8Array(sliceLen);
+      for (let z = startZ; z <= endZ; z++) {
+        const row = z * w;
+        for (let x = startX; x <= endX; x++) {
+          const key = grid[row + x];
+          if (!key || key === ".") continue;
+          const entry = palette[key];
+          if (!entry || entry.role === "air") continue;
 
-    // 1a. Верхние (+Y) и нижние (-Y) грани по каждому y
-    for (let y = 0; y < voxelH; y++) {
-      for (const isTop of [true, false]) {
-        visitedXZ.fill(0);
-        const nyCheck = isTop ? y + 1 : y - 1;
-        const faceName = isTop ? "py" : "ny";
-        const texFace = isTop ? "top" : "bottom";
+          const px = ox + x * cell;
+          const py = oy + z * cell;
 
-        for (let z = 0; z < h; z++) {
-          for (let x = 0; x < w; x++) {
-            const cIdx = z * w + x;
-            if (visitedXZ[cIdx] || !isFullCubeAt(x, y, z) || isFullCubeAt(x, nyCheck, z)) continue;
-
-            const kIdx = voxels[y * sliceLen + cIdx];
-            let bw = 1;
-            while (x + bw < w) {
-              const nc = cIdx + bw;
-              if (visitedXZ[nc] || voxels[y * sliceLen + nc] !== kIdx || !isFullCubeAt(x + bw, y, z) || isFullCubeAt(x + bw, nyCheck, z)) break;
-              bw++;
+          if (isOnion) {
+            targetCtx.globalAlpha = opacity;
+            if (entry.role === "floor" || entry.role === "road" || entry.role === "park") continue;
+            if (entry.role === "shaft") {
+              targetCtx.fillStyle = "rgba(238, 34, 90, 0.22)";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = THEME.crimson;
+              targetCtx.lineWidth = Math.max(1, cell * 0.06);
+              targetCtx.setLineDash([Math.max(2, cell * 0.16), Math.max(2, cell * 0.12)]);
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+              targetCtx.setLineDash([]);
+            } else {
+              targetCtx.fillStyle = entry.role === "column" ? "rgba(255,255,255,0.22)" : "rgba(148,163,184,0.24)";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = entry.role === "column" ? THEME.white : THEME.muted;
+              targetCtx.lineWidth = 1;
+              targetCtx.setLineDash([3, 2]);
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+              targetCtx.setLineDash([]);
             }
+            continue;
+          }
 
-            let bd = 1;
-            outerY: while (z + bd < h) {
-              const rowOff = (z + bd) * w;
-              for (let dx = 0; dx < bw; dx++) {
-                const nc = rowOff + x + dx;
-                if (visitedXZ[nc] || voxels[y * sliceLen + nc] !== kIdx || !isFullCubeAt(x + dx, y, z + bd) || isFullCubeAt(x + dx, nyCheck, z + bd)) {
-                  break outerY;
-                }
+          const dimmed = highlightKey && key !== highlightKey;
+          targetCtx.globalAlpha = dimmed ? 0.18 : opacity;
+
+          if (mode === "blocks") {
+            const tile = getTileCanvas(entry.block, entry.role);
+            if (tile) {
+              targetCtx.drawImage(tile, px, py, cell, cell);
+            } else {
+              targetCtx.fillStyle = getBlockColorPair(entry.block, entry.role).base;
+              targetCtx.fillRect(px, py, cell, cell);
+            }
+            if (cell >= 14) {
+              targetCtx.strokeStyle = "rgba(0,0,0,0.22)";
+              targetCtx.lineWidth = 1;
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            }
+          } else {
+            const lw = Math.max(1, Math.min(2.2, cell * 0.08));
+            const isDoor = entry.role === "door" || String(entry.block || "").includes("door");
+
+            if (isDoor) {
+              // Архитектурный символ двери: порог + полотно 90° + дуга открывания
+              const horiz = (isSolidAt(x - 1, z) || isSolidAt(x + 1, z)) && !(isSolidAt(x, z - 1) && isSolidAt(x, z + 1));
+              targetCtx.fillStyle = "#1d222d";
+              targetCtx.fillRect(px, py, cell, cell);
+
+              targetCtx.strokeStyle = THEME.yellow;
+              targetCtx.lineWidth = Math.max(1.3, cell * 0.09);
+              targetCtx.beginPath();
+              if (horiz) {
+                targetCtx.moveTo(px + 1, py + cell * 0.5);
+                targetCtx.lineTo(px + 1, py + cell * 1.25);
+                targetCtx.stroke();
+                targetCtx.lineWidth = Math.max(0.9, cell * 0.045);
+                targetCtx.beginPath();
+                targetCtx.arc(px + 1, py + cell * 0.5, cell * 0.78, 0, Math.PI / 2);
+                targetCtx.stroke();
+              } else {
+                targetCtx.moveTo(px + cell * 0.5, py + 1);
+                targetCtx.lineTo(px + cell * 1.25, py + 1);
+                targetCtx.stroke();
+                targetCtx.lineWidth = Math.max(0.9, cell * 0.045);
+                targetCtx.beginPath();
+                targetCtx.arc(px + cell * 0.5, py + 1, cell * 0.78, 0, Math.PI / 2);
+                targetCtx.stroke();
               }
-              bd++;
+            } else if (entry.role === "wall") {
+              targetCtx.fillStyle = hatch || "#2c3340";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = THEME.white;
+              targetCtx.lineWidth = lw;
+              // Контур рисуем только по внешним граням стены для чистого чертёжного вида
+              targetCtx.beginPath();
+              if (!isSolidAt(x, z - 1)) { targetCtx.moveTo(px, py + lw / 2); targetCtx.lineTo(px + cell, py + lw / 2); }
+              if (!isSolidAt(x, z + 1)) { targetCtx.moveTo(px, py + cell - lw / 2); targetCtx.lineTo(px + cell, py + cell - lw / 2); }
+              if (!isSolidAt(x - 1, z)) { targetCtx.moveTo(px + lw / 2, py); targetCtx.lineTo(px + lw / 2, py + cell); }
+              if (!isSolidAt(x + 1, z)) { targetCtx.moveTo(px + cell - lw / 2, py); targetCtx.lineTo(px + cell - lw / 2, py + cell); }
+              targetCtx.stroke();
+            } else if (entry.role === "column") {
+              targetCtx.fillStyle = THEME.white;
+              targetCtx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+              targetCtx.strokeStyle = THEME.bg;
+              targetCtx.lineWidth = Math.max(1, cell * 0.11);
+              targetCtx.beginPath();
+              targetCtx.moveTo(px + cell * 0.2, py + cell * 0.2);
+              targetCtx.lineTo(px + cell * 0.8, py + cell * 0.8);
+              targetCtx.moveTo(px + cell * 0.8, py + cell * 0.2);
+              targetCtx.lineTo(px + cell * 0.2, py + cell * 0.8);
+              targetCtx.stroke();
+            } else if (entry.role === "partition") {
+              targetCtx.fillStyle = "#222834";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = THEME.muted;
+              targetCtx.lineWidth = Math.max(1, lw * 0.72);
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            } else if (entry.role === "glass") {
+              // Тройная линия окна по ГОСТ вдоль направления стены
+              const horiz = isSolidAt(x - 1, z) || isSolidAt(x + 1, z);
+              targetCtx.fillStyle = "rgba(56, 189, 248, 0.14)";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = THEME.yellow;
+              targetCtx.lineWidth = Math.max(1, lw * 0.75);
+              targetCtx.beginPath();
+              if (horiz) {
+                targetCtx.moveTo(px, py + cell * 0.2); targetCtx.lineTo(px + cell, py + cell * 0.2);
+                targetCtx.moveTo(px, py + cell * 0.5); targetCtx.lineTo(px + cell, py + cell * 0.5);
+                targetCtx.moveTo(px, py + cell * 0.8); targetCtx.lineTo(px + cell, py + cell * 0.8);
+              } else {
+                targetCtx.moveTo(px + cell * 0.2, py); targetCtx.lineTo(px + cell * 0.2, py + cell);
+                targetCtx.moveTo(px + cell * 0.5, py); targetCtx.lineTo(px + cell * 0.5, py + cell);
+                targetCtx.moveTo(px + cell * 0.8, py); targetCtx.lineTo(px + cell * 0.8, py + cell);
+              }
+              targetCtx.stroke();
+            } else if (entry.role === "shaft") {
+              targetCtx.fillStyle = "rgba(238, 34, 90, 0.24)";
+              targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = THEME.crimson;
+              targetCtx.lineWidth = Math.max(1, lw * 0.85);
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            } else if (entry.role === "furniture") {
+              targetCtx.fillStyle = "rgba(148, 163, 184, 0.16)";
+              targetCtx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+              targetCtx.strokeStyle = "rgba(226, 232, 240, 0.5)";
+              targetCtx.lineWidth = 1;
+              targetCtx.setLineDash([3, 2]);
+              targetCtx.strokeRect(px + 1.5, py + 1.5, cell - 3, cell - 3);
+              targetCtx.setLineDash([]);
+            } else {
+              targetCtx.fillStyle = getBlueprintFillColor(entry);
+              targetCtx.fillRect(px, py, cell, cell);
             }
+          }
 
-            for (let dz = 0; dz < bd; dz++) {
-              const rowOff = (z + dz) * w;
-              for (let dx = 0; dx < bw; dx++) visitedXZ[rowOff + x + dx] = 1;
-            }
-
-            const key = paletteKeys[kIdx];
-            const entry = palette[key];
-            const [r, g, b] = getVertexRGB(key, entry);
-            const y0 = y;
-            const y1 = (yScale > 1 && (entry.role === "floor" || entry.role === "road" || entry.role === "park" || entry.role === "marking"))
-              ? 1
-              : (y + yScale);
-            const buf = getBucket(entry.block, entry.role, texFace, "opaque");
-            appendFaceQuad(buf, faceName, x, y0, z, x + bw, y1, z + bd, r, g, b);
+          if (!isOnion && highlightKey && key === highlightKey) {
+            targetCtx.globalAlpha = 1;
+            targetCtx.strokeStyle = THEME.yellow;
+            targetCtx.lineWidth = Math.max(1.5, cell * 0.1);
+            targetCtx.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
           }
         }
       }
     }
 
-    // 1b. Боковые грани +Z и -Z (greedy merge в плоскости X × Y)
-    const visitedXY = new Uint8Array(w * voxelH);
-    for (let z = 0; z < h; z++) {
-      for (const isSouth of [true, false]) {
-        visitedXY.fill(0);
-        const nzCheck = isSouth ? z + 1 : z - 1;
-        const faceName = isSouth ? "pz" : "nz";
+    if ((mode === "blueprint" || isOnion) && Array.isArray(layer.shafts)) {
+      layer.shafts.forEach((sh) => {
+        drawShaftSymbolBlueprint(targetCtx, sh, ox, oy, cell, isOnion, opacity, highlightKey);
+      });
+    }
 
-        for (let y = 0; y < voxelH; y++) {
-          for (let x = 0; x < w; x++) {
-            const mIdx = y * w + x;
-            if (visitedXY[mIdx] || !isFullCubeAt(x, y, z) || isFullCubeAt(x, y, nzCheck)) continue;
+    if (!isOnion && showShaftLabels) {
+      const labels = collectLayerLabels(layer);
+      if (labels.length > 0) {
+        const fs = Math.round(10 * uiScale);
+        targetCtx.globalAlpha = 1;
+        targetCtx.font = `700 ${fs}px "JetBrains Mono", monospace`;
+        targetCtx.textAlign = "center";
+        targetCtx.textBaseline = "middle";
 
-            const kIdx = voxels[y * sliceLen + z * w + x];
-            let bw = 1;
-            while (x + bw < w) {
-              const nm = y * w + (x + bw);
-              if (visitedXY[nm] || voxels[y * sliceLen + z * w + x + bw] !== kIdx || !isFullCubeAt(x + bw, y, z) || isFullCubeAt(x + bw, y, nzCheck)) break;
-              bw++;
-            }
+        labels.forEach((lbl) => {
+          const cx = ox + lbl.x * cell;
+          const cy = oy + lbl.z * cell;
+          const text = lbl.text.toUpperCase();
+          const tw = targetCtx.measureText(text).width;
+          const padX = 5 * uiScale;
+          const boxH = fs + 6 * uiScale;
 
-            let bh = 1;
-            outerZ: while (y + bh < voxelH) {
-              const yOff = (y + bh) * sliceLen + z * w;
-              for (let dx = 0; dx < bw; dx++) {
-                const nm = (y + bh) * w + x + dx;
-                if (visitedXY[nm] || voxels[yOff + x + dx] !== kIdx || !isFullCubeAt(x + dx, y + bh, z) || isFullCubeAt(x + dx, y + bh, nzCheck)) {
-                  break outerZ;
-                }
-              }
-              bh++;
-            }
-
-            for (let dy = 0; dy < bh; dy++) {
-              for (let dx = 0; dx < bw; dx++) visitedXY[(y + dy) * w + x + dx] = 1;
-            }
-
-            const key = paletteKeys[kIdx];
-            const entry = palette[key];
-            const [r, g, b] = getVertexRGB(key, entry);
-            const y0 = y;
-            const y1 = (yScale > 1 && (entry.role === "floor" || entry.role === "road" || entry.role === "park" || entry.role === "marking"))
-              ? 1
-              : (y + bh * yScale);
-            const buf = getBucket(entry.block, entry.role, "side", "opaque");
-            appendFaceQuad(buf, faceName, x, y0, z, x + bw, y1, z + 1, r, g, b);
-          }
-        }
+          targetCtx.fillStyle = "rgba(21, 24, 31, 0.92)";
+          targetCtx.fillRect(cx - tw / 2 - padX, cy - boxH / 2, tw + padX * 2, boxH);
+          targetCtx.strokeStyle = lbl.accent === "crimson" ? THEME.crimson : THEME.gridMajor;
+          targetCtx.lineWidth = 1 * uiScale;
+          targetCtx.strokeRect(cx - tw / 2 - padX, cy - boxH / 2, tw + padX * 2, boxH);
+          targetCtx.fillStyle = lbl.accent === "crimson" ? THEME.crimson : THEME.white;
+          targetCtx.fillText(text, cx, cy + 0.5);
+        });
       }
     }
 
-    // 1c. Боковые грани +X и -X (greedy merge в плоскости Z × Y)
-    const visitedZY = new Uint8Array(h * voxelH);
-    for (let x = 0; x < w; x++) {
-      for (const isEast of [true, false]) {
-        visitedZY.fill(0);
-        const nxCheck = isEast ? x + 1 : x - 1;
-        const faceName = isEast ? "px" : "nx";
+    targetCtx.restore();
+  }
 
-        for (let y = 0; y < voxelH; y++) {
-          for (let z = 0; z < h; z++) {
-            const mIdx = y * h + z;
-            if (visitedZY[mIdx] || !isFullCubeAt(x, y, z) || isFullCubeAt(nxCheck, y, z)) continue;
+  function drawGrid(targetCtx, dims, ox, oy, cell, opts) {
+    const w = dims.x;
+    const h = dims.z;
+    const totalW = w * cell;
+    const totalH = h * cell;
 
-            const kIdx = voxels[y * sliceLen + z * w + x];
-            let bd = 1;
-            while (z + bd < h) {
-              const nm = y * h + (z + bd);
-              if (visitedZY[nm] || voxels[y * sliceLen + (z + bd) * w + x] !== kIdx || !isFullCubeAt(x, y, z + bd) || isFullCubeAt(nxCheck, y, z + bd)) break;
-              bd++;
-            }
+    targetCtx.save();
 
-            let bh = 1;
-            outerX: while (y + bh < voxelH) {
-              for (let dz = 0; dz < bd; dz++) {
-                const nm = (y + bh) * h + z + dz;
-                if (visitedZY[nm] || voxels[(y + bh) * sliceLen + (z + dz) * w + x] !== kIdx || !isFullCubeAt(x, y + bh, z + dz) || isFullCubeAt(nxCheck, y + bh, z + dz)) {
-                  break outerX;
-                }
-              }
-              bh++;
-            }
+    if (opts.showMinor && cell >= 6) {
+      targetCtx.strokeStyle = THEME.gridMinor;
+      targetCtx.lineWidth = 1;
+      targetCtx.beginPath();
+      for (let x = 0; x <= w; x++) {
+        const px = Math.round(ox + x * cell) + 0.5;
+        targetCtx.moveTo(px, oy);
+        targetCtx.lineTo(px, oy + totalH);
+      }
+      for (let z = 0; z <= h; z++) {
+        const py = Math.round(oy + z * cell) + 0.5;
+        targetCtx.moveTo(ox, py);
+        targetCtx.lineTo(ox + totalW, py);
+      }
+      targetCtx.stroke();
+    }
 
-            for (let dy = 0; dy < bh; dy++) {
-              for (let dz = 0; dz < bd; dz++) visitedZY[(y + dy) * h + z + dz] = 1;
-            }
+    if (opts.showMajor) {
+      const majorStep = cell >= 4.5 ? 5 : pickStep(cell, 26);
+      targetCtx.strokeStyle = opts.overBlocks ? "rgba(255, 255, 255, 0.12)" : THEME.gridMajor;
+      targetCtx.lineWidth = 1;
+      targetCtx.beginPath();
+      for (let x = majorStep; x < w; x += majorStep) {
+        const px = Math.round(ox + x * cell) + 0.5;
+        targetCtx.moveTo(px, oy);
+        targetCtx.lineTo(px, oy + totalH);
+      }
+      for (let z = majorStep; z < h; z += majorStep) {
+        const py = Math.round(oy + z * cell) + 0.5;
+        targetCtx.moveTo(ox, py);
+        targetCtx.lineTo(ox + totalW, py);
+      }
+      targetCtx.stroke();
+    }
 
-            const key = paletteKeys[kIdx];
-            const entry = palette[key];
-            const [r, g, b] = getVertexRGB(key, entry);
-            const y0 = y;
-            const y1 = (yScale > 1 && (entry.role === "floor" || entry.role === "road" || entry.role === "park" || entry.role === "marking"))
-              ? 1
-              : (y + bh * yScale);
-            const buf = getBucket(entry.block, entry.role, "side", "opaque");
-            appendFaceQuad(buf, faceName, x, y0, z, x + 1, y1, z + bd, r, g, b);
-          }
-        }
+    targetCtx.strokeStyle = THEME.white;
+    targetCtx.lineWidth = 1.5;
+    targetCtx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, totalW, totalH);
+
+    targetCtx.restore();
+  }
+
+  function drawRulers(targetCtx, dims, ox, oy, cell, uiScale = 1, skipTopLeft = false) {
+    const w = dims.x;
+    const h = dims.z;
+    const step = pickStep(cell, 34 * uiScale);
+    const fontSize = Math.round(10 * uiScale);
+
+    targetCtx.save();
+    targetCtx.font = `500 ${fontSize}px "JetBrains Mono", monospace`;
+    targetCtx.fillStyle = THEME.muted;
+
+    if (!skipTopLeft) {
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "bottom";
+      for (let x = 0; x <= w; x += step) {
+        if (x === w && w * cell - (x - step) * cell < 24 * uiScale) continue;
+        const drawX = x === w ? ox + w * cell : ox + x * cell + (step === 1 ? cell / 2 : 0);
+        targetCtx.fillText(String(x), drawX, oy - 6 * uiScale);
+      }
+
+      targetCtx.textAlign = "right";
+      targetCtx.textBaseline = "middle";
+      for (let z = 0; z <= h; z += step) {
+        if (z === h && h * cell - (z - step) * cell < 18 * uiScale) continue;
+        const drawY = z === h ? oy + h * cell : oy + z * cell + (step === 1 ? cell / 2 : 0);
+        targetCtx.fillText(String(z), ox - 7 * uiScale, drawY);
       }
     }
 
-    // ------------------------------------------------------------------------
-    // 2. Нестандартные воксельные формы (stairs, slab, wall, fence, pane, door,
-    //    carpet, rod) и полупрозрачные/вырезные блоки (glass, water, leaves)
-    // ------------------------------------------------------------------------
-    for (let y = 0; y < voxelH; y++)
+    // Габаритные размерные линии X (снизу) и Z (справа)
+    targetCtx.strokeStyle = THEME.yellow;
+    targetCtx.fillStyle = THEME.yellow;
+    targetCtx.lineWidth = 1 * uiScale;
+    const dimY = oy + h * cell + 14 * uiScale;
+    targetCtx.beginPath();
+    targetCtx.moveTo(ox, dimY);
+    targetCtx.lineTo(ox + w * cell, dimY);
+    targetCtx.moveTo(ox, dimY - 4 * uiScale);
+    targetCtx.lineTo(ox, dimY + 4 * uiScale);
+    targetCtx.moveTo(ox + w * cell, dimY - 4 * uiScale);
+    targetCtx.lineTo(ox + w * cell, dimY + 4 * uiScale);
+    targetCtx.stroke();
+    targetCtx.font = `700 ${Math.round(10 * uiScale)}px "JetBrains Mono", monospace`;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "top";
+    targetCtx.fillText(`X: ${w} бл.`, ox + (w * cell) / 2, dimY + 4 * uiScale);
+
+    const dimX = ox + w * cell + 14 * uiScale;
+    targetCtx.beginPath();
+    targetCtx.moveTo(dimX, oy);
+    targetCtx.lineTo(dimX, oy + h * cell);
+    targetCtx.moveTo(dimX - 4 * uiScale, oy);
+    targetCtx.lineTo(dimX + 4 * uiScale, oy);
+    targetCtx.moveTo(dimX - 4 * uiScale, oy + h * cell);
+    targetCtx.lineTo(dimX + 4 * uiScale, oy + h * cell);
+    targetCtx.stroke();
+    targetCtx.save();
+    targetCtx.translate(dimX + 11 * uiScale, oy + (h * cell) / 2);
+    targetCtx.rotate(-Math.PI / 2);
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(`Z: ${h} бл.`, 0, 0);
+    targetCtx.restore();
+
+    targetCtx.restore();
+  }
+
+  // Компактный чертёжный штамп-компас (Север + отметка уровня Y) в углу холста
+  function drawBlueprintBadgeOverlay(targetCtx, rectW, rectH, layer) {
+    if (!layer || rectW < 340) return;
+    targetCtx.save();
+
+    const bx = rectW - 14;
+    const by = 54;
+    const elev = formatElevation(layer.yStart || 0);
+    const sliceStr = state.sliceYAuto
+      ? `Y:${layer.yStart ?? 0}..${layer.yEnd ?? layer.height}`
+      : `Срез Y:${(layer.yStart || 0) + state.sliceY}`;
+
+    // Компас Севера (N / -Z)
+    const cx = bx - 16;
+    const cy = by + 16;
+    targetCtx.fillStyle = "rgba(21, 24, 31, 0.88)";
+    targetCtx.beginPath();
+    targetCtx.arc(cx, cy, 15, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.strokeStyle = THEME.gridMajor;
+    targetCtx.lineWidth = 1;
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = THEME.yellow;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx, cy - 11);
+    targetCtx.lineTo(cx - 5, cy + 4);
+    targetCtx.lineTo(cx, cy + 1);
+    targetCtx.lineTo(cx + 5, cy + 4);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.font = '700 8px "JetBrains Mono", monospace';
+    targetCtx.fillStyle = THEME.white;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "top";
+    targetCtx.fillText("N", cx, cy + 5);
+
+    // Плашка отметки уровня
+    targetCtx.font = '700 10px "JetBrains Mono", monospace';
+    const text = `ОТМ. ${elev} · ${sliceStr}`;
+    const tw = targetCtx.measureText(text).width + 14;
+    const px = cx - 22 - tw;
+    const py = by + 5;
+    targetCtx.fillStyle = "rgba(21, 24, 31, 0.88)";
+    targetCtx.fillRect(px, py, tw, 22);
+    targetCtx.strokeStyle = THEME.gridMajor;
+    targetCtx.strokeRect(px, py, tw, 22);
+    targetCtx.fillStyle = THEME.yellow;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(text, px + tw / 2, py + 11.5);
+
+    targetCtx.restore();
+  }
+
+  function renderCanvas() {
+    if (!els.canvas || !ctx || state.viewMode === "3d") return;
+    const rect = els.canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetW = Math.max(1, Math.round(rect.width * dpr));
+    const targetH = Math.max(1, Math.round(rect.height * dpr));
+
+    if (els.canvas.width !== targetW || els.canvas.height !== targetH) {
+      els.canvas.width = targetW;
+      els.canvas.height = targetH;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = THEME.bg;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    const { x: ox, y: oy, cellPx: cell } = state.camera;
+    const viewBounds = { left: 0, top: 0, right: rect.width, bottom: rect.height };
+
+    if (state.showGrid) {
+      const bgStep = cell >= 10 ? cell : pickStep(cell, 24) * cell;
+      if (bgStep >= 10) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(38, 43, 54, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const startX = ((ox % bgStep) + bgStep) % bgStep;
+        const startY = ((oy % bgStep) + bgStep) % bgStep;
+        for (let px = startX; px < rect.width; px += bgStep) {
+          const x = Math.round(px) + 0.5;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, rect.height);
+        }
+        for (let py = startY; py < rect.height; py += bgStep) {
+          const y = Math.round(py) + 0.5;
+          ctx.moveTo(0, y);
+          ctx.lineTo(rect.width, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (!state.model) return;
+    const layer = getActiveLayer();
+    const grid = getLayerGridForDisplay(layer, true);
+    const dims = state.model.dimensions;
+
+    ctx.fillStyle = "#161920";
+    ctx.fillRect(ox, oy, dims.x * cell, dims.z * cell);
+
+    drawGrid(ctx, dims, ox, oy, cell, {
+      showMinor: state.showGrid,
+      showMajor: state.showMajorGrid,
+      overBlocks: false
+    });
+
+    if (state.onionEnabled) {
+      const onionLayer = getOnionLayer();
+      if (onionLayer) {
+        drawLayerCells(ctx, onionLayer, onionLayer.grid, state.model.palette, dims, ox, oy, cell, {
+          mode: "blueprint",
+          isOnion: true,
+          opacity: state.onionOpacity,
+          showShaftLabels: false,
+          viewBounds
+        });
+      }
+    }
+
+    drawLayerCells(ctx, layer, grid, state.model.palette, dims, ox, oy, cell, {
+      mode: state.viewMode,
+      isOnion: false,
+      opacity: 1,
+      highlightKey: state.highlightKey,
+      showShaftLabels: state.showShaftLabels,
+      viewBounds
+    });
+
+    if (state.showMajorGrid) {
+      drawGrid(ctx, dims, ox, oy, cell, {
+        showMinor: false,
+        showMajor: true,
+        overBlocks: true
+      });
+    } else {
+      ctx.strokeStyle = THEME.white;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, dims.x * cell, dims.z * cell);
+    }
+
+    const showAxesHere = state.viewMode === "blueprint" && state.showAxes && state.model.axes;
+    if (showAxesHere) {
+      drawBuildingAxes(ctx, state.model.axes, dims, ox, oy, cell, 1);
+    }
+
+    if (state.showRulers) {
+      drawRulers(ctx, dims, ox, oy, cell, 1, showAxesHere);
+    }
+
+    if (state.viewMode === "blueprint") {
+      drawBlueprintBadgeOverlay(ctx, rect.width, rect.height, layer);
+    }
+
+    if (state.hoverCell && cell >= 3) {
+      const hx = ox + state.hoverCell.x * cell;
+      const hy = oy + state.hoverCell.z * cell;
+      ctx.strokeStyle = state.rulerMode ? THEME.yellow : "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hx + 0.5, hy + 0.5, Math.max(2, cell - 1), Math.max(2, cell - 1));
+    }
+
+    if (state.rulerStart && state.rulerEnd) {
+      const ax = ox + (state.rulerStart.x + 0.5) * cell;
+      const ay = oy + (state.rulerStart.z + 0.5) * cell;
+      const bx = ox + (state.rulerEnd.x + 0.5) * cell;
+      const by = oy + (state.rulerEnd.z + 0.5) * cell;
+
+      ctx.save();
+      ctx.strokeStyle = THEME.yellow;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      [[ax, ay], [bx, by]].forEach(([px, py]) => {
+        ctx.fillStyle = THEME.yellow;
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const dx = Math.abs(state.rulerEnd.x - state.rulerStart.x);
+      const dz = Math.abs(state.rulerEnd.z - state.rulerStart.z);
+      const dist = Math.hypot(dx, dz);
+      const label = `ΔX:${dx} ΔZ:${dz} · L=${dist.toFixed(1)} (${dx + 1}×${dz + 1} кл.)`;
+      ctx.font = `700 11px "JetBrains Mono", monospace`;
+      const tw = ctx.measureText(label).width;
+      const lx = Math.max(tw / 2 + 10, Math.min(rect.width - tw / 2 - 10, (ax + bx) / 2));
+      const ly = Math.max(54, (ay + by) / 2 - 16);
+
+      ctx.fillStyle = "rgba(21, 24, 31, 0.94)";
+      ctx.fillRect(lx - tw / 2 - 6, ly - 10, tw + 12, 20);
+      ctx.strokeStyle = THEME.yellow;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx - tw / 2 - 6, ly - 10, tw + 12, 20);
+      ctx.fillStyle = THEME.yellow;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, lx, ly);
+      ctx.restore();
+    }
+  }
+
+  function computeBom(scope) {
+    const model = state.model;
+    if (!model) return { items: [], total: 0 };
+    const counts = new Map();
+
+    const addFromGrid = (grid, mult) => {
+      for (let i = 0; i < grid.length; i++) {
+        const key = grid[i];
+        if (!key || key === ".") continue;
+        const entry = model.palette[key];
+        if (!entry || entry.role === "air") continue;
+        counts.set(key, (counts.get(key) || 0) + mult);
+      }
+    };
+
+    const addFromLayerExact = (layer, repeatMult) => {
+      if (layer.counts instanceof Map) {
+        layer.counts.forEach((qty, key) => {
+          const entry = model.palette[key];
+          if (!entry || entry.role === "air") return;
+          counts.set(key, (counts.get(key) || 0) + qty * repeatMult);
+        });
+      } else {
+        addFromGrid(layer.grid, layer.height * repeatMult);
+      }
+    };
+
+    const active = getActiveLayer();
+    if (scope === "slice") {
+      addFromGrid(getLayerGridForDisplay(active, true), 1);
+    } else if (scope === "floor") {
+      addFromLayerExact(active, 1);
+    } else {
+      model.layers.forEach((layer) => addFromLayerExact(layer, layer.repeat || 1));
+    }
+
+    let total = 0;
+    const items = [];
+    counts.forEach((qty, key) => {
+      total += qty;
+      const entry = model.palette[key];
+      items.push({
+        key,
+        block: entry.block,
+        role: entry.role,
+        name: blockReadableName(entry.block),
+        qty
+      });
+    });
+
+    items.sort((a, b) => b.qty - a.qty);
+    return { items, total };
+  }
+
+  function renderTopBar() {
+    if (!state.model) return;
+    els.projectTitle.textContent = state.model.title;
+    els.projectDims.textContent = `${state.model.dimensions.x}×${state.model.dimensions.z}`;
+    document.title = `${state.model.title} — Nesteys Build CAD`;
+
+    const backLink = document.getElementById("topbarBack");
+    if (backLink) {
+      const onlyChertoga = state.model.sections.length === 1 && state.model.sections[0] === "chertoga";
+      backLink.href = onlyChertoga ? "chertoga.html" : "blueprints.html";
+      backLink.textContent = onlyChertoga ? "← Чертога" : "← Чертежи";
+    }
+  }
+
+  function renderLayersPanel() {
+    if (!state.model) return;
+    const indices = state.model.layers.map((_, i) => i).reverse();
+    els.layerStack.innerHTML = indices.map((idx) => {
+      const layer = state.model.layers[idx];
+      const active = idx === state.activeLayerIdx;
+      return `
+        <button type="button" class="layer-btn ${active ? "is-active" : ""}" data-layer-idx="${idx}">
+          <span>${escapeHtml(layer.name)}</span>
+          <span class="layer-btn__meta">H:${layer.height}×${layer.repeat}</span>
+        </button>
+      `;
+    }).join("");
+
+    const prevVal = state.onionRef;
+    els.onionRefSelect.innerHTML = [
+      `<option value="auto">Слой ниже (авто)</option>`,
+      ...indices.map((idx) => {
+        const layer = state.model.layers[idx];
+        return `<option value="${idx}">${escapeHtml(layer.name)}</option>`;
+      })
+    ].join("");
+    if ([...els.onionRefSelect.options].some((o) => o.value === prevVal)) {
+      els.onionRefSelect.value = prevVal;
+    } else {
+      state.onionRef = "auto";
+      els.onionRefSelect.value = "auto";
+    }
+
+    const active = getActiveLayer();
+    if (els.hudLayer && active) {
+      const sliceNote = state.sliceYAuto ? "" : ` · y=+${state.sliceY}`;
+      els.hudLayer.textContent = `${active.name} (H:${active.height}×${active.repeat}${sliceNote})`;
+      els.hudLayer.title = els.hudLayer.textContent;
+    }
+  }
+
+  function renderBomPanel() {
+    const { items, total } = computeBom(state.bomScope);
+    els.bomTotal.textContent = `${total} шт.`;
+    els.bomStacks.textContent = formatStacks(total);
+    els.clearHighlightBtn.hidden = !state.highlightKey;
+
+    if (items.length === 0) {
+      els.bomList.innerHTML = `<p class="panel-hint">На этом слое нет блоков.</p>`;
+      return;
+    }
+
+    els.bomList.innerHTML = items.map((item) => {
+      const selected = state.highlightKey === item.key;
+      const swatch = getSwatchColor(item.key);
+      return `
+        <button type="button" class="bom-row ${selected ? "is-selected" : ""}" data-bom-key="${escapeHtml(item.key)}">
+          <span class="bom-swatch" style="background:${escapeHtml(swatch)};"></span>
+          <span class="bom-info">
+            <span class="bom-name">${escapeHtml(item.name)}</span>
+            <span class="bom-id">${escapeHtml(item.block)}</span>
+          </span>
+          <span class="bom-qty">
+            ${item.qty}
+            <span class="bom-stacks">${escapeHtml(formatStacks(item.qty))}</span>
+          </span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function renderInfoPanel() {
+    const m = state.model;
+    if (!m) return;
+
+    const totalH = m.layers.reduce((sum, l) => sum + l.height * l.repeat, 0);
+    const totalFloors = m.layers.reduce((sum, l) => sum + l.repeat, 0);
+    const videoUrl = safeUrl(m.media?.videoUrl);
+    const refs = Array.isArray(m.media?.references) ? m.media.references : [];
+
+    const tagsHtml = m.tags.length
+      ? `<div class="info-tags">${m.tags.map((t) => `<span>#${escapeHtml(t)}</span>`).join("")}</div>`
+      : "";
+
+    const videoBtn = videoUrl
+      ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--small btn--crimson" style="width:100%;">Смотреть на YouTube</a>`
+      : "";
+
+    const refsHtml = refs.length
+      ? `
+        <div class="info-refs">
+          ${refs.map((r, i) => {
+            const imgUrl = safeUrl(r.image, true);
+            const srcUrl = safeUrl(r.sourceUrl);
+            const title = r.title || `Референс ${i + 1}`;
+            return `
+              <div class="info-ref-card">
+                ${imgUrl ? `
+                  <button type="button" class="info-ref-btn" data-lb-img="${escapeHtml(imgUrl)}" data-lb-title="${escapeHtml(title)}" data-lb-src="${escapeHtml(srcUrl)}">
+                    <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(title)}" loading="lazy" />
+                  </button>
+                ` : ""}
+                <div class="info-ref-meta">
+                  <span>${escapeHtml(title)}</span>
+                  ${srcUrl ? `<a href="${escapeHtml(srcUrl)}" target="_blank" rel="noopener noreferrer">Источник ↗</a>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `
+      : `<p class="panel-hint">Референсы пока не добавлены. Укажите их в блоке <code>media.references</code> JSON-файла.</p>`;
+
+    els.infoPane.innerHTML = `
+      <h4 class="info-title">${escapeHtml(m.title)}</h4>
+      ${m.description ? `<p class="info-desc">${escapeHtml(m.description)}</p>` : ""}
+      <div class="info-specs">
+        <div class="info-spec"><span>Габариты</span><strong>${m.dimensions.x}×${m.dimensions.z} бл.</strong></div>
+        <div class="info-spec"><span>Высота всего</span><strong>${totalH} бл.</strong></div>
+        <div class="info-spec"><span>Категория</span><strong>${escapeHtml(m.category)}</strong></div>
+        <div class="info-spec"><span>Этажей (×)</span><strong>${totalFloors}</strong></div>
+        ${m.district ? `<div class="info-spec" style="grid-column:1/-1;"><span>Район</span><strong>${escapeHtml(m.district)}</strong></div>` : ""}
+      </div>
+      ${tagsHtml}
+      ${videoBtn}
+      <button type="button" class="tb-btn" id="downloadCurrentJsonBtn" style="width:100%;">Скачать текущий JSON</button>
+      <div class="panel-label" style="margin-top:4px;">// Референсы</div>
+      ${refsHtml}
+    `;
+
+    document.getElementById("downloadCurrentJsonBtn")?.addEventListener("click", downloadCurrentJson);
+  }
+
+  function downloadCurrentJson() {
+    if (!state.model) return;
+    const content = JSON.stringify(state.model.rawJson || state.model, null, 2);
+    const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${state.model.id || "blueprint"}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function applyModel(model, warnings = []) {
+    layerBitmapCache.clear();
+    state.model = model;
+    // По умолчанию открываем первый наземный слой (или слой 1, если подвала нет)
+    const firstGround = model.layers.findIndex((l) => !l.isUnderground);
+    state.activeLayerIdx = firstGround >= 0 ? firstGround : Math.min(model.layers.length - 1, 0);
+    state.sliceYAuto = true;
+    state.sliceY = 1;
+    state.highlightKey = null;
+    state.rulerStart = null;
+    state.rulerEnd = null;
+    state.rulerLocked = false;
+    state.onionRef = "auto";
+
+    // Запускаем фоновую подгрузку текстур Minecraft для всей палитры
+    const te = texEngine();
+    if (te && te.preloadPalette) te.preloadPalette(model.palette);
+
+    syncSliceControls();
+    renderTopBar();
+    renderLayersPanel();
+    renderBomPanel();
+    renderInfoPanel();
+    fitToScreen();
+
+    if (cad3d) {
+      cad3d.setModel(model, state.activeLayerIdx, null);
+    }
+
+    if (warnings.length > 0) {
+      showToast(`Загружено с предупреждениями (${warnings.length}): ${warnings[0]}`, false, 6000);
+    }
+  }
+
+  function drawSkewedBadge(c, x, y, scale) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((-3.5 * Math.PI) / 180);
+    c.transform(1, 0, Math.tan((-12 * Math.PI) / 180), 1, 0, 0);
+
+    const fontSize = Math.round(20 * scale);
+    c.font = `900 ${fontSize}px "Montserrat", system-ui, sans-serif`;
+    const text = "NESTEYS BUILD";
+    const textW = c.measureText(text).width;
+    const padX = 18 * scale;
+    const boxW = textW + padX * 2;
+    const boxH = 38 * scale;
+
+    c.fillStyle = THEME.panel;
+    c.fillRect(0, 0, boxW, boxH);
+    c.strokeStyle = THEME.white;
+    c.lineWidth = Math.max(1.5, 2 * scale);
+    c.strokeRect(0, 0, boxW, boxH);
+    c.fillStyle = THEME.yellow;
+    c.fillRect(0, 0, 6 * scale, boxH);
+
+    c.save();
+    c.transform(1, 0, Math.tan((12 * Math.PI) / 180), 1, 0, 0);
+    c.strokeStyle = THEME.white;
+    c.lineWidth = Math.max(1.1, 1.4 * scale);
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.strokeText(text, padX + 4 * scale, boxH / 2 + 1 * scale);
+    c.restore();
+
+    c.restore();
+    return boxH;
+  }
+
+  function renderExportCanvas(targetCanvas, isPreview = false) {
+    if (!state.model) return;
+    const opts = state.exportOpts;
+    const m = state.model;
+    const layer = getActiveLayer();
+    const grid = getLayerGridForDisplay(layer, true);
+    const dims = m.dimensions;
+    const { items } = computeBom("floor");
+    const exportMode = state.viewMode === "3d" ? "blocks" : state.viewMode;
+
+    let outW, outH;
+    const topBand = opts.showFrame || opts.showBadge ? 96 : 24;
+    const legendBand = opts.showLegend ? 96 : 24;
+    const pad = 54;
+
+    if (opts.preset === "1920x1080") {
+      outW = 1920;
+      outH = 1080;
+    } else if (opts.preset === "3840x2160") {
+      outW = 3840;
+      outH = 2160;
+    } else {
+      const maxDim = Math.max(dims.x, dims.z);
+      const baseCell = maxDim > 200 ? (opts.preset === "auto-4x" ? 8 : 5) : (opts.preset === "auto-4x" ? 48 : 30);
+      outW = Math.min(4096, Math.max(960, Math.round(dims.x * baseCell + pad * 2 + 110)));
+      outH = Math.min(4096, Math.max(600, Math.round(dims.z * baseCell + topBand + legendBand + pad * 2 + 70)));
+    }
+
+    const scale = isPreview ? Math.min(1, 860 / outW) : 1;
+    const cw = Math.round(outW * scale);
+    const ch = Math.round(outH * scale);
+    targetCanvas.width = cw;
+    targetCanvas.height = ch;
+
+    const g = targetCanvas.getContext("2d");
+    g.clearRect(0, 0, cw, ch);
+    g.save();
+    g.scale(scale, scale);
+
+    const uiScale = outW >= 3000 ? 1.7 : outW >= 1800 ? 1.15 : 1;
+
+    if (!opts.transparent) {
+      g.fillStyle = THEME.bg;
+      g.fillRect(0, 0, outW, outH);
+
+      const bgStep = 24 * uiScale;
+      g.strokeStyle = "rgba(38, 43, 54, 0.5)";
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let x = 0; x < outW; x += bgStep) {
+        g.moveTo(x, 0);
+        g.lineTo(x, outH);
+      }
+      for (let y = 0; y < outH; y += bgStep) {
+        g.moveTo(0, y);
+        g.lineTo(outW, y);
+      }
+      g.stroke();
+    }
+
+    const margin = 20 * uiScale;
+    if (opts.showFrame) {
+      g.strokeStyle = THEME.gridMajor;
+      g.lineWidth = 2 * uiScale;
+      g.strokeRect(margin, margin, outW - margin * 2, outH - margin * 2);
+
+      const corner = 18 * uiScale;
+      g.strokeStyle = THEME.white;
+      g.lineWidth = 3 * uiScale;
+      const fx = margin;
+      const fy = margin;
+      const fw = outW - margin * 2;
+      const fh = outH - margin * 2;
+      g.beginPath();
+      g.moveTo(fx, fy + corner); g.lineTo(fx, fy); g.lineTo(fx + corner, fy);
+      g.moveTo(fx + fw - corner, fy); g.lineTo(fx + fw, fy); g.lineTo(fx + fw, fy + corner);
+      g.moveTo(fx, fy + fh - corner); g.lineTo(fx, fy + fh); g.lineTo(fx + corner, fy + fh);
+      g.moveTo(fx + fw - corner, fy + fh); g.lineTo(fx + fw, fy + fh); g.lineTo(fx + fw, fy + fh - corner);
+      g.stroke();
+    }
+
+    if (opts.showBadge) {
+      drawSkewedBadge(g, margin + 22 * uiScale, margin + 28 * uiScale, 0.9 * uiScale);
+    }
+
+    if (opts.showFrame) {
+      g.save();
+      g.textAlign = "right";
+      g.textBaseline = "top";
+      g.fillStyle = THEME.white;
+      g.font = `900 ${Math.round(22 * uiScale)}px "Montserrat", system-ui, sans-serif`;
+      g.fillText(m.title.toUpperCase(), outW - margin - 22 * uiScale, margin + 18 * uiScale);
+      g.fillStyle = THEME.yellow;
+      g.font = `700 ${Math.round(13 * uiScale)}px "JetBrains Mono", monospace`;
+      g.fillText(
+        `${layer.name.toUpperCase().slice(0, 38)} · ОТМ. ${formatElevation(layer.yStart || 0)} · ${dims.x}×${dims.z} БЛ.`,
+        outW - margin - 22 * uiScale,
+        margin + 48 * uiScale
+      );
+      g.restore();
+    }
+
+    const showAxesExport = exportMode === "blueprint" && state.showAxes && m.axes;
+    const axesPad = showAxesExport ? 44 * uiScale : 0;
+    const topSpace = margin + (opts.showFrame || opts.showBadge ? 92 * uiScale : 24 * uiScale) + axesPad;
+    const botSpace = margin + (opts.showLegend ? 102 * uiScale : 30 * uiScale);
+    const sideSpace = margin + 52 * uiScale + axesPad;
+    const availW = Math.max(100, outW - sideSpace * 2);
+    const availH = Math.max(100, outH - topSpace - botSpace);
+    let cell = Math.min(availW / dims.x, availH / dims.z);
+    if (cell >= 4) cell = Math.floor(cell);
+    const drawW = dims.x * cell;
+    const drawH = dims.z * cell;
+    const ox = Math.round((outW - drawW) / 2);
+    const oy = Math.round(topSpace + (availH - drawH) / 2);
+
+    if (!opts.transparent) {
+      g.fillStyle = "#161920";
+      g.fillRect(ox, oy, drawW, drawH);
+    }
+
+    drawGrid(g, dims, ox, oy, cell, { showMinor: true, showMajor: true, overBlocks: false });
+
+    if (opts.showOnion) {
+      const onion = getOnionLayer();
+      if (onion) {
+        drawLayerCells(g, onion, onion.grid, m.palette, dims, ox, oy, cell, {
+          mode: "blueprint",
+          isOnion: true,
+          opacity: state.onionOpacity,
+          showShaftLabels: false,
+          uiScale
+        });
+      }
+    }
+
+    drawLayerCells(g, layer, grid, m.palette, dims, ox, oy, cell, {
+      mode: exportMode,
+      isOnion: false,
+      opacity: 1,
+      showShaftLabels: true,
+      uiScale
+    });
+
+    drawGrid(g, dims, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
+
+    if (showAxesExport) {
+      drawBuildingAxes(g, m.axes, dims, ox, oy, cell, uiScale);
+    }
+    if (opts.showFrame) {
+      drawRulers(g, dims, ox, oy, cell, uiScale, showAxesExport);
+    }
+
+    if (opts.showLegend && items.length > 0) {
+      const legX = margin + 22 * uiScale;
+      const legY = outH - margin - 78 * uiScale;
+      const legW = outW - (margin + 22 * uiScale) * 2;
+      const legH = 58 * uiScale;
+
+      g.fillStyle = opts.transparent ? "rgba(21, 24, 31, 0.88)" : THEME.panel;
+      g.fillRect(legX, legY, legW, legH);
+      g.strokeStyle = THEME.gridMajor;
+      g.lineWidth = 1.5 * uiScale;
+      g.strokeRect(legX, legY, legW, legH);
+
+      let cursorX = legX + 16 * uiScale;
+      const cy = legY + legH / 2;
+      const swSize = 16 * uiScale;
+      g.font = `700 ${Math.round(12 * uiScale)}px "JetBrains Mono", monospace`;
+      g.textBaseline = "middle";
+      g.textAlign = "left";
+
+      for (const item of items.slice(0, 7)) {
+        const text = `${item.name} (${item.qty})`;
+        const tw = g.measureText(text).width;
+        if (cursorX + swSize + 8 * uiScale + tw + 20 * uiScale > legX + legW) break;
+        const tile = exportMode === "blocks" ? getTileCanvas(item.block, item.role) : null;
+        if (tile) {
+          g.imageSmoothingEnabled = false;
+          g.drawImage(tile, cursorX, cy - swSize / 2, swSize, swSize);
+        } else {
+          g.fillStyle = getSwatchColor(item.key);
+          g.fillRect(cursorX, cy - swSize / 2, swSize, swSize);
+        }
+        g.strokeStyle = THEME.white;
+        g.lineWidth = 1;
+        g.strokeRect(cursorX, cy - swSize / 2, swSize, swSize);
+        g.fillStyle = THEME.white;
+        g.fillText(text, cursorX + swSize + 8 * uiScale, cy + 1);
+        cursorX += swSize + tw + 26 * uiScale;
+      }
+    }
+
+    g.restore();
+  }
+
+  function openExportModal() {
+    if (!state.model) return;
+    els.exportModal.hidden = false;
+    document.body.classList.add("modal-open");
+    renderExportCanvas(els.exportPreviewCanvas, true);
+  }
+
+  function closeExportModal() {
+    els.exportModal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  async function doExportDownload() {
+    if (!state.model) return;
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    const off = document.createElement("canvas");
+    renderExportCanvas(off, false);
+    off.toBlob((blob) => {
+      if (!blob) {
+        showToast("Не удалось сформировать PNG.", true);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const layer = getActiveLayer();
+      a.href = url;
+      a.download = `nesteys-${state.model.id}-${layer.id}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("PNG сохранён!");
+    }, "image/png");
+  }
+
+  async function handleZipPackFile(file) {
+    const te = texEngine();
+    if (!te || !te.loadResourcePackZip) {
+      showToast("Движок текстур (js/textures.js) не подключён.", true, 5000);
+      return;
+    }
+    showToast(`Распаковка пака «${file.name}»…`, false, 0);
+    try {
+      const res = await te.loadResourcePackZip(file);
+      updateTexPackUi();
+      showToast(`Подключён ресурспак «${res.packName}» (${res.count} текстур блоков)!`, false, 5000);
+    } catch (err) {
+      showToast(err.message || "Не удалось прочитать ZIP ресурспак.", true, 6000);
+    }
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (String(file.name || "").toLowerCase().endsWith(".zip")) {
+      await handleZipPackFile(file);
+      return;
+    }
+    const importer = window.NesteysCAD.importers.findByFilename(file.name);
+    if (!importer) {
+      showToast(`Формат файла «${file.name}» не поддерживается. Нужен .json или .zip (текстуры).`, true, 6000);
+      return;
+    }
+    try {
+      const { model, warnings } = await importer.parseFile(file);
+      applyModel(model, warnings);
+      showToast(`Открыт чертёж: ${model.title}`);
+    } catch (err) {
+      showToast(err.message || "Ошибка чтения файла.", true, 6000);
+    }
+  }
+
+  async function loadInitialBlueprint() {
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("id");
+    const jsonImporter = window.NesteysCAD.importers.findByFilename("file.json");
+
+    try {
+      const res = await fetch("data/index.json");
+      if (!res.ok) throw new Error(`index HTTP ${res.status}`);
+      const indexData = await res.json();
+      const list = Array.isArray(indexData.blueprints) ? indexData.blueprints : [];
+      const entry = requestedId
+        ? list.find((bp) => bp.id === requestedId)
+        : list[0];
+
+      if (entry && entry.file) {
+        const bpRes = await fetch(safeUrl(entry.file, true));
+        if (!bpRes.ok) throw new Error(`blueprint HTTP ${bpRes.status}`);
+        const raw = await bpRes.json();
+        const { model, warnings } = await jsonImporter.parseObjectAsync(raw, safeUrl(entry.file, true));
+        if (!model.media.videoUrl && entry.videoUrl) model.media.videoUrl = entry.videoUrl;
+        applyModel(model, warnings);
+        return;
+      }
+      throw new Error("missing-entry");
+    } catch (_) {
+      const { model } = jsonImporter.parseObject(window.NesteysCAD.FALLBACK_BLUEPRINT);
+      applyModel(model);
+      if (requestedId && requestedId !== model.id) {
+        showToast(`Файл чертежа «${requestedId}» пока не загружен. Открыт демо-шаблон.`, false, 6000);
+      } else {
+        showToast(`Открыт встроенный шаблон «${model.title}». Можно перетащить свой .json или .zip.`, false, 5000);
+      }
+    }
+  }
+
+  function setMobileDrawer(side, open) {
+    const panel = side === "left" ? els.leftPanel : els.rightPanel;
+    const other = side === "left" ? els.rightPanel : els.leftPanel;
+    if (!panel || !other) return;
+    other.classList.remove("is-open");
+    panel.classList.toggle("is-open", open);
+    els.drawerBackdrop.classList.toggle("is-open", open);
+  }
+
+  function closeAllDrawers() {
+    els.leftPanel.classList.remove("is-open");
+    els.rightPanel.classList.remove("is-open");
+    els.drawerBackdrop.classList.remove("is-open");
+  }
+
+  function toggleRulerMode(force) {
+    state.rulerMode = force !== undefined ? force : !state.rulerMode;
+    els.rulerBtn.classList.toggle("is-active", state.rulerMode);
+    els.canvas.classList.toggle("is-ruler", state.rulerMode);
+    if (!state.rulerMode) {
+      state.rulerStart = null;
+      state.rulerEnd = null;
+      state.rulerLocked = false;
+      scheduleRender();
+    }
+  }
+
+  function updateHoverHud(clientX, clientY) {
+    const cell = screenToCell(clientX, clientY);
+    state.hoverCell = cell;
+    if (cell && state.model) {
+      const layer = getActiveLayer();
+      const grid = getLayerGridForDisplay(layer, true);
+      const key = grid[cell.z * state.model.dimensions.x + cell.x];
+      const entry = state.model.palette[key];
+      const yStr = state.sliceYAuto ? "" : ` Y:${(layer.yStart || 0) + state.sliceY}`;
+      els.hudCoords.textContent = `X:${cell.x} Z:${cell.z}${yStr}`;
+      if (entry && entry.role !== "air") {
+        els.hudBlock.textContent = `${blockReadableName(entry.block)} (${ROLE_LABELS[entry.role] || entry.role})`;
+      } else {
+        els.hudBlock.textContent = "Пусто";
+      }
+      if (state.rulerMode && state.rulerStart && !state.rulerLocked) {
+        state.rulerEnd = cell;
+      }
+    } else {
+      els.hudCoords.textContent = "X:-- Z:--";
+      els.hudBlock.textContent = "—";
+    }
+  }
+
+  function bindCanvasInteractions() {
+    let isPanning = false;
+    let lastX = 0;
+    let lastY = 0;
+    let pinchDist = 0;
+
+    els.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    els.canvas.addEventListener("mousedown", (e) => {
+      if (state.rulerMode && e.button === 0) {
+        const cell = screenToCell(e.clientX, e.clientY);
+        if (!cell) return;
+        if (!state.rulerStart || state.rulerLocked) {
+          state.rulerStart = cell;
+          state.rulerEnd = cell;
+          state.rulerLocked = false;
+        } else {
+          state.rulerEnd = cell;
+          state.rulerLocked = true;
+        }
+        scheduleRender();
+        return;
+      }
+
+      if (e.button === 0 || e.button === 1 || e.button === 2) {
+        isPanning = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        els.canvas.classList.add("is-panning");
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (state.viewMode === "3d") return;
+      if (isPanning) {
+        state.camera.x += e.clientX - lastX;
+        state.camera.y += e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        scheduleRender();
+        return;
+      }
+      updateHoverHud(e.clientX, e.clientY);
+      scheduleRender();
+    });
+
+    window.addEventListener("mouseup", () => {
+      isPanning = false;
+      els.canvas.classList.remove("is-panning");
+    });
+
+    els.canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = els.canvas.getBoundingClientRect();
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      zoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    els.canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        updateHoverHud(t.clientX, t.clientY);
+        if (state.rulerMode) {
+          const cell = screenToCell(t.clientX, t.clientY);
+          if (cell) {
+            if (!state.rulerStart || state.rulerLocked) {
+              state.rulerStart = cell;
+              state.rulerEnd = cell;
+              state.rulerLocked = false;
+            } else {
+              state.rulerEnd = cell;
+              state.rulerLocked = true;
+            }
+            scheduleRender();
+          }
+          return;
+        }
+        isPanning = true;
+        lastX = t.clientX;
+        lastY = t.clientY;
+      } else if (e.touches.length === 2) {
+        isPanning = false;
+        const [t1, t2] = e.touches;
+        pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      }
+    }, { passive: true });
+
+    els.canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isPanning) {
+        const t = e.touches[0];
+        state.camera.x += t.clientX - lastX;
+        state.camera.y += t.clientY - lastY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        scheduleRender();
+      } else if (e.touches.length === 2 && pinchDist > 0) {
+        const [t1, t2] = e.touches;
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        const rect = els.canvas.getBoundingClientRect();
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+        zoomAt(dist / pinchDist, midX, midY);
+        pinchDist = dist;
+      }
+    }, { passive: false });
+
+    els.canvas.addEventListener("touchend", () => {
+      isPanning = false;
+      pinchDist = 0;
+    });
+
+    let dragCounter = 0;
+    window.addEventListener("dragenter", (e) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+        dragCounter++;
+        els.dropOverlay.hidden = false;
+      }
+    });
+    window.addEventListener("dragover", (e) => {
+      if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+    });
+    window.addEventListener("dragleave", () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) els.dropOverlay.hidden = true;
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      els.dropOverlay.hidden = true;
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file);
+    });
+  }
+
+  function bindUi() {
+    document.querySelectorAll("[data-view-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyViewMode(btn.dataset.viewMode);
+      });
+    });
+
+    document.getElementById("toggleLeftDesktop")?.addEventListener("click", (e) => {
+      const collapsed = els.leftPanel.classList.toggle("is-collapsed");
+      e.currentTarget.classList.toggle("is-active", !collapsed);
+      setTimeout(scheduleRender, 20);
+    });
+    document.getElementById("toggleRightDesktop")?.addEventListener("click", (e) => {
+      const collapsed = els.rightPanel.classList.toggle("is-collapsed");
+      e.currentTarget.classList.toggle("is-active", !collapsed);
+      setTimeout(scheduleRender, 20);
+    });
+
+    document.getElementById("toggleLeftMobile")?.addEventListener("click", () => {
+      setMobileDrawer("left", !els.leftPanel.classList.contains("is-open"));
+    });
+    document.getElementById("toggleRightMobile")?.addEventListener("click", () => {
+      setMobileDrawer("right", !els.rightPanel.classList.contains("is-open"));
+    });
+    els.drawerBackdrop.addEventListener("click", closeAllDrawers);
+    document.querySelectorAll("[data-close-drawer]").forEach((b) =>
+      b.addEventListener("click", closeAllDrawers)
+    );
+
+    document.getElementById("openFileBtn")?.addEventListener("click", () => els.fileInput.click());
+    els.fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFile(file);
+      e.target.value = "";
+    });
+
+    // Загрузка и сброс пользовательского .zip ресурспака
+    els.loadTexPackBtn?.addEventListener("click", () => els.texPackInput?.click());
+    els.texPackInput?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleZipPackFile(file);
+      e.target.value = "";
+    });
+    els.resetTexPackBtn?.addEventListener("click", async () => {
+      const te = texEngine();
+      if (te && te.clearResourcePack) {
+        await te.clearResourcePack();
+        updateTexPackUi();
+        showToast("Возвращены ванильные текстуры Minecraft.");
+      }
+    });
+
+    els.layerStack.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-layer-idx]");
+      if (!btn) return;
+      selectLayer(Number(btn.dataset.layerIdx));
+    });
+
+    // Управление срезом по высоте Y внутри активного этажа
+    els.sliceYAutoToggle?.addEventListener("change", (e) => {
+      state.sliceYAuto = e.target.checked;
+      syncSliceControls();
+      renderLayersPanel();
+      if (state.bomScope === "slice") renderBomPanel();
+      scheduleRender();
+    });
+    els.sliceYRange?.addEventListener("input", (e) => {
+      state.sliceY = Number(e.target.value);
+      state.sliceYAuto = false;
+      syncSliceControls();
+      renderLayersPanel();
+      if (state.bomScope === "slice") renderBomPanel();
+      scheduleRender();
+    });
+
+    document.getElementById("onionToggle")?.addEventListener("change", (e) => {
+      state.onionEnabled = e.target.checked;
+      scheduleRender();
+    });
+    const onionSlider = document.getElementById("onionOpacity");
+    const onionVal = document.getElementById("onionOpacityVal");
+    onionSlider?.addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.onionOpacity = v / 100;
+      onionVal.textContent = `${v}%`;
+      scheduleRender();
+    });
+    els.onionRefSelect?.addEventListener("change", (e) => {
+      state.onionRef = e.target.value;
+      scheduleRender();
+    });
+    document.getElementById("showAxesToggle")?.addEventListener("change", (e) => {
+      state.showAxes = e.target.checked;
+      scheduleRender();
+    });
+    document.getElementById("showGridToggle")?.addEventListener("change", (e) => {
+      state.showGrid = e.target.checked;
+      scheduleRender();
+    });
+    document.getElementById("showMajorToggle")?.addEventListener("change", (e) => {
+      state.showMajorGrid = e.target.checked;
+      scheduleRender();
+    });
+    document.getElementById("showRulersToggle")?.addEventListener("change", (e) => {
+      state.showRulers = e.target.checked;
+      scheduleRender();
+    });
+    document.getElementById("showShaftLabelsToggle")?.addEventListener("change", (e) => {
+      state.showShaftLabels = e.target.checked;
+      scheduleRender();
+    });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      const r = els.canvas.getBoundingClientRect();
+      zoomAt(1.3, r.width / 2, r.height / 2);
+    });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      const r = els.canvas.getBoundingClientRect();
+      zoomAt(1 / 1.3, r.width / 2, r.height / 2);
+    });
+    document.getElementById("fitBtn").addEventListener("click", fitToScreen);
+    els.rulerBtn.addEventListener("click", () => toggleRulerMode());
+
+    document.querySelectorAll("[data-itab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.itab;
+        document.querySelectorAll("[data-itab]").forEach((b) =>
+          b.classList.toggle("is-active", b === btn)
+        );
+        els.bomPane.hidden = target !== "bom";
+        els.infoPane.hidden = target !== "info";
+      });
+    });
+
+    document.querySelectorAll("[data-bom-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.bomScope = btn.dataset.bomScope;
+        document.querySelectorAll("[data-bom-scope]").forEach((b) =>
+          b.classList.toggle("is-active", b === btn)
+        );
+        renderBomPanel();
+      });
+    });
+
+    els.bomList.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-bom-key]");
+      if (!row) return;
+      const key = row.dataset.bomKey;
+      state.highlightKey = state.highlightKey === key ? null : key;
+      renderBomPanel();
+      if (cad3d) cad3d.setHighlightKey(state.highlightKey);
+      scheduleRender();
+    });
+    els.clearHighlightBtn.addEventListener("click", () => {
+      state.highlightKey = null;
+      renderBomPanel();
+      if (cad3d) cad3d.setHighlightKey(null);
+      scheduleRender();
+    });
+
+    document.getElementById("copyBomBtn").addEventListener("click", async () => {
+      const { items, total } = computeBom(state.bomScope);
+      const label = state.bomScope === "slice" ? "срез 1 бл." : state.bomScope === "floor" ? "этаж" : "всё здание";
+      const lines = [
+        `${state.model.title} — ${getActiveLayer().name} (${label})`,
+        ...items.map((it) => `- ${it.name}: ${it.qty} шт. (${formatStacks(it.qty)})`),
+        `Итого: ${total} шт. (${formatStacks(total)})`
+      ];
+      try {
+        await navigator.clipboard.writeText(lines.join("\n"));
+        showToast("Смета скопирована в буфер обмена!");
+      } catch (_) {
+        showToast("Браузер не разрешил копирование автоматически.", true);
+      }
+    });
+
+    document.getElementById("exportPngBtn").addEventListener("click", openExportModal);
+    document.getElementById("exportModalClose").addEventListener("click", closeExportModal);
+    document.getElementById("exportModalBackdrop").addEventListener("click", closeExportModal);
+    document.getElementById("exportDownloadBtn").addEventListener("click", doExportDownload);
+
+    const bindExportOpt = (id, key, prop = "checked") => {
+      document.getElementById(id)?.addEventListener("change", (e) => {
+        state.exportOpts[key] = e.target[prop];
+        renderExportCanvas(els.exportPreviewCanvas, true);
+      });
+    };
+    bindExportOpt("expTransparent", "transparent");
+    bindExportOpt("expBadge", "showBadge");
+    bindExportOpt("expFrame", "showFrame");
+    bindExportOpt("expLegend", "showLegend");
+    bindExportOpt("expOnion", "showOnion");
+    bindExportOpt("expPreset", "preset", "value");
+
+    els.infoPane.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-lb-img]");
+      if (!b) return;
+      document.getElementById("refLightboxImg").src = b.dataset.lbImg;
+      document.getElementById("refLightboxCaption").textContent = b.dataset.lbTitle || "Референс";
+      const srcEl = document.getElementById("refLightboxSource");
+      if (b.dataset.lbSrc) {
+        srcEl.href = b.dataset.lbSrc;
+        srcEl.hidden = false;
+      } else {
+        srcEl.hidden = true;
+      }
+      els.refLightbox.hidden = false;
+    });
+    document.getElementById("refLightboxClose").addEventListener("click", () => {
+      els.refLightbox.hidden = true;
+    });
+    els.refLightbox.addEventListener("click", (e) => {
+      if (e.target === els.refLightbox) els.refLightbox.hidden = true;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea")) return;
+      if (e.key === "Escape") {
+        if (!els.refLightbox.hidden) els.refLightbox.hidden = true;
+        else if (!els.exportModal.hidden) closeExportModal();
+        else if (state.rulerMode) toggleRulerMode(false);
+        else closeAllDrawers();
+      } else if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") {
+        toggleRulerMode();
+      } else if (e.key === "f" || e.key === "F" || e.key === "а" || e.key === "А") {
+        fitToScreen();
+      } else if (e.key === "ArrowUp" && state.model) {
+        if (state.activeLayerIdx < state.model.layers.length - 1) {
+          selectLayer(state.activeLayerIdx + 1);
+        }
+      } else if (e.key === "ArrowDown" && state.model) {
+        if (state.activeLayerIdx > 0) {
+          selectLayer(state.activeLayerIdx - 1);
+        }
+      }
+    });
+
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(() => scheduleRender());
+      ro.observe(document.getElementById("cadStage"));
+    } else {
+      window.addEventListener("resize", scheduleRender);
+    }
+
+    // Подписка на асинхронную подгрузку текстур (ваниль из сети или новый .zip пак)
+    const te = texEngine();
+    if (te && te.subscribe) {
+      te.subscribe(() => {
+        layerBitmapCache.clear();
+        updateTexPackUi();
+        if (state.viewMode === "blocks") scheduleRender();
+        if (!els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
+        if (cad3d && typeof cad3d.onTexturesUpdated === "function") {
+          cad3d.onTexturesUpdated();
+        }
+      });
+    }
+  }
+
+  function init() {
+    els.canvas = document.getElementById("cadCanvas");
+    ctx = els.canvas.getContext("2d");
+    els.projectTitle = document.getElementById("projectTitle");
+    els.projectDims = document.getElementById("projectDims");
+    els.leftPanel = document.getElementById("leftPanel");
+    els.rightPanel = document.getElementById("rightPanel");
+    els.drawerBackdrop = document.getElementById("drawerBackdrop");
+    els.layerStack = document.getElementById("layerStack");
+    els.sliceYAutoToggle = document.getElementById("sliceYAutoToggle");
+    els.sliceYRange = document.getElementById("sliceYRange");
+    els.sliceYVal = document.getElementById("sliceYVal");
+    els.onionRefSelect = document.getElementById("onionRefSelect");
+    els.texPackStatus = document.getElementById("texPackStatus");
+    els.texPackInput = document.getElementById("texPackInput");
+    els.loadTexPackBtn = document.getElementById("loadTexPackBtn");
+    els.resetTexPackBtn = document.getElementById("resetTexPackBtn");
+    els.zoomPct = document.getElementById("zoomPct");
+    els.hudCoords = document.getElementById("hudCoords");
+    els.hudBlock = document.getElementById("hudBlock");
+    els.hudLayer = document.getElementById("hudLayer");
+    els.hudZoom = document.getElementById("hudZoom");
+    els.rulerBtn = document.getElementById("rulerBtn");
+    els.toast = document.getElementById("cadToast");
+    els.dropOverlay = document.getElementById("dropOverlay");
+    els.fileInput = document.getElementById("fileInput");
+    els.bomPane = document.getElementById("bomPane");
+    els.infoPane = document.getElementById("infoPane");
+    els.bomList = document.getElementById("bomList");
+    els.bomTotal = document.getElementById("bomTotal");
+    els.bomStacks = document.getElementById("bomStacks");
+    els.clearHighlightBtn = document.getElementById("clearHighlightBtn");
+    els.exportModal = document.getElementById("exportModal");
+    els.exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
+    els.refLightbox = document.getElementById("refLightbox");
+    els.canvasTools = document.querySelector(".canvas-tools");
+    els.canvasHud = document.querySelector(".canvas-hud");
+    els.cad3dContainer = document.getElementById("cad3dContainer");
+
+    if (!els.cad3dContainer) {
+      const stage = document.getElementById("cadStage");
+      const c3d = document.createElement("div");
+      c3d.id = "cad3dContainer";
+      c3d.hidden = true;
+      stage.appendChild(c3d);
+      els.cad3dContainer = c3d;
+    }
+
+    if (els.hudLayer) {
+      els.hudLayer.style.maxWidth = "34vw";
+      els.hudLayer.style.whiteSpace = "nowrap";
+      els.hudLayer.style.overflow = "hidden";
+      els.hudLayer.style.textOverflow = "ellipsis";
+    }
+    if (els.canvasHud) {
+      els.canvasHud.style.flexWrap = "nowrap";
+      els.canvasHud.style.whiteSpace = "nowrap";
+      els.canvasHud.style.overflow = "hidden";
+    }
+
+    updateTexPackUi();
+    bindUi();
+    bindCanvasInteractions();
+    loadInitialBlueprint();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
