@@ -2,16 +2,12 @@
    Nesteys Build CAD — Воксельный парсер JSON Blueprint v2.0
    Обратная совместимость с v1.0 + повоксельный слой (x, y, z), формы блоков
    (stairs/slab/wall/pane/door/rod), макросы roof/cornice/pilasters/
-   facade_windows/stairs_flight, направления шахт и строительные оси (ГОСТ)
+   facade_windows/stairs_flight, направления шахт, оси ГОСТ и план furniture
    ========================================================================== */
 
 (function () {
   window.NesteysCAD = window.NesteysCAD || {};
 
-  // Кодирование метаданных вокселя в 1 байт:
-  // bits 0..2: facing (0=auto, 1=north, 2=south, 3=west, 4=east, 5=x, 6=z, 7=y)
-  // bit  3:    half   (0=bottom, 1=top)
-  // bits 4..7: shape  (0=auto, 1=cube, 2=stairs, 3=slab, 4=wall, 5=fence, 6=pane, 7=pillar, 8=door, 9=carpet, 10=rod)
   const FACING_TO_CODE = {
     "": 0, auto: 0, none: 0,
     north: 1, n: 1, "-z": 1,
@@ -135,6 +131,13 @@
   const FURNITURE_RE = /(furniture|decor|prop|equip|interior|counter|table|desk|seat|bench|turnstile|barrier|train|metro|object|detail|podium)/;
   const GOST_LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "И", "К", "Л", "М", "Н", "П", "Р", "С", "Т", "У", "Ф", "Ш", "Э", "Ю", "Я"];
 
+  const FURNITURE_DEFAULTS = {
+    chair: [1, 1], toilet: [1, 1], sink: [1, 1], plant: [1, 1], podium: [1, 1], server: [1, 1],
+    desk: [2, 1], bench: [2, 1], shelf: [2, 1],
+    sofa: [3, 1], counter: [3, 1], kitchen: [3, 1],
+    bed: [1, 2], table: [3, 2], car: [2, 4]
+  };
+
   function toInt(val, fallback = 0) {
     const n = Math.round(Number(val));
     return Number.isFinite(n) ? n : fallback;
@@ -204,7 +207,6 @@
 
   function layerNeedsFullVoxels(rawLayer, w, h, H) {
     if (H <= 1) return false;
-    // Для зданий стандартного размера (до ~2 млн вокселей на слой) всегда собираем полный 3D-слой
     if (w * h * H <= 2000000) return true;
     const cmds = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
     const check = (list) => list.some((c) => {
@@ -312,6 +314,54 @@
     return { paletteKeys, keyToIdx };
   }
 
+  function compileFurniture(rawList, dims) {
+    if (!Array.isArray(rawList) || rawList.length === 0) return [];
+    const out = [];
+
+    const pushItem = (raw, offX = 0, offZ = 0, depth = 0) => {
+      if (!raw || typeof raw !== "object") return;
+      if (String(raw.op || "").toLowerCase() === "repeat") {
+        if (depth >= 3) return;
+        const count = Math.max(0, Math.min(256, toInt(raw.count, 0)));
+        const dx = toInt(raw.dx, 0);
+        const dz = toInt(raw.dz, 0);
+        const subs = Array.isArray(raw.items) ? raw.items
+          : Array.isArray(raw.commands) ? raw.commands
+          : (raw.item && typeof raw.item === "object") ? [raw.item]
+          : (raw.cmd && typeof raw.cmd === "object") ? [raw.cmd] : [];
+        for (let i = 0; i < count; i++) {
+          subs.forEach((s) => pushItem(s, offX + dx * i, offZ + dz * i, depth + 1));
+        }
+        return;
+      }
+
+      const type = String(raw.type || raw.kind || "table").toLowerCase();
+      const dirRaw = String(raw.dir || raw.facing || "north").toLowerCase();
+      const dir = ["north", "south", "west", "east"].includes(dirRaw) ? dirRaw : "north";
+
+      let x, z, w, d;
+      if (raw.x1 !== undefined && raw.x2 !== undefined && raw.z1 !== undefined && raw.z2 !== undefined) {
+        x = Math.min(toInt(raw.x1), toInt(raw.x2)) + offX;
+        z = Math.min(toInt(raw.z1), toInt(raw.z2)) + offZ;
+        w = Math.abs(toInt(raw.x2) - toInt(raw.x1)) + 1;
+        d = Math.abs(toInt(raw.z2) - toInt(raw.z1)) + 1;
+      } else {
+        x = toInt(raw.x, 0) + offX;
+        z = toInt(raw.z, 0) + offZ;
+        const def = FURNITURE_DEFAULTS[type] || [1, 1];
+        const swap = (dir === "west" || dir === "east") && raw.w === undefined && raw.d === undefined;
+        w = Math.max(1, toInt(raw.w, swap ? def[1] : def[0]));
+        d = Math.max(1, toInt(raw.d, swap ? def[0] : def[1]));
+      }
+
+      if (x + w <= 0 || z + d <= 0 || x >= dims.x || z >= dims.z) return;
+      out.push({ type, x, z, w, d, dir, label: raw.label ? String(raw.label) : "" });
+    };
+
+    rawList.forEach((item) => pushItem(item, 0, 0, 0));
+    return out;
+  }
+
   function compileLayer(rawLayer, dims, palette, keyTables, warnings) {
     const w = dims.x;
     const h = dims.z;
@@ -353,7 +403,7 @@
         const nx = x + dx;
         const nz = z + dz;
         if (!inBounds(nx, nz, w, h)) continue;
-        const kIdx = voxels[nz * w + nx]; // y = 0
+        const kIdx = voxels[nz * w + nx];
         if (kIdx > 0 && FLOOR_ROLES.has(palette[paletteKeys[kIdx]]?.role)) {
           return kIdx;
         }
@@ -390,7 +440,6 @@
       meta[vIdx] = kIdx === 0 ? 0 : metaByte;
     };
 
-    // Интеллектуальная запись колонки (x, z) для 2.5D-команд (без явных y1/y2) и с явными y1/y2
     const writeColumn = (x, z, key, cmd, protectMode = "none", isDoorwayCutout = false) => {
       if (!inBounds(x, z, w, h)) {
         warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: координаты (${x}, ${z}) вне поля ${w}×${h}`);
@@ -400,29 +449,22 @@
       const role = entry?.role || "air";
       const mByte = defaultMetaFor(key, cmd);
 
-      // 1. Явно указан диапазон y / y1..y2 — пишем строго по вокселям
       if (hasExplicitY(cmd) && full3D) {
         const [y1, y2] = resolveYRange(cmd, voxelH, 0, voxelH - 1);
-        for (let y = y1; y <= y2; y++) {
-          setVoxel(x, y, z, key, mByte, protectMode);
-        }
+        for (let y = y1; y <= y2; y++) setVoxel(x, y, z, key, mByte, protectMode);
         return;
       }
 
-      // 2. Упрощённый 1-воксельный слой (для огромных карт >2M вокселей)
       if (!full3D) {
         setVoxel(x, 0, z, key, mByte, protectMode);
         return;
       }
 
-      // 3. Поверхности (пол, дорога, разметка, газон, вода, плоская крыша) -> только y = 0
       if (FLOOR_ROLES.has(role)) {
         setVoxel(x, 0, z, key, mByte, protectMode);
         return;
       }
 
-      // 4. Воздух ("."): дверной проём в стене сохраняет порог и верхнюю перемычку;
-      //    крупная заливка (внутренний двор) очищает весь столб 0..H-1.
       if (role === "air") {
         if (isDoorwayCutout && voxelH >= 4) {
           const curY0 = getRoleAt(x, 0, z);
@@ -434,18 +476,13 @@
             }
           }
           const clearTop = voxelH >= 5 ? Math.min(voxelH - 2, 3) : Math.min(voxelH - 2, 2);
-          for (let y = 1; y <= clearTop; y++) {
-            setVoxel(x, y, z, ".", 0, protectMode);
-          }
+          for (let y = 1; y <= clearTop; y++) setVoxel(x, y, z, ".", 0, protectMode);
           return;
         }
-        for (let y = 0; y < voxelH; y++) {
-          setVoxel(x, y, z, ".", 0, protectMode);
-        }
+        for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, ".", 0, protectMode);
         return;
       }
 
-      // 5. Двери: стоят на полу (y=1..2), выше остаётся перемычка стены
       if (isDoorEntry(entry)) {
         const curY0 = getRoleAt(x, 0, z);
         if (PROTECTED_ROLES.has(curY0) || curY0 === "partition") {
@@ -464,68 +501,46 @@
         return;
       }
 
-      // 6. Окна (glass): на этажах H>=3 оставляем существующую стену на y=0 (подоконник) и y=H-1 (перемычка)
       if (role === "glass") {
         if (voxelH >= 3) {
-          const yStart = 1;
           const yEnd = voxelH >= 4 ? voxelH - 2 : 1;
-          for (let y = yStart; y <= yEnd; y++) {
-            setVoxel(x, y, z, key, mByte, protectMode);
-          }
+          for (let y = 1; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
         } else {
-          for (let y = 0; y < voxelH; y++) {
-            setVoxel(x, y, z, key, mByte, protectMode);
-          }
+          for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, mByte, protectMode);
         }
         return;
       }
 
-      // 7. Мебель и декор: ставятся поверх пола на y = 1 .. ceil(height)
       if (isFurnitureEntry(entry) || (entry?.height !== undefined && role !== "wall" && role !== "column")) {
         const hBlocks = entry?.height !== undefined
           ? Math.max(1, Math.min(voxelH - 1, Math.round(entry.height)))
           : 1;
         const yStart = voxelH >= 2 ? 1 : 0;
         const yEnd = Math.min(voxelH - 1, yStart + hBlocks - 1);
-        for (let y = yStart; y <= yEnd; y++) {
-          setVoxel(x, y, z, key, mByte, protectMode);
-        }
+        for (let y = yStart; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
         return;
       }
 
-      // 8. Деревья / здания (на генпланах)
       if (role === "tree") {
         const yEnd = Math.min(voxelH - 1, 3);
         for (let y = 0; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
         return;
       }
 
-      // 9. Несущие стены, перегородки, колонны, стены шахт -> вся высота 0..H-1
-      for (let y = 0; y < voxelH; y++) {
-        setVoxel(x, y, z, key, mByte, protectMode);
-      }
+      for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, mByte, protectMode);
     };
 
     const drawLine2D = (x1, z1, x2, z2, cb) => {
-      let cx = x1;
-      let cz = z1;
-      const dx = Math.abs(x2 - x1);
-      const dz = Math.abs(z2 - z1);
-      const sx = x1 < x2 ? 1 : -1;
-      const sz = z1 < z2 ? 1 : -1;
+      let cx = x1, cz = z1;
+      const dx = Math.abs(x2 - x1), dz = Math.abs(z2 - z1);
+      const sx = x1 < x2 ? 1 : -1, sz = z1 < z2 ? 1 : -1;
       let err = dx - dz;
       while (true) {
         cb(cx, cz);
         if (cx === x2 && cz === z2) break;
         const e2 = err * 2;
-        if (e2 > -dz) {
-          err -= dz;
-          cx += sx;
-        }
-        if (e2 < dx) {
-          err += dx;
-          cz += sz;
-        }
+        if (e2 > -dz) { err -= dz; cx += sx; }
+        if (e2 < dx) { err += dx; cz += sz; }
       }
     };
 
@@ -534,33 +549,22 @@
       const op = String(cmd.op || "").toLowerCase();
       const force = Boolean(cmd.force);
 
-      // ----------------------------------------------------------------------
-      // repeat
-      // ----------------------------------------------------------------------
       if (op === "repeat") {
         if (depth >= 4) {
           warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: превышена глубина repeat`);
           return;
         }
         const count = Math.max(0, Math.min(256, toInt(cmd.count, 0)));
-        const dx = toInt(cmd.dx, 0);
-        const dz = toInt(cmd.dz, 0);
-        const dy = toInt(cmd.dy, 0);
+        const dx = toInt(cmd.dx, 0), dz = toInt(cmd.dz, 0), dy = toInt(cmd.dy, 0);
         const subCommands = Array.isArray(cmd.commands)
           ? cmd.commands
           : (cmd.cmd && typeof cmd.cmd === "object" ? [cmd.cmd] : []);
-
         for (let i = 0; i < count; i++) {
-          subCommands.forEach((sub) =>
-            applyCommand(shiftCommand(sub, dx * i, dz * i, dy * i), depth + 1)
-          );
+          subCommands.forEach((sub) => applyCommand(shiftCommand(sub, dx * i, dz * i, dy * i), depth + 1));
         }
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 1: rooms_row (ряд кабинетов)
-      // ----------------------------------------------------------------------
       if (op === "rooms_row") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -573,7 +577,6 @@
         const doorSide = String(cmd.doorSide || "").toLowerCase();
         const winKey = cmd.windowBlock ? resolveKey(cmd.windowBlock) : null;
         const winSide = String(cmd.windowSide || "").toLowerCase();
-
         const wallProtect = force || PROTECTED_ROLES.has(palette[wallKey]?.role) ? "none" : "structural";
         const openingProtect = force ? "none" : "core";
 
@@ -595,7 +598,6 @@
             const midX = Math.floor((rx + nextX) / 2);
             if (doorSide === "north") writeColumn(midX, z1, doorKey, { facing: "north" }, openingProtect, true);
             else if (doorSide === "south") writeColumn(midX, z2, doorKey, { facing: "south" }, openingProtect, true);
-
             if (winKey) {
               const wz = winSide === "north" ? z1 : winSide === "south" ? z2 : -1;
               if (wz >= 0) {
@@ -613,7 +615,6 @@
             const midZ = Math.floor((rz + nextZ) / 2);
             if (doorSide === "west") writeColumn(x1, midZ, doorKey, { facing: "west" }, openingProtect, true);
             else if (doorSide === "east") writeColumn(x2, midZ, doorKey, { facing: "east" }, openingProtect, true);
-
             if (winKey) {
               const wx = winSide === "west" ? x1 : winSide === "east" ? x2 : -1;
               if (wx >= 0) {
@@ -626,9 +627,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 2: parking_row
-      // ----------------------------------------------------------------------
       if (op === "parking_row") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -660,9 +658,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 3: zebra
-      // ----------------------------------------------------------------------
       if (op === "zebra") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -681,10 +676,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 4 (v2): roof — детализированные воксельные крыши Minecraft 1×1×1
-      // style: "parapet" | "gable" | "hip" | "pyramid" | "mansard"
-      // ----------------------------------------------------------------------
       if (op === "roof") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -714,13 +705,9 @@
         };
 
         if (style === "parapet") {
-          // 1. Основная плита кровли на yBase
           for (let z = z1; z <= z2; z++) {
-            for (let x = x1; x <= x2; x++) {
-              putV(x, yBase, z, roofKey, "cube");
-            }
+            for (let x = x1; x <= x2; x++) putV(x, yBase, z, roofKey, "cube");
           }
-          // 2. Выступающий карниз-свес на yBase (перевёрнутые ступени по периметру)
           if (overhang > 0) {
             for (let x = rx1; x <= rx2; x++) {
               putV(x, yBase, rz1, trimKey, "stairs", "south", "top");
@@ -731,7 +718,6 @@
               putV(rx2, yBase, z, trimKey, "stairs", "west", "top");
             }
           }
-          // 3. Парапет + балюстрада на yBase + 1 (и угловые тумбы/обелиски)
           if (yBase + 1 < voxelH) {
             const pKey = balKey || trimKey;
             const pShape = balKey ? "wall" : "slab";
@@ -743,9 +729,7 @@
               putV(x1, yBase + 1, z, pKey, pShape);
               putV(x2, yBase + 1, z, pKey, pShape);
             }
-            // Угловые тумбы (и шпили-пинакли, если задан finialBlock)
-            const corners = [[x1, z1], [x2, z1], [x1, z2], [x2, z2]];
-            corners.forEach(([cx, cz]) => {
+            [[x1, z1], [x2, z1], [x1, z2], [x2, z2]].forEach(([cx, cz]) => {
               putV(cx, yBase + 1, cz, trimKey, "cube");
               if (finialKey && yBase + 2 < voxelH) {
                 putV(cx, yBase + 2, cz, finialKey, "wall");
@@ -765,34 +749,29 @@
             const y = yBase + s;
             if (y >= voxelH) break;
             if (axis === "x") {
-              const za = rz1 + s;
-              const zb = rz2 - s;
+              const za = rz1 + s, zb = rz2 - s;
               if (za > zb) break;
-              // Фронтоны по торцам x1 и x2
               for (let z = za + 1; z < zb; z++) {
                 putV(x1, y, z, gableKey, "cube");
                 putV(x2, y, z, gableKey, "cube");
               }
               for (let x = rx1; x <= rx2; x++) {
-                if (za === zb) {
-                  putV(x, y, za, trimKey, "slab", "auto", "bottom");
-                } else {
+                if (za === zb) putV(x, y, za, trimKey, "slab", "auto", "bottom");
+                else {
                   putV(x, y, za, stairKey, "stairs", "south", "bottom");
                   putV(x, y, zb, stairKey, "stairs", "north", "bottom");
                 }
               }
             } else {
-              const xa = rx1 + s;
-              const xb = rx2 - s;
+              const xa = rx1 + s, xb = rx2 - s;
               if (xa > xb) break;
               for (let x = xa + 1; x < xb; x++) {
                 putV(x, y, z1, gableKey, "cube");
                 putV(x, y, z2, gableKey, "cube");
               }
               for (let z = rz1; z <= rz2; z++) {
-                if (xa === xb) {
-                  putV(xa, y, z, trimKey, "slab", "auto", "bottom");
-                } else {
+                if (xa === xb) putV(xa, y, z, trimKey, "slab", "auto", "bottom");
+                else {
                   putV(xa, y, z, stairKey, "stairs", "east", "bottom");
                   putV(xb, y, z, stairKey, "stairs", "west", "bottom");
                 }
@@ -802,7 +781,6 @@
           return;
         }
 
-        // hip / pyramid / mansard — пошаговое сужение по всем 4 сторонам
         const isMansard = style === "mansard";
         const steps = isMansard ? Math.min(maxRise, 3) : maxRise;
         let lastX1 = rx1, lastX2 = rx2, lastZ1 = rz1, lastZ2 = rz2, lastY = yBase;
@@ -810,37 +788,28 @@
         for (let s = 0; s < steps; s++) {
           const y = yBase + s;
           if (y >= voxelH) break;
-          const ax1 = rx1 + s;
-          const ax2 = rx2 - s;
-          const az1 = rz1 + s;
-          const az2 = rz2 - s;
+          const ax1 = rx1 + s, ax2 = rx2 - s, az1 = rz1 + s, az2 = rz2 - s;
           if (ax1 > ax2 || az1 > az2) break;
-
           lastX1 = ax1; lastX2 = ax2; lastZ1 = az1; lastZ2 = az2; lastY = y;
 
           if (ax1 === ax2 && az1 === az2) {
             putV(ax1, y, az1, finialKey || trimKey, finialKey ? "rod" : "cube");
             continue;
           }
-
-          // Северный и южный скаты (ступени обращены вверх к коньку)
           for (let x = ax1; x <= ax2; x++) {
             putV(x, y, az1, stairKey, "stairs", "south", "bottom");
             putV(x, y, az2, stairKey, "stairs", "north", "bottom");
           }
-          // Западный и восточный скаты
           for (let z = az1 + 1; z < az2; z++) {
             putV(ax1, y, z, stairKey, "stairs", "east", "bottom");
             putV(ax2, y, z, stairKey, "stairs", "west", "bottom");
           }
-          // Угловые блоки (полные кубы или рёбра для плавного стыка)
           putV(ax1, y, az1, roofKey, "cube");
           putV(ax2, y, az1, roofKey, "cube");
           putV(ax1, y, az2, roofKey, "cube");
           putV(ax2, y, az2, roofKey, "cube");
         }
 
-        // Закрываем верхнюю площадку (для mansard или усечённой hip/pyramid)
         if (lastX2 - lastX1 >= 2 && lastZ2 - lastZ1 >= 2) {
           for (let z = lastZ1 + 1; z < lastZ2; z++) {
             for (let x = lastX1 + 1; x < lastX2; x++) {
@@ -858,20 +827,14 @@
             }
           }
         }
-        // Навершие для шатра (pyramid)
         if (style === "pyramid" && finialKey && lastY + 1 < voxelH) {
           const mx = Math.floor((rx1 + rx2) / 2);
           const mz = Math.floor((rz1 + rz2) / 2);
-          for (let fy = lastY + 1; fy < voxelH; fy++) {
-            putV(mx, fy, mz, finialKey, "rod");
-          }
+          for (let fy = lastY + 1; fy < voxelH; fy++) putV(mx, fy, mz, finialKey, "rod");
         }
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 5 (v2): cornice — выступающий карниз / межэтажный пояс
-      // ----------------------------------------------------------------------
       if (op === "cornice") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -914,9 +877,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 6 (v2): pilasters — выступающие фасадные пилястры с базой и капителью
-      // ----------------------------------------------------------------------
       if (op === "pilasters") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -962,9 +922,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 7 (v2): facade_windows — глубокие окна с подоконником и сандриком
-      // ----------------------------------------------------------------------
       if (op === "facade_windows") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -1009,9 +966,6 @@
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Макрос 8 (v2): stairs_flight — реальный воксельный марш ступеней
-      // ----------------------------------------------------------------------
       if (op === "stairs_flight") {
         const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
         const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
@@ -1039,9 +993,7 @@
                 for (let uy = y1; uy < yStep; uy++) setVoxel(coord, uy, z, underKey, packVoxelMeta("cube"), "none");
               }
               setVoxel(coord, yStep, z, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
-              if (isEdge && yStep + 1 < voxelH) {
-                setVoxel(coord, yStep + 1, z, railKey, packVoxelMeta("wall"), "none");
-              }
+              if (isEdge && yStep + 1 < voxelH) setVoxel(coord, yStep + 1, z, railKey, packVoxelMeta("wall"), "none");
             }
           } else {
             for (let x = x1; x <= x2; x++) {
@@ -1050,18 +1002,13 @@
                 for (let uy = y1; uy < yStep; uy++) setVoxel(x, uy, coord, underKey, packVoxelMeta("cube"), "none");
               }
               setVoxel(x, yStep, coord, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
-              if (isEdge && yStep + 1 < voxelH) {
-                setVoxel(x, yStep + 1, coord, railKey, packVoxelMeta("wall"), "none");
-              }
+              if (isEdge && yStep + 1 < voxelH) setVoxel(x, yStep + 1, coord, railKey, packVoxelMeta("wall"), "none");
             }
           }
         }
         return;
       }
 
-      // ----------------------------------------------------------------------
-      // Базовые команды: rect, wall, line, column, shaft, point
-      // ----------------------------------------------------------------------
       const key = resolveKey(cmd.block);
       const floorProtect = !force && isFloorKey(key) ? "structural" : "none";
 
@@ -1102,24 +1049,19 @@
 
         for (let z = z1; z <= z2; z++) {
           for (let x = x1; x <= x2; x++) {
-            for (let y = 0; y < voxelH; y++) {
-              setVoxel(x, y, z, key, defaultMetaFor(key, cmd), "none");
-            }
+            for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, defaultMetaFor(key, cmd), "none");
             if (inBounds(x, z, w, h)) shaftMask[z * w + x] = 1;
           }
         }
 
-        const cx1 = Math.max(0, x1);
-        const cz1 = Math.max(0, z1);
-        const cx2 = Math.min(w - 1, x2);
-        const cz2 = Math.min(h - 1, z2);
+        const cx1 = Math.max(0, x1), cz1 = Math.max(0, z1);
+        const cx2 = Math.min(w - 1, x2), cz2 = Math.min(h - 1, z2);
         if (cx1 <= cx2 && cz1 <= cz2) {
           const dir = String(cmd.dir || "").toLowerCase();
           const validDir = ["north", "south", "west", "east"].includes(dir) ? dir : "";
           const label = cmd.label ? String(cmd.label) : "Шахта";
           const type = detectShaftType(label, cmd.type);
 
-          // Если заданы dir + openEntrance, автоматически прорезаем широкий аккуратный портал с перемычкой
           if (validDir && cmd.openEntrance !== false && cmd.openEntrance !== undefined) {
             const ew = Math.max(1, toInt(cmd.entranceWidth, 2));
             const midX = Math.floor((cx1 + cx2) / 2);
@@ -1137,14 +1079,8 @@
           }
 
           shafts.push({
-            x1: cx1,
-            z1: cz1,
-            x2: cx2,
-            z2: cz2,
-            block: key,
-            label,
-            type,
-            dir: validDir,
+            x1: cx1, z1: cz1, x2: cx2, z2: cz2,
+            block: key, label, type, dir: validDir,
             style: cmd.style ? String(cmd.style).toLowerCase() : ""
           });
         }
@@ -1165,15 +1101,12 @@
       const k = resolveKey(ov.block);
       if (hasExplicitY(ov) && full3D) {
         const [y1, y2] = resolveYRange(ov, voxelH, 0, 0);
-        for (let y = y1; y <= y2; y++) {
-          setVoxel(toInt(ov.x), y, toInt(ov.z), k, defaultMetaFor(k, ov), "none");
-        }
+        for (let y = y1; y <= y2; y++) setVoxel(toInt(ov.x), y, toInt(ov.z), k, defaultMetaFor(k, ov), "none");
       } else {
         writeColumn(toInt(ov.x), toInt(ov.z), k, ov, "none", false);
       }
     });
 
-    // Авто-определение стороны входа для каждой шахты (если dir не был задан явно)
     const yCheck = Math.min(voxelH - 1, 1);
     const isPassableAtEye = (x, z) => {
       if (!inBounds(x, z, w, h)) return false;
@@ -1185,54 +1118,38 @@
 
     shafts.forEach((sh) => {
       if (sh.dir) return;
-      // Проверяем, на какой стороне ограждающей стены (расстояние 1 от проёма) пробит проход
       let n = 0, s = 0, we = 0, ea = 0;
       for (let x = sh.x1; x <= sh.x2; x++) {
-        if (isPassableAtEye(x, sh.z1 - 1)) n += 3;
-        else if (isPassableAtEye(x, sh.z1 - 2)) n += 1;
-        if (isPassableAtEye(x, sh.z2 + 1)) s += 3;
-        else if (isPassableAtEye(x, sh.z2 + 2)) s += 1;
+        if (isPassableAtEye(x, sh.z1 - 1)) n += 3; else if (isPassableAtEye(x, sh.z1 - 2)) n += 1;
+        if (isPassableAtEye(x, sh.z2 + 1)) s += 3; else if (isPassableAtEye(x, sh.z2 + 2)) s += 1;
       }
       for (let z = sh.z1; z <= sh.z2; z++) {
-        if (isPassableAtEye(sh.x1 - 1, z)) we += 3;
-        else if (isPassableAtEye(sh.x1 - 2, z)) we += 1;
-        if (isPassableAtEye(sh.x2 + 1, z)) ea += 3;
-        else if (isPassableAtEye(sh.x2 + 2, z)) ea += 1;
+        if (isPassableAtEye(sh.x1 - 1, z)) we += 3; else if (isPassableAtEye(sh.x1 - 2, z)) we += 1;
+        if (isPassableAtEye(sh.x2 + 1, z)) ea += 3; else if (isPassableAtEye(sh.x2 + 2, z)) ea += 1;
       }
       const best = Math.max(n, s, we, ea);
-      if (best === 0) {
-        sh.dir = (sh.x2 - sh.x1 >= sh.z2 - sh.z1) ? "east" : "south";
-      } else if (ea === best) sh.dir = "east";
+      if (best === 0) sh.dir = (sh.x2 - sh.x1 >= sh.z2 - sh.z1) ? "east" : "south";
+      else if (ea === best) sh.dir = "east";
       else if (we === best) sh.dir = "west";
       else if (s === best) sh.dir = "south";
       else sh.dir = "north";
     });
 
-    // Формируем 2D-композит (план этажа: срез на уровне глаз поверх пола) + точный подсчёт сметы
     const grid = new Array(sliceLen).fill(".");
     const counts = new Map();
 
     for (let cellIdx = 0; cellIdx < sliceLen; cellIdx++) {
-      // 2D план: приоритет y=1 (стены/двери/окна/мебель), затем y=0 (пол), затем вышележащие детали
       let picked = 0;
-      if (voxelH >= 2) {
-        picked = voxels[sliceLen + cellIdx]; // y = 1
-      }
-      if (picked === 0) {
-        picked = voxels[cellIdx]; // y = 0
-      }
+      if (voxelH >= 2) picked = voxels[sliceLen + cellIdx];
+      if (picked === 0) picked = voxels[cellIdx];
       if (picked === 0 && voxelH > 2) {
         for (let y = 2; y < voxelH; y++) {
           const v = voxels[y * sliceLen + cellIdx];
-          if (v > 0) {
-            picked = v;
-            break;
-          }
+          if (v > 0) { picked = v; break; }
         }
       }
       if (picked > 0) grid[cellIdx] = paletteKeys[picked];
 
-      // Точный подсчёт блоков по всем уровням Y внутри этажа
       if (isUniformY) {
         const kIdx = voxels[cellIdx];
         if (kIdx > 0) {
@@ -1279,11 +1196,11 @@
       getSliceGrid,
       counts,
       shafts,
+      furniture: compileFurniture(rawLayer.furniture, dims),
       labels: Array.isArray(rawLayer.labels) ? rawLayer.labels : []
     };
   }
 
-  // Автоматическая генерация строительных осей (если axes не заданы вручную в JSON)
   function computeBuildingAxes(raw, layers, dims, palette) {
     const normalizeAxisList = (list, maxVal, isLetters) => {
       return list
@@ -1314,7 +1231,6 @@
       const other = axis === "x" ? dims.z : dims.x;
       const score = new Float32Array(len);
 
-      // Берём до 4 основных наземных слоёв, чтобы выявить несущие стены и сетку колонн
       const sampleLayers = layers.filter((l) => !l.isUnderground).slice(0, 4);
       const pool = sampleLayers.length > 0 ? sampleLayers : layers.slice(0, 2);
 
@@ -1334,7 +1250,6 @@
       const minGap = Math.max(6, Math.min(28, Math.round(len / 10)));
       const threshold = Math.max(4, other * 0.14 * pool.length);
 
-      // Находим крайние несущие границы постройки
       let firstWall = -1, lastWall = -1;
       for (let i = 0; i < len; i++) {
         if (score[i] >= threshold * 0.45) {
@@ -1345,9 +1260,7 @@
 
       const candidates = [];
       for (let i = 0; i < len; i++) {
-        if (score[i] >= threshold) {
-          candidates.push({ pos: i, score: score[i] });
-        }
+        if (score[i] >= threshold) candidates.push({ pos: i, score: score[i] });
       }
       candidates.sort((a, b) => b.score - a.score);
 
@@ -1357,12 +1270,9 @@
 
       for (const c of candidates) {
         if (chosen.length >= 12) break;
-        if (chosen.every((p) => Math.abs(p - c.pos) >= minGap)) {
-          chosen.push(c.pos);
-        }
+        if (chosen.every((p) => Math.abs(p - c.pos) >= minGap)) chosen.push(c.pos);
       }
 
-      // Запасной вариант — регулярный шаг, если здание без явных стен (например, генплан)
       if (chosen.length < 2) {
         const step = len > 200 ? 50 : len > 80 ? 20 : 10;
         chosen.length = 0;
@@ -1384,7 +1294,6 @@
     };
   }
 
-  // Склейка многофайлового проекта (manifest + includes)
   async function resolveIncludes(raw, baseUrl = "") {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.includes) || raw.includes.length === 0) {
       return raw;
@@ -1398,6 +1307,7 @@
             ...l,
             commands: Array.isArray(l.commands) ? [...l.commands] : [],
             labels: Array.isArray(l.labels) ? [...l.labels] : [],
+            furniture: Array.isArray(l.furniture) ? [...l.furniture] : [],
             overrides: Array.isArray(l.overrides) ? [...l.overrides] : []
           }))
         : []
@@ -1416,12 +1326,8 @@
       }
       const part = await res.json();
 
-      if (part.palette && typeof part.palette === "object") {
-        Object.assign(merged.palette, part.palette);
-      }
-      if (part.axes && typeof part.axes === "object" && !merged.axes) {
-        merged.axes = part.axes;
-      }
+      if (part.palette && typeof part.palette === "object") Object.assign(merged.palette, part.palette);
+      if (part.axes && typeof part.axes === "object" && !merged.axes) merged.axes = part.axes;
 
       if (Array.isArray(part.layers)) {
         part.layers.forEach((pLayer) => {
@@ -1430,12 +1336,14 @@
           if (existing) {
             if (Array.isArray(pLayer.commands)) existing.commands.push(...pLayer.commands);
             if (Array.isArray(pLayer.labels)) existing.labels.push(...pLayer.labels);
+            if (Array.isArray(pLayer.furniture)) existing.furniture.push(...pLayer.furniture);
             if (Array.isArray(pLayer.overrides)) existing.overrides.push(...pLayer.overrides);
           } else {
             merged.layers.push({
               ...pLayer,
               commands: Array.isArray(pLayer.commands) ? [...pLayer.commands] : [],
               labels: Array.isArray(pLayer.labels) ? [...pLayer.labels] : [],
+              furniture: Array.isArray(pLayer.furniture) ? [...pLayer.furniture] : [],
               overrides: Array.isArray(pLayer.overrides) ? [...pLayer.overrides] : []
             });
           }
@@ -1469,7 +1377,6 @@
       compileLayer(layer, dims, palette, keyTables, warnings)
     );
 
-    // Расчёт абсолютных отметок Y (подземные ниже Y=0, наземные с Y=0)
     let basementDepth = 0;
     compiledLayers.forEach((l) => {
       if (l.isUnderground) basementDepth += l.height * l.repeat;
@@ -1532,3 +1439,4 @@
     }
   });
 })();
+// === КОНЕЦ ФАЙЛА js/importers/json.js ===
