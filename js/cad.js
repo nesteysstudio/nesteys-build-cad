@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Nesteys Build CAD — Пошаговый 2D CAD-движок v3.0
+   Nesteys Build CAD — Пошаговый 2D CAD-движок v3.1
    Режимы: «Чертёж» (план + оси ГОСТ + мебель + разметка + выемка),
    «Блоки» (текстуры Minecraft + ZIP-паки), «Виды» (ортогональные 2D-проекции:
-   Сверху / Спереди / Сзади / Слева / Справа + разрез + линия земли Y=0).
-   Прогресс шагов и чек-листов сохраняется в localStorage.
+   Сверху / Спереди / Сзади / Слева / Справа + плиты/продухи + разрез + Y=0).
+   Выбор дизайна материалов (вкладка «Дизайн») и прогресс в localStorage.
    ========================================================================== */
 
 (function () {
@@ -42,7 +42,8 @@
       cellBorder: "rgba(0, 0, 0, 0.18)",
       columnFill: "#141820",
       columnX: "#FFFFFF",
-      stepLine: "rgba(20, 24, 32, 0.36)"
+      stepLine: "rgba(20, 24, 32, 0.36)",
+      ventHole: "rgba(20, 24, 32, 0.35)"
     },
     dark: {
       isLight: false,
@@ -78,7 +79,8 @@
       cellBorder: "rgba(0, 0, 0, 0.24)",
       columnFill: "#FFFFFF",
       columnX: "#1A1D24",
-      stepLine: "rgba(255, 255, 255, 0.42)"
+      stepLine: "rgba(255, 255, 255, 0.42)",
+      ventHole: "rgba(0, 0, 0, 0.55)"
     }
   };
 
@@ -135,15 +137,20 @@
     "minecraft:smooth_stone": "Гладкий камень",
     "minecraft:smooth_stone_slab": "Плита из гладк. камня",
     "minecraft:stone": "Камень",
+    "minecraft:stone_slab": "Каменная плита",
     "minecraft:cobblestone": "Булыжник",
+    "minecraft:cobblestone_slab": "Булыжная плита",
     "minecraft:gravel": "Гравий",
     "minecraft:stone_bricks": "Каменный кирпич",
     "minecraft:stone_brick_stairs": "Ступени из кам. кирпича",
     "minecraft:stone_brick_slab": "Плита из кам. кирпича",
     "minecraft:stone_brick_wall": "Ограда из кам. кирпича",
     "minecraft:bricks": "Кирпич",
+    "minecraft:brick_slab": "Кирпичная плита",
     "minecraft:andesite": "Андезит",
+    "minecraft:andesite_slab": "Андезитовая плита",
     "minecraft:polished_andesite": "Полир. андезит",
+    "minecraft:polished_andesite_slab": "Плита из полир. андезита",
     "minecraft:diorite": "Диорит",
     "minecraft:polished_diorite": "Полир. диорит",
     "minecraft:granite": "Гранит",
@@ -151,6 +158,7 @@
     "minecraft:deepslate": "Глубинный сланец",
     "minecraft:polished_deepslate": "Полир. глубин. сланец",
     "minecraft:deepslate_bricks": "Глубин. кам. кирпич",
+    "minecraft:deepslate_brick_slab": "Плита из глубин. кирпича",
     "minecraft:deepslate_tiles": "Глубин. плитка",
     "minecraft:blackstone": "Чернит",
     "minecraft:polished_blackstone": "Полир. чернит",
@@ -223,7 +231,13 @@
   };
 
   const texEngine = () => window.NesteysCAD?.textures || null;
+  const unpackMeta = (byte) => {
+    const fn = window.NesteysCAD?.VOXEL_META?.unpackVoxelMeta;
+    return fn ? fn(byte) : { shape: "auto", facing: "auto", half: "bottom" };
+  };
+
   const layerBitmapCache = new Map();
+  const swatchDataUrlCache = new Map();
   let hatchPatternCache = { themeKey: "", pattern: null };
   let digPatternCache = { themeKey: "", pattern: null };
   let cachedBuf = null;
@@ -257,7 +271,7 @@
     bomScope: "step", // "step" | "cumulative" | "all"
     highlightKey: null, // ключ палитры или "__DIG__"
     progress: { completedSteps: {}, checklist: {} },
-    stepBarCollapsed: false,
+    materialChoices: {},
     rulerMode: false,
     rulerStart: null,
     rulerEnd: null,
@@ -325,6 +339,28 @@
     return null;
   }
 
+  function getBlockSwatchStyle(blockId, role = "wall", useTexture = true) {
+    const color = getBlockColorPair(blockId, role).base;
+    if (!useTexture) return `background:${color};`;
+    const te = texEngine();
+    const ver = te ? te.getVersion() : 0;
+    const key = `${blockId}|${role}|v${ver}`;
+    if (swatchDataUrlCache.has(key)) {
+      const url = swatchDataUrlCache.get(key);
+      return url ? `background-color:${color};background-image:url('${url}');` : `background:${color};`;
+    }
+    const tile = getTileCanvas(blockId, role, "side") || getTileCanvas(blockId, role, "top");
+    if (tile) {
+      try {
+        const dataUrl = tile.toDataURL();
+        if (swatchDataUrlCache.size > 160) swatchDataUrlCache.clear();
+        swatchDataUrlCache.set(key, dataUrl);
+        return `background-color:${color};background-image:url('${dataUrl}');`;
+      } catch (_) {}
+    }
+    return `background:${color};`;
+  }
+
   function formatStacks(qty) {
     if (qty < 64) return `${qty} шт.`;
     const st = Math.floor(qty / 64);
@@ -343,17 +379,14 @@
     els.toast.classList.toggle("is-error", isError);
     els.toast.hidden = false;
     clearTimeout(toastTimer);
-    if (ms > 0) {
-      toastTimer = setTimeout(() => { els.toast.hidden = true; }, ms);
-    }
+    if (ms > 0) toastTimer = setTimeout(() => { els.toast.hidden = true; }, ms);
   }
 
   // ------------------------------------------------------------------------
-  // Прогресс шагов и чек-листов в localStorage
+  // Прогресс шагов и выбор дизайна материалов в localStorage
   // ------------------------------------------------------------------------
-  function progressStorageKey(modelId) {
-    return `nesteys-progress:${modelId}`;
-  }
+  function progressStorageKey(modelId) { return `nesteys-progress:${modelId}`; }
+  function designStorageKey(modelId) { return `nesteys-design:${modelId}`; }
 
   function loadProgress(modelId) {
     try {
@@ -371,9 +404,7 @@
 
   function saveProgress() {
     if (!state.model) return;
-    try {
-      window.localStorage.setItem(progressStorageKey(state.model.id), JSON.stringify(state.progress));
-    } catch (_) {}
+    try { window.localStorage.setItem(progressStorageKey(state.model.id), JSON.stringify(state.progress)); } catch (_) {}
   }
 
   function resetProgress() {
@@ -381,36 +412,86 @@
     state.progress = { completedSteps: {}, checklist: {} };
     saveProgress();
     renderLayersPanel();
-    renderStepGuideBar();
+    renderStepGuideCard();
     showToast("Прогресс по этому проекту сброшен.");
   }
 
-  function isStepDone(stepId) {
-    return Boolean(state.progress.completedSteps[stepId]);
+  function loadDesignChoices(model) {
+    const choices = {};
+    (model.materials || []).forEach((grp) => { choices[grp.id] = grp.default; });
+    try {
+      const raw = window.localStorage.getItem(designStorageKey(model.id));
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === "object") {
+          (model.materials || []).forEach((grp) => {
+            if (saved[grp.id] && grp.options.some((o) => o.id === saved[grp.id])) {
+              choices[grp.id] = saved[grp.id];
+            }
+          });
+        }
+      }
+    } catch (_) {}
+    return choices;
   }
+
+  function saveDesignChoices() {
+    if (!state.model) return;
+    try { window.localStorage.setItem(designStorageKey(state.model.id), JSON.stringify(state.materialChoices)); } catch (_) {}
+  }
+
+  function setMaterialChoice(groupId, optionId) {
+    if (!state.model || !state.model.applyMaterialChoices) return;
+    state.materialChoices[groupId] = optionId;
+    saveDesignChoices();
+    state.model.applyMaterialChoices(state.materialChoices);
+    clearRenderCaches();
+    cachedBufKey = "";
+    const te = texEngine();
+    if (te && te.preloadPalette) te.preloadPalette(state.model.palette);
+    renderDesignPanel();
+    renderBomPanel();
+    scheduleRender();
+    if (els.exportModal && !els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
+  }
+
+  function resetDesignChoices() {
+    if (!state.model || !state.model.applyMaterialChoices) return;
+    const defaults = {};
+    (state.model.materials || []).forEach((grp) => { defaults[grp.id] = grp.default; });
+    state.materialChoices = defaults;
+    try { window.localStorage.removeItem(designStorageKey(state.model.id)); } catch (_) {}
+    state.model.applyMaterialChoices(state.materialChoices);
+    clearRenderCaches();
+    cachedBufKey = "";
+    renderDesignPanel();
+    renderBomPanel();
+    scheduleRender();
+    showToast("Дизайн материалов сброшен к оригиналу.");
+  }
+
+  function isStepDone(stepId) { return Boolean(state.progress.completedSteps[stepId]); }
 
   function setStepDone(stepId, done) {
     if (done) state.progress.completedSteps[stepId] = true;
     else delete state.progress.completedSteps[stepId];
     saveProgress();
     renderLayersPanel();
-    renderStepGuideBar();
+    renderStepGuideCard();
   }
 
-  function isChecklistDone(stepId, itemId) {
-    return Boolean(state.progress.checklist[`${stepId}:${itemId}`]);
-  }
+  function isChecklistDone(stepId, itemId) { return Boolean(state.progress.checklist[`${stepId}:${itemId}`]); }
 
   function setChecklistDone(stepId, itemId, done) {
     const k = `${stepId}:${itemId}`;
     if (done) state.progress.checklist[k] = true;
     else delete state.progress.checklist[k];
     saveProgress();
-    renderStepGuideBar();
+    renderStepGuideCard();
   }
 
   // ------------------------------------------------------------------------
-  // Цвета и паттерны штриховки с учётом темы
+  // Цвета и паттерны штриховки
   // ------------------------------------------------------------------------
   function getBlueprintFillColor(entry) {
     const th = T();
@@ -447,10 +528,8 @@
     const p = document.createElement("canvas");
     p.width = 8; p.height = 8;
     const g = p.getContext("2d");
-    g.fillStyle = th.wallBg;
-    g.fillRect(0, 0, 8, 8);
-    g.strokeStyle = th.wallHatch;
-    g.lineWidth = 1;
+    g.fillStyle = th.wallBg; g.fillRect(0, 0, 8, 8);
+    g.strokeStyle = th.wallHatch; g.lineWidth = 1;
     g.beginPath();
     g.moveTo(-2, 8); g.lineTo(8, -2);
     g.moveTo(2, 10); g.lineTo(10, 2);
@@ -466,10 +545,8 @@
     const p = document.createElement("canvas");
     p.width = 10; p.height = 10;
     const g = p.getContext("2d");
-    g.fillStyle = th.digFill;
-    g.fillRect(0, 0, 10, 10);
-    g.strokeStyle = th.dig;
-    g.lineWidth = 1.2;
+    g.fillStyle = th.digFill; g.fillRect(0, 0, 10, 10);
+    g.strokeStyle = th.dig; g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(-2, 10); g.lineTo(10, -2);
     g.moveTo(2, 12); g.lineTo(12, 2);
@@ -487,7 +564,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // Буфер вокселей и 2D-проекции
+  // Буфер вокселей и 2D-проекции (включая полублоки/плиты)
   // ------------------------------------------------------------------------
   function getActiveStep() {
     if (!state.model) return null;
@@ -511,9 +588,7 @@
     if (!m || !buf) return { grid: [], digGrid: null };
     const sliceKey = state.sliceYAuto ? "auto" : `y${state.sliceY}`;
     const fullKey = `${cachedBufKey}|${sliceKey}`;
-    if (cachedTopKey === fullKey && cachedTopGrid) {
-      return { grid: cachedTopGrid, digGrid: cachedTopDigGrid };
-    }
+    if (cachedTopKey === fullKey && cachedTopGrid) return { grid: cachedTopGrid, digGrid: cachedTopDigGrid };
 
     const { x: w, z: h } = m.dimensions;
     const sliceLen = w * h;
@@ -531,8 +606,7 @@
       }
     } else {
       for (let i = 0; i < sliceLen; i++) {
-        let picked = 0;
-        let hasDig = 0;
+        let picked = 0, hasDig = 0;
         for (let by = buf.totalH - 1; by >= 0; by--) {
           const vIdx = by * sliceLen + i;
           if (buf.digFlags && buf.digFlags[vIdx]) hasDig = 1;
@@ -540,7 +614,7 @@
         }
         if (picked > 0) grid[i] = pk[picked];
         if (hasDig && picked === 0) digGrid[i] = 1;
-        else if (hasDig && picked > 0) digGrid[i] = 2; // под/рядом с блоком была выемка
+        else if (hasDig && picked > 0) digGrid[i] = 2;
       }
     }
 
@@ -577,30 +651,23 @@
     const pk = m.paletteKeys;
 
     let projW, projH, depthLen, face;
-    if (dir === "top") {
-      projW = W; projH = D; depthLen = H; face = "top";
-    } else if (dir === "front" || dir === "back") {
-      projW = W; projH = H; depthLen = D; face = "side";
-    } else {
-      projW = D; projH = H; depthLen = W; face = "side";
-    }
+    if (dir === "top") { projW = W; projH = D; depthLen = H; face = "top"; }
+    else if (dir === "front" || dir === "back") { projW = W; projH = H; depthLen = D; face = "side"; }
+    else { projW = D; projH = H; depthLen = W; face = "side"; }
 
     const total = projW * projH;
     const keys = new Array(total).fill(".");
+    const metas = new Uint8Array(total);
     const depths = new Int16Array(total);
     depths.fill(-1);
     const digMask = new Uint8Array(total);
 
-    const maxBy = cutEnabled && dir === "top"
-      ? Math.max(0, Math.min(H - 1, cutValue - m.minY))
-      : H - 1;
+    const maxBy = cutEnabled && dir === "top" ? Math.max(0, Math.min(H - 1, cutValue - m.minY)) : H - 1;
     const maxCutCoord = cutEnabled && dir !== "top" ? cutValue : null;
 
     for (let v = 0; v < projH; v++) {
       for (let u = 0; u < projW; u++) {
-        let foundK = 0;
-        let foundDepth = -1;
-        let foundDig = 0;
+        let foundK = 0, foundMeta = 0, foundDepth = -1, foundDig = 0;
 
         if (dir === "top") {
           const x = u, z = v;
@@ -608,78 +675,62 @@
             const idx = by * sliceLen + z * W + x;
             if (buf.digFlags && buf.digFlags[idx]) foundDig = 1;
             const kIdx = buf.voxels[idx];
-            if (kIdx > 0) { foundK = kIdx; foundDepth = maxBy - by; break; }
+            if (kIdx > 0) { foundK = kIdx; foundMeta = buf.meta[idx]; foundDepth = maxBy - by; break; }
           }
         } else if (dir === "front") {
-          // Смотрим с юга (+Z) на север (-Z), слева запад (X=0), сверху maxY
-          const x = u;
-          const by = H - 1 - v;
+          const x = u, by = H - 1 - v;
           const zStart = maxCutCoord !== null ? Math.max(0, Math.min(D - 1, maxCutCoord)) : D - 1;
           for (let z = zStart; z >= 0; z--) {
             const idx = by * sliceLen + z * W + x;
             if (buf.digFlags && buf.digFlags[idx]) foundDig = 1;
             const kIdx = buf.voxels[idx];
-            if (kIdx > 0) { foundK = kIdx; foundDepth = zStart - z; break; }
+            if (kIdx > 0) { foundK = kIdx; foundMeta = buf.meta[idx]; foundDepth = zStart - z; break; }
           }
         } else if (dir === "back") {
-          // Смотрим с севера (-Z) на юг (+Z), слева восток (X=W-1)
-          const x = W - 1 - u;
-          const by = H - 1 - v;
+          const x = W - 1 - u, by = H - 1 - v;
           const zStart = maxCutCoord !== null ? Math.max(0, Math.min(D - 1, maxCutCoord)) : 0;
           for (let z = zStart; z < D; z++) {
             const idx = by * sliceLen + z * W + x;
             if (buf.digFlags && buf.digFlags[idx]) foundDig = 1;
             const kIdx = buf.voxels[idx];
-            if (kIdx > 0) { foundK = kIdx; foundDepth = z - zStart; break; }
+            if (kIdx > 0) { foundK = kIdx; foundMeta = buf.meta[idx]; foundDepth = z - zStart; break; }
           }
         } else if (dir === "left") {
-          // Смотрим с запада (-X) на восток (+X), слева север (Z=0)
-          const z = u;
-          const by = H - 1 - v;
+          const z = u, by = H - 1 - v;
           const xStart = maxCutCoord !== null ? Math.max(0, Math.min(W - 1, maxCutCoord)) : 0;
           for (let x = xStart; x < W; x++) {
             const idx = by * sliceLen + z * W + x;
             if (buf.digFlags && buf.digFlags[idx]) foundDig = 1;
             const kIdx = buf.voxels[idx];
-            if (kIdx > 0) { foundK = kIdx; foundDepth = x - xStart; break; }
+            if (kIdx > 0) { foundK = kIdx; foundMeta = buf.meta[idx]; foundDepth = x - xStart; break; }
           }
         } else {
-          // right: смотрим с востока (+X) на запад (-X), слева юг (Z=D-1)
-          const z = D - 1 - u;
-          const by = H - 1 - v;
+          const z = D - 1 - u, by = H - 1 - v;
           const xStart = maxCutCoord !== null ? Math.max(0, Math.min(W - 1, maxCutCoord)) : W - 1;
           for (let x = xStart; x >= 0; x--) {
             const idx = by * sliceLen + z * W + x;
             if (buf.digFlags && buf.digFlags[idx]) foundDig = 1;
             const kIdx = buf.voxels[idx];
-            if (kIdx > 0) { foundK = kIdx; foundDepth = xStart - x; break; }
+            if (kIdx > 0) { foundK = kIdx; foundMeta = buf.meta[idx]; foundDepth = xStart - x; break; }
           }
         }
 
         const outIdx = v * projW + u;
-        if (foundK > 0) {
-          keys[outIdx] = pk[foundK];
-          depths[outIdx] = foundDepth;
-        }
+        if (foundK > 0) { keys[outIdx] = pk[foundK]; metas[outIdx] = foundMeta; depths[outIdx] = foundDepth; }
         if (foundDig && foundK === 0) digMask[outIdx] = 1;
       }
     }
 
-    cachedOrtho = { dir, projW, projH, depthLen, face, keys, depths, digMask, minY: m.minY, maxY: m.maxY };
+    cachedOrtho = { dir, projW, projH, depthLen, face, keys, metas, depths, digMask, minY: m.minY, maxY: m.maxY };
     cachedOrthoKey = key;
     return cachedOrtho;
   }
 
   function getOnionStep() {
     if (!state.model) return null;
-    if (state.onionRef === "auto") {
-      return state.activeStepIdx > 0 ? state.model.steps[state.activeStepIdx - 1] : null;
-    }
+    if (state.onionRef === "auto") return state.activeStepIdx > 0 ? state.model.steps[state.activeStepIdx - 1] : null;
     const idx = Number(state.onionRef);
-    if (Number.isInteger(idx) && idx >= 0 && idx < state.model.steps.length && idx !== state.activeStepIdx) {
-      return state.model.steps[idx];
-    }
-    return null;
+    return Number.isInteger(idx) && idx >= 0 && idx < state.model.steps.length && idx !== state.activeStepIdx ? state.model.steps[idx] : null;
   }
 
   function getLayerBitmap(grid, digGrid, palette, dims, mode, isOnion, highlightKey, cacheTag) {
@@ -703,14 +754,12 @@
         const cellIdx = row + x;
         const pKey = grid[cellIdx];
         const isDig = digGrid && digGrid[cellIdx] === 1;
-
         if (!isOnion && isDig) {
           g.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.25 : 0.72;
           g.fillStyle = th.dig;
           g.fillRect(x * scale, z * scale, scale, scale);
           continue;
         }
-
         if (!pKey || pKey === ".") continue;
         const entry = palette[pKey];
         if (!entry || entry.role === "air") continue;
@@ -724,7 +773,6 @@
 
         const dimmed = highlightKey && pKey !== highlightKey;
         g.globalAlpha = dimmed ? 0.16 : 1;
-
         if (highlightKey && pKey === highlightKey) {
           g.fillStyle = th.yellowFill;
           g.fillRect(x * scale, z * scale, scale, scale);
@@ -750,18 +798,11 @@
     if (!step) return result;
     if (Array.isArray(step.shafts)) {
       step.shafts.forEach((sh) => {
-        if (!sh.label) return;
-        result.push({
-          x: (sh.x1 + sh.x2 + 1) / 2,
-          z: (sh.z1 + sh.z2 + 1) / 2,
-          text: String(sh.label),
-          accent: "crimson"
-        });
+        if (sh.label) result.push({ x: (sh.x1 + sh.x2 + 1) / 2, z: (sh.z1 + sh.z2 + 1) / 2, text: String(sh.label), accent: "crimson" });
       });
     }
-    const pools = [step.labels, state.model?.rawJson?.labels, state.model?.rawJson?.zones];
     const seen = new Set();
-    pools.forEach((list) => {
+    [step.labels, state.model?.rawJson?.labels, state.model?.rawJson?.zones].forEach((list) => {
       if (!Array.isArray(list)) return;
       list.forEach((item) => {
         if (!item || typeof item !== "object") return;
@@ -791,7 +832,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // Отрисовка планов и осей
+  // Отрисовка осей, плана, ортогональных 2D-видов и HUD
   // ------------------------------------------------------------------------
   function drawBuildingAxes(targetCtx, axes, dims, ox, oy, cell, uiScale = 1) {
     if (!axes) return;
@@ -918,14 +959,12 @@
     };
 
     if (type === "elevator") {
-      targetCtx.strokeStyle = th.crimson;
-      targetCtx.lineWidth = 1;
+      targetCtx.strokeStyle = th.crimson; targetCtx.lineWidth = 1;
       targetCtx.beginPath();
       targetCtx.moveTo(sx + 2, sy + 2); targetCtx.lineTo(sx + sw - 2, sy + shH - 2);
       targetCtx.moveTo(sx + sw - 2, sy + 2); targetCtx.lineTo(sx + 2, sy + shH - 2);
       targetCtx.stroke();
-      targetCtx.strokeStyle = th.yellow;
-      targetCtx.lineWidth = Math.max(2, cell * 0.14);
+      targetCtx.strokeStyle = th.yellow; targetCtx.lineWidth = Math.max(2, cell * 0.14);
       targetCtx.beginPath();
       if (dir === "north") { targetCtx.moveTo(sx + sw * 0.2, sy + 1); targetCtx.lineTo(sx + sw * 0.8, sy + 1); }
       else if (dir === "south") { targetCtx.moveTo(sx + sw * 0.2, sy + shH - 1); targetCtx.lineTo(sx + sw * 0.8, sy + shH - 1); }
@@ -935,8 +974,7 @@
     } else {
       const horiz = dir === "west" || dir === "east";
       const steps = Math.max(4, Math.min(12, Math.floor((horiz ? sw : shH) / Math.max(3, cell * 0.45))));
-      targetCtx.strokeStyle = th.stepLine;
-      targetCtx.lineWidth = 1;
+      targetCtx.strokeStyle = th.stepLine; targetCtx.lineWidth = 1;
       targetCtx.beginPath();
       for (let i = 1; i < steps; i++) {
         const t = i / steps;
@@ -1080,6 +1118,13 @@
               if (!isSolidAt(x - 1, z)) { targetCtx.moveTo(px + lw / 2, py); targetCtx.lineTo(px + lw / 2, py + cell); }
               if (!isSolidAt(x + 1, z)) { targetCtx.moveTo(px + cell - lw / 2, py); targetCtx.lineTo(px + cell - lw / 2, py + cell); }
               targetCtx.stroke();
+              if (entry.shape === "slab") {
+                targetCtx.strokeStyle = th.yellow;
+                targetCtx.lineWidth = Math.max(1, lw * 0.75);
+                targetCtx.setLineDash([3, 2]);
+                targetCtx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
+                targetCtx.setLineDash([]);
+              }
             } else if (entry.role === "column") {
               targetCtx.fillStyle = th.columnFill;
               targetCtx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
@@ -1145,12 +1190,10 @@
     if ((mode === "blueprint" || isOnion) && step && Array.isArray(step.shafts)) {
       step.shafts.forEach((sh) => drawShaftSymbolBlueprint(targetCtx, sh, ox, oy, cell, isOnion, opacity, highlightKey));
     }
-
     if (!isOnion && mode === "blueprint" && showFurniture && step && window.NesteysCAD?.furniture2d) {
       targetCtx.globalAlpha = highlightKey ? 0.35 : 1;
       window.NesteysCAD.furniture2d.draw(targetCtx, step.furniture, ox, oy, cell, { viewBounds, uiScale, isLight: th.isLight });
     }
-
     if (!isOnion && showShaftLabels && step) {
       const labels = collectStepLabels(step);
       if (labels.length > 0) {
@@ -1231,9 +1274,7 @@
       }
       targetCtx.textAlign = "right"; targetCtx.textBaseline = "middle";
       if (yOrigin !== null) {
-        // Для вертикальных видов подписываем мировые отметки Y снизу вверх
-        const yMin = yOrigin;
-        const yMax = yOrigin + h - 1;
+        const yMin = yOrigin, yMax = yOrigin + h - 1;
         const yStep = pickStep(cell, 26 * uiScale);
         for (let wy = yMin; wy <= yMax; wy += yStep) {
           const row = yMax - wy;
@@ -1277,7 +1318,7 @@
   function drawOrthoView(targetCtx, proj, ox, oy, cell, opts = {}) {
     const th = T();
     const { style = "blocks", highlightKey = null, uiScale = 1 } = opts;
-    const { projW, projH, depthLen, face, keys, depths, digMask, minY, maxY, dir } = proj;
+    const { projW, projH, depthLen, face, keys, metas, depths, digMask, minY, maxY, dir } = proj;
     const palette = state.model.palette;
     const hatch = style === "blueprint" ? getWallHatchPattern(targetCtx) : null;
     const digPat = getDigHatchPattern(targetCtx);
@@ -1300,8 +1341,7 @@
           targetCtx.fillStyle = digPat || th.digFill;
           targetCtx.fillRect(px, py, cell, cell);
           if (cell >= 6) {
-            targetCtx.strokeStyle = th.dig;
-            targetCtx.lineWidth = 1;
+            targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = 1;
             targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
           }
           continue;
@@ -1310,37 +1350,60 @@
         const entry = palette[pKey];
         if (!entry || entry.role === "air") continue;
 
+        const mInfo = unpackMeta(metas ? metas[i] : 0);
+        const effShape = mInfo.shape !== "auto" ? mInfo.shape : (entry.shape || "cube");
+        const effHalf = mInfo.shape !== "auto" ? mInfo.half : (entry.half || "bottom");
+        const isSideSlab = dir !== "top" && effShape === "slab";
+
+        const drawY = isSideSlab && effHalf === "bottom" ? py + cell / 2 : py;
+        const drawH = isSideSlab ? cell / 2 : cell;
+
         const dimmed = highlightKey && pKey !== highlightKey;
         targetCtx.globalAlpha = dimmed ? 0.16 : 1;
 
+        if (isSideSlab) {
+          // Тёмный проём под верхней плитой (продух) или пустота над нижней плитой
+          const gapY = effHalf === "top" ? py + cell / 2 : py;
+          targetCtx.fillStyle = th.ventHole;
+          targetCtx.fillRect(px, gapY, cell, cell / 2);
+        }
+
         if (highlightKey && pKey === highlightKey) {
           targetCtx.fillStyle = th.yellowFill;
-          targetCtx.fillRect(px, py, cell, cell);
+          targetCtx.fillRect(px, drawY, cell, drawH);
         } else if (style === "blocks") {
           const tile = cell >= 4 ? getTileCanvas(entry.block, entry.role, face) : null;
-          if (tile) targetCtx.drawImage(tile, px, py, cell, cell);
-          else { targetCtx.fillStyle = getBlockColorPair(entry.block, entry.role).base; targetCtx.fillRect(px, py, cell, cell); }
+          if (tile) {
+            if (isSideSlab) {
+              const sy = effHalf === "top" ? 0 : tile.height / 2;
+              targetCtx.drawImage(tile, 0, sy, tile.width, tile.height / 2, px, drawY, cell, drawH);
+            } else {
+              targetCtx.drawImage(tile, px, py, cell, cell);
+            }
+          } else {
+            targetCtx.fillStyle = getBlockColorPair(entry.block, entry.role).base;
+            targetCtx.fillRect(px, drawY, cell, drawH);
+          }
         } else {
           targetCtx.fillStyle = entry.role === "wall" && hatch ? hatch : getBlueprintFillColor(entry);
-          targetCtx.fillRect(px, py, cell, cell);
+          targetCtx.fillRect(px, drawY, cell, drawH);
           if (cell >= 6 && (entry.role === "wall" || entry.role === "markup")) {
             targetCtx.strokeStyle = th.border;
             targetCtx.lineWidth = 0.8;
-            targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            targetCtx.strokeRect(px + 0.5, drawY + 0.5, cell - 1, Math.max(1, drawH - 1));
           }
         }
 
-        // Лёгкое затенение дальних плоскостей для читаемости глубины
         const d = depths[i];
         if (d > 0 && depthLen > 1) {
           const shade = Math.min(0.45, (d / depthLen) * 0.55);
           targetCtx.fillStyle = `rgba(15, 23, 42, ${shade.toFixed(3)})`;
-          targetCtx.fillRect(px, py, cell, cell);
+          targetCtx.fillRect(px, drawY, cell, drawH);
         }
         if (cell >= 14 && style === "blocks") {
           targetCtx.strokeStyle = th.cellBorder;
           targetCtx.lineWidth = 1;
-          targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+          targetCtx.strokeRect(px + 0.5, drawY + 0.5, cell - 1, Math.max(1, drawH - 1));
         }
       }
     }
@@ -1352,9 +1415,8 @@
       targetCtx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, projW * cell, projH * cell);
     }
 
-    // Линия земли Y = 0 на боковых видах
     if (dir !== "top" && minY <= 0 && maxY >= 0) {
-      const groundRow = maxY - 0 + 1; // нижняя грань слоя Y=0
+      const groundRow = maxY - 0 + 1;
       const gy = Math.round(oy + groundRow * cell) + 0.5;
       targetCtx.strokeStyle = th.groundLine;
       targetCtx.lineWidth = 2 * uiScale;
@@ -1373,9 +1435,7 @@
     if (state.showRulers) {
       const labelX = (dir === "left" || dir === "right") ? "Z" : "X";
       const labelY = dir === "top" ? "Z" : "Y";
-      drawRulers(targetCtx, projW, projH, ox, oy, cell, uiScale, {
-        labelX, labelY, yOrigin: dir === "top" ? null : minY
-      });
+      drawRulers(targetCtx, projW, projH, ox, oy, cell, uiScale, { labelX, labelY, yOrigin: dir === "top" ? null : minY });
     }
     targetCtx.restore();
   }
@@ -1384,7 +1444,7 @@
     if (!step || rectW < 340) return;
     const th = T();
     targetCtx.save();
-    const cx = rectW - 30, cy = 70;
+    const cx = rectW - 28, cy = 30;
     const elev = `Y:${formatElevation(step.yStart)}..${formatElevation(step.yEnd)}`;
     const sliceStr = state.sliceYAuto ? "Автоплан" : `Срез Y:${formatElevation(state.sliceY)}`;
 
@@ -1439,14 +1499,8 @@
         ctx.beginPath();
         const startX = ((ox % bgStep) + bgStep) % bgStep;
         const startY = ((oy % bgStep) + bgStep) % bgStep;
-        for (let px = startX; px < rect.width; px += bgStep) {
-          const x = Math.round(px) + 0.5;
-          ctx.moveTo(x, 0); ctx.lineTo(x, rect.height);
-        }
-        for (let py = startY; py < rect.height; py += bgStep) {
-          const y = Math.round(py) + 0.5;
-          ctx.moveTo(0, y); ctx.lineTo(rect.width, y);
-        }
+        for (let px = startX; px < rect.width; px += bgStep) { const x = Math.round(px) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); }
+        for (let py = startY; py < rect.height; py += bgStep) { const y = Math.round(py) + 0.5; ctx.moveTo(0, y); ctx.lineTo(rect.width, y); }
         ctx.stroke();
         ctx.restore();
       }
@@ -1508,16 +1562,13 @@
       ctx.strokeStyle = th.yellow; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       ctx.setLineDash([]);
-      [[ax, ay], [bx, by]].forEach(([px, py]) => {
-        ctx.fillStyle = th.yellow; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
-      });
-      const du = Math.abs(state.rulerEnd.u - state.rulerStart.u);
-      const dv = Math.abs(state.rulerEnd.v - state.rulerStart.v);
+      [[ax, ay], [bx, by]].forEach(([px, py]) => { ctx.fillStyle = th.yellow; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill(); });
+      const du = Math.abs(state.rulerEnd.u - state.rulerStart.u), dv = Math.abs(state.rulerEnd.v - state.rulerStart.v);
       const label = `Δ1:${du} Δ2:${dv} · L=${Math.hypot(du, dv).toFixed(1)} (${du + 1}×${dv + 1} кл.)`;
       ctx.font = `700 11px "JetBrains Mono", monospace`;
       const tw = ctx.measureText(label).width;
       const lx = Math.max(tw / 2 + 10, Math.min(rect.width - tw / 2 - 10, (ax + bx) / 2));
-      const ly = Math.max(60, (ay + by) / 2 - 16);
+      const ly = Math.max(54, (ay + by) / 2 - 16);
       ctx.fillStyle = th.overlayBg;
       ctx.fillRect(lx - tw / 2 - 6, ly - 10, tw + 12, 20);
       ctx.strokeStyle = th.yellow; ctx.lineWidth = 1;
@@ -1531,10 +1582,7 @@
   function scheduleRender() {
     if (rafPending) return;
     rafPending = true;
-    requestAnimationFrame(() => {
-      rafPending = false;
-      renderCanvas();
-    });
+    requestAnimationFrame(() => { rafPending = false; renderCanvas(); });
   }
 
   function getActiveDims2D() {
@@ -1551,11 +1599,11 @@
     const rect = els.canvas.getBoundingClientRect();
     const { w, h } = getActiveDims2D();
     const axesExtra = state.viewMode === "blueprint" && state.showAxes ? 36 : 0;
-    const viewsExtra = state.viewMode === "views" ? 38 : 0;
-    const padLeft = (state.showRulers ? 48 : 16) + axesExtra;
-    const padRight = state.showRulers ? 34 : 16;
-    const padTop = (state.showRulers ? 66 : 48) + axesExtra + viewsExtra;
-    const padBottom = state.showRulers ? 58 : 38;
+    const viewsExtra = state.viewMode === "views" ? 46 : 0;
+    const padLeft = (state.showRulers ? 48 : 20) + axesExtra;
+    const padRight = state.showRulers ? 40 : 20;
+    const padTop = (state.showRulers ? 48 : 28) + axesExtra + viewsExtra;
+    const padBottom = (state.showRulers ? 92 : 76);
     const availW = Math.max(80, rect.width - padLeft - padRight);
     const availH = Math.max(80, rect.height - padTop - padBottom);
 
@@ -1572,7 +1620,6 @@
   function updateZoomHud() {
     const pct = Math.max(1, Math.round((state.camera.cellPx / 24) * 100));
     if (els.zoomPct) els.zoomPct.textContent = `${pct}%`;
-    if (els.hudZoom) els.hudZoom.textContent = `${pct}%`;
   }
 
   function zoomAt(factor, screenX, screenY) {
@@ -1605,19 +1652,11 @@
     const m = state.model;
     if (!m) return { items: [], total: 0, digTotal: 0 };
     const step = getActiveStep();
-    let countsMap = new Map();
-    let digTotal = 0;
+    let countsMap = new Map(), digTotal = 0;
 
-    if (scope === "step" && step) {
-      countsMap = step.placedCounts || new Map();
-      digTotal = step.digCount || 0;
-    } else if (scope === "cumulative" && step) {
-      countsMap = step.cumulativeCounts || new Map();
-      digTotal = step.cumulativeDigCount || 0;
-    } else {
-      countsMap = m.totalCounts || new Map();
-      digTotal = m.totalDigCount || 0;
-    }
+    if (scope === "step" && step) { countsMap = step.placedCounts || new Map(); digTotal = step.digCount || 0; }
+    else if (scope === "cumulative" && step) { countsMap = step.cumulativeCounts || new Map(); digTotal = step.cumulativeDigCount || 0; }
+    else { countsMap = m.totalCounts || new Map(); digTotal = m.totalDigCount || 0; }
 
     let total = 0;
     const items = [];
@@ -1648,8 +1687,7 @@
 
   function syncOrthoCutControls() {
     if (!state.model || !els.orthoCutRange) return;
-    const mn = getOrthoMinCut(state.orthoDir);
-    const mx = getOrthoMaxCut(state.orthoDir);
+    const mn = getOrthoMinCut(state.orthoDir), mx = getOrthoMaxCut(state.orthoDir);
     els.orthoCutRange.min = String(mn);
     els.orthoCutRange.max = String(mx);
     if (state.orthoCutValue < mn || state.orthoCutValue > mx) state.orthoCutValue = Math.round((mn + mx) / 2);
@@ -1707,9 +1745,7 @@
     els.layerStack.innerHTML = m.steps.map((step, idx) => {
       const active = idx === state.activeStepIdx;
       const done = isStepDone(step.id);
-      const yr = step.yStart === step.yEnd
-        ? `Y:${formatElevation(step.yStart)}`
-        : `Y:${formatElevation(step.yStart)}..${formatElevation(step.yEnd)}`;
+      const yr = step.yStart === step.yEnd ? `Y:${formatElevation(step.yStart)}` : `Y:${formatElevation(step.yStart)}..${formatElevation(step.yEnd)}`;
       return `
         <div class="step-item ${active ? "is-active" : ""} ${done ? "is-done" : ""}">
           <label class="step-check-wrap" title="Отметить шаг выполненным">
@@ -1736,21 +1772,20 @@
 
     const active = getActiveStep();
     if (els.hudLayer && active) {
-      els.hudLayer.textContent = `Шаг ${active.idx + 1}/${m.steps.length}: ${active.title}`;
-      els.hudLayer.title = els.hudLayer.textContent;
+      els.hudLayer.textContent = `Шаг ${active.idx + 1}/${m.steps.length}`;
+      els.hudLayer.title = `Шаг ${active.idx + 1}: ${active.title}`;
     }
   }
 
-  function renderStepGuideBar() {
-    const bar = els.stepGuideBar;
+  function renderStepGuideCard() {
+    const card = els.stepGuideCard;
     const m = state.model;
     const step = getActiveStep();
-    if (!bar || !m || !step) {
-      if (bar) bar.hidden = true;
+    if (!card || !m || !step) {
+      if (card) card.hidden = true;
       return;
     }
-    bar.hidden = false;
-    bar.classList.toggle("is-collapsed", state.stepBarCollapsed);
+    card.hidden = false;
 
     const done = isStepDone(step.id);
     const badge = els.stepCatBadge;
@@ -1770,14 +1805,13 @@
 
     els.stepGuideTitle.textContent = step.title;
     els.stepGuideY.textContent = step.yStart === step.yEnd
-      ? `Y: ${formatElevation(step.yStart)}`
-      : `Y: ${formatElevation(step.yStart)} .. ${formatElevation(step.yEnd)}`;
+      ? `Высота Y: ${formatElevation(step.yStart)}`
+      : `Высота Y: ${formatElevation(step.yStart)} .. ${formatElevation(step.yEnd)}`;
 
     els.prevStepBtn.disabled = state.activeStepIdx <= 0;
     els.nextStepBtn.disabled = state.activeStepIdx >= m.steps.length - 1;
-    els.toggleStepDoneBtn.textContent = done ? "↺ Снять" : "✓ Готово";
+    els.toggleStepDoneBtn.textContent = done ? "↺" : "✓";
     els.toggleStepDoneBtn.classList.toggle("is-active", done);
-    els.collapseStepBarBtn.textContent = state.stepBarCollapsed ? "Инструкция" : "Скрыть";
 
     els.stepGuideDesc.textContent = step.description || "Описание для этого шага не заполнено.";
     if (step.checklist && step.checklist.length > 0) {
@@ -1798,7 +1832,6 @@
 
     const hasImages = Array.isArray(step.images) && step.images.length > 0;
     els.stepImagesStrip.hidden = !hasImages;
-    els.stepGuideBody.classList.toggle("is-single", !hasImages);
     if (hasImages) {
       els.stepImagesStrip.innerHTML = step.images.map((img, i) => {
         const src = safeUrl(img.src, true);
@@ -1830,6 +1863,10 @@
     const { items, total, digTotal } = computeBom(state.bomScope);
     els.bomTotal.textContent = `${total} шт.`;
     els.bomStacks.textContent = formatStacks(total);
+    if (els.bomDigSummaryRow) {
+      els.bomDigSummaryRow.hidden = digTotal <= 0;
+      if (els.bomDigTotalSummary) els.bomDigTotalSummary.textContent = `${digTotal} шт.`;
+    }
     els.clearHighlightBtn.hidden = !state.highlightKey;
 
     if (els.bomDigSection) {
@@ -1845,16 +1882,60 @@
       els.bomList.innerHTML = `<p class="panel-hint">${digTotal > 0 ? "В этом объёме только выемка грунта." : "Нет блоков для установки."}</p>`;
       return;
     }
-    els.bomList.innerHTML = items.map((item) => `
-      <button type="button" class="bom-row ${state.highlightKey === item.key ? "is-selected" : ""}" data-bom-key="${escapeHtml(item.key)}">
-        <span class="bom-swatch" style="background:${escapeHtml(getSwatchColor(item.key))};"></span>
-        <span class="bom-info">
-          <span class="bom-name">${escapeHtml(item.name)}</span>
-          <span class="bom-id">${escapeHtml(item.block)}</span>
-        </span>
-        <span class="bom-qty">${item.qty}<span class="bom-stacks">${escapeHtml(formatStacks(item.qty))}</span></span>
-      </button>
-    `).join("");
+
+    els.bomList.innerHTML = items.map((item) => {
+      const swStyle = getBlockSwatchStyle(item.block, item.role, true);
+      return `
+        <button type="button" class="bom-row ${state.highlightKey === item.key ? "is-selected" : ""}" data-bom-key="${escapeHtml(item.key)}">
+          <span class="bom-swatch" style="${escapeHtml(swStyle)}"></span>
+          <span class="bom-info">
+            <span class="bom-name">${escapeHtml(item.name)}</span>
+            <span class="bom-id">${escapeHtml(item.block)}</span>
+          </span>
+          <span class="bom-qty">${item.qty}<span class="bom-stacks">${escapeHtml(formatStacks(item.qty))}</span></span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function renderDesignPanel() {
+    if (!els.designGroupsList) return;
+    const m = state.model;
+    const groups = m && Array.isArray(m.materials) ? m.materials : [];
+    if (groups.length === 0) {
+      els.designGroupsList.innerHTML = `<p class="panel-hint">Для этого проекта пока не заданы сменные варианты блоков. Их можно добавить в секцию <code>materials</code> в JSON.</p>`;
+      if (els.resetDesignBtn) els.resetDesignBtn.hidden = true;
+      return;
+    }
+
+    let hasCustom = false;
+    els.designGroupsList.innerHTML = groups.map((grp) => {
+      const curId = state.materialChoices[grp.id] || grp.default;
+      if (curId !== grp.default) hasCustom = true;
+      const curOpt = grp.options.find((o) => o.id === curId) || grp.options[0];
+      return `
+        <div class="design-group">
+          <div class="design-group__head">
+            <span class="design-group__title">${escapeHtml(grp.label)}</span>
+            <span class="design-group__active">${escapeHtml(curOpt.label)}</span>
+          </div>
+          <div class="design-options">
+            ${grp.options.map((opt) => {
+              const selected = opt.id === curId;
+              const swStyle = getBlockSwatchStyle(opt.preview, "wall", true);
+              return `
+                <button type="button" class="design-opt ${selected ? "is-selected" : ""}" data-mat-group="${escapeHtml(grp.id)}" data-mat-opt="${escapeHtml(opt.id)}">
+                  <span class="design-opt__swatch" style="${escapeHtml(swStyle)}"></span>
+                  <span class="design-opt__label">${escapeHtml(opt.label)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    if (els.resetDesignBtn) els.resetDesignBtn.hidden = !hasCustom;
   }
 
   function renderInfoPanel() {
@@ -1878,7 +1959,7 @@
               <div class="info-ref-meta"><span>${escapeHtml(title)}</span>${srcUrl ? `<a href="${escapeHtml(srcUrl)}" target="_blank" rel="noopener noreferrer">Источник ↗</a>` : ""}</div>
             </div>`;
         }).join("")}</div>`
-      : `<p class="panel-hint">Общие референсы не добавлены. Фото каждого этапа можно задать в массиве <code>images</code> внутри шага.</p>`;
+      : `<p class="panel-hint">Общие референсы не добавлены. Фото этапов можно задавать внутри каждого шага (<code>images</code>).</p>`;
 
     els.infoPane.innerHTML = `
       <h4 class="info-title">${escapeHtml(m.title)}</h4>
@@ -1913,12 +1994,10 @@
     if (!state.model) return;
     state.activeStepIdx = Math.max(0, Math.min(state.model.steps.length - 1, idx));
     state.highlightKey = null;
-    cachedBufKey = "";
-    cachedTopKey = "";
-    cachedOrthoKey = "";
+    cachedBufKey = ""; cachedTopKey = ""; cachedOrthoKey = "";
     syncSliceControls();
     renderLayersPanel();
-    renderStepGuideBar();
+    renderStepGuideCard();
     renderBomPanel();
     scheduleRender();
   }
@@ -1934,12 +2013,31 @@
     fitToScreen();
   }
 
+  function preloadAllModelTextures(model) {
+    const te = texEngine();
+    if (!te || !te.preloadPalette) return;
+    const combined = { ...model.palette };
+    let idx = 0;
+    (model.materials || []).forEach((grp) => {
+      grp.options.forEach((opt) => {
+        if (opt.preview) combined[`__m${idx++}`] = { block: opt.preview, role: "wall" };
+        Object.values(opt.palette || {}).forEach((patch) => {
+          if (patch && patch.block) combined[`__m${idx++}`] = { block: patch.block, role: patch.role || "wall" };
+        });
+      });
+    });
+    te.preloadPalette(combined);
+  }
+
   function applyModel(model, warnings = []) {
     clearRenderCaches();
     cachedBuf = null; cachedBufKey = "";
     state.model = model;
     state.activeStepIdx = 0;
     state.progress = loadProgress(model.id);
+    state.materialChoices = loadDesignChoices(model);
+    if (model.applyMaterialChoices) model.applyMaterialChoices(state.materialChoices);
+
     state.sliceYAuto = true;
     state.sliceY = model.minY;
     state.orthoCutEnabled = false;
@@ -1949,22 +2047,21 @@
     state.onionRef = "auto";
     if (els.stageEmpty) els.stageEmpty.hidden = true;
 
-    const te = texEngine();
-    if (te && te.preloadPalette) te.preloadPalette(model.palette);
-
+    preloadAllModelTextures(model);
     syncSliceControls();
     syncOrthoCutControls();
     renderTopBar();
     renderLayersPanel();
-    renderStepGuideBar();
+    renderStepGuideCard();
     renderBomPanel();
+    renderDesignPanel();
     renderInfoPanel();
     fitToScreen();
     if (warnings.length > 0) showToast(`Загружено с предупреждениями (${warnings.length}): ${warnings[0]}`, false, 6000);
   }
 
   // ------------------------------------------------------------------------
-  // Экспорт PNG (светлая и тёмная темы)
+  // Экспорт PNG
   // ------------------------------------------------------------------------
   function drawSkewedBadge(c, x, y, scale) {
     const th = T();
@@ -2121,7 +2218,7 @@
         const text = `${item.name} (${item.qty})`;
         const tw = g.measureText(text).width;
         if (cursorX + swSize + 8 * uiScale + tw + 20 * uiScale > legX + legW) break;
-        const tile = state.viewMode === "blocks" ? getTileCanvas(item.block, item.role, "top") : null;
+        const tile = getTileCanvas(item.block, item.role, "top");
         if (tile) { g.imageSmoothingEnabled = false; g.drawImage(tile, cursorX, cy - swSize / 2, swSize, swSize); }
         else { g.fillStyle = getSwatchColor(item.key); g.fillRect(cursorX, cy - swSize / 2, swSize, swSize); }
         g.strokeStyle = th.border; g.lineWidth = 1; g.strokeRect(cursorX, cy - swSize / 2, swSize, swSize);
@@ -2162,7 +2259,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // Файлы и загрузка проектов
+  // Загрузка проектов и ресурспаков
   // ------------------------------------------------------------------------
   async function handleZipPackFile(file) {
     const te = texEngine();
@@ -2173,6 +2270,7 @@
     showToast(`Распаковка пака «${file.name}»…`, false, 0);
     try {
       const res = await te.loadResourcePackZip(file);
+      swatchDataUrlCache.clear();
       updateTexPackUi();
       showToast(`Подключён ресурспак «${res.packName}» (${res.count} текстур)!`, false, 5000);
     } catch (err) {
@@ -2182,15 +2280,9 @@
 
   async function handleFile(file) {
     if (!file) return;
-    if (String(file.name || "").toLowerCase().endsWith(".zip")) {
-      await handleZipPackFile(file);
-      return;
-    }
+    if (String(file.name || "").toLowerCase().endsWith(".zip")) { await handleZipPackFile(file); return; }
     const importer = window.NesteysCAD.importers.findByFilename(file.name);
-    if (!importer) {
-      showToast(`Формат «${file.name}» не поддерживается. Нужен .json или .zip.`, true, 6000);
-      return;
-    }
+    if (!importer) { showToast(`Формат «${file.name}» не поддерживается. Нужен .json или .zip.`, true, 6000); return; }
     try {
       const { model, warnings } = await importer.parseFile(file);
       applyModel(model, warnings);
@@ -2206,7 +2298,7 @@
     if (!importer || !sample) return;
     const { model, warnings } = importer.parseObject(sample);
     applyModel(model, warnings);
-    showToast("Открыт пример формата v3.0 (разметка + подвал).");
+    showToast("Открыт пример формата v3.1 (разметка + подвал + выбор дизайна).");
   }
 
   async function loadInitialBlueprint() {
@@ -2229,11 +2321,11 @@
         return;
       }
       if (els.stageEmpty) els.stageEmpty.hidden = false;
-      renderTopBar(); renderLayersPanel(); renderStepGuideBar(); renderBomPanel(); renderInfoPanel();
+      renderTopBar(); renderLayersPanel(); renderStepGuideCard(); renderBomPanel(); renderDesignPanel(); renderInfoPanel();
       if (requestedId) showToast(`Гайд «${requestedId}» не найден в каталоге.`, true, 5000);
     } catch (_) {
       if (els.stageEmpty) els.stageEmpty.hidden = false;
-      renderTopBar(); renderLayersPanel(); renderStepGuideBar(); renderBomPanel(); renderInfoPanel();
+      renderTopBar(); renderLayersPanel(); renderStepGuideCard(); renderBomPanel(); renderDesignPanel(); renderInfoPanel();
     }
   }
 
@@ -2262,6 +2354,15 @@
     els.drawerBackdrop.classList.remove("is-open");
   }
 
+  function toggleDesktopPanel(side) {
+    const panel = side === "left" ? els.leftPanel : els.rightPanel;
+    const btn = document.getElementById(side === "left" ? "toggleLeftDesktop" : "toggleRightDesktop");
+    if (!panel) return;
+    const collapsed = panel.classList.toggle("is-collapsed");
+    if (btn) btn.classList.toggle("is-active", !collapsed);
+    setTimeout(scheduleRender, 20);
+  }
+
   function toggleRulerMode(force) {
     state.rulerMode = force !== undefined ? force : !state.rulerMode;
     els.rulerBtn.classList.toggle("is-active", state.rulerMode);
@@ -2277,7 +2378,7 @@
     state.hoverCell = cell;
     if (!cell || !state.model) {
       els.hudCoords.textContent = "X:--  Z:--";
-      els.hudBlock.textContent = "—";
+      els.hudBlock.textContent = "Наведите на чертёж";
       return;
     }
 
@@ -2292,7 +2393,7 @@
         ? `X:${cell.u}  Z:${cell.v}`
         : `${state.orthoDir === "left" || state.orthoDir === "right" ? "Z" : "X"}:${cell.u}  Y:${formatElevation(wy)}`;
       els.hudBlock.textContent = entry && entry.role !== "air"
-        ? blockReadableName(entry.block, entry)
+        ? `${blockReadableName(entry.block, entry)} (${entry.block})`
         : (proj.digMask[idx] ? "Выемка грунта" : "Пусто");
     } else {
       const { grid, digGrid } = getPlanGrids(state.displayScope, state.activeStepIdx);
@@ -2408,36 +2509,30 @@
       document.querySelectorAll("[data-ortho-style]").forEach((b) => b.classList.toggle("is-active", b === btn));
       scheduleRender();
     }));
-    els.orthoCutToggle?.addEventListener("change", (e) => {
-      state.orthoCutEnabled = e.target.checked;
-      syncOrthoCutControls(); scheduleRender();
-    });
-    els.orthoCutRange?.addEventListener("input", (e) => {
-      state.orthoCutValue = Number(e.target.value);
-      syncOrthoCutControls(); scheduleRender();
-    });
+    els.orthoCutToggle?.addEventListener("change", (e) => { state.orthoCutEnabled = e.target.checked; syncOrthoCutControls(); scheduleRender(); });
+    els.orthoCutRange?.addEventListener("input", (e) => { state.orthoCutValue = Number(e.target.value); syncOrthoCutControls(); scheduleRender(); });
 
     document.querySelectorAll("[data-display-scope]").forEach((btn) => btn.addEventListener("click", () => {
       state.displayScope = btn.dataset.displayScope;
       cachedBufKey = ""; cachedTopKey = ""; cachedOrthoKey = "";
-      renderStepGuideBar();
+      renderStepGuideCard();
       scheduleRender();
     }));
 
-    document.getElementById("toggleLeftDesktop")?.addEventListener("click", (e) => {
-      const collapsed = els.leftPanel.classList.toggle("is-collapsed");
-      e.currentTarget.classList.toggle("is-active", !collapsed);
-      setTimeout(scheduleRender, 20);
-    });
-    document.getElementById("toggleRightDesktop")?.addEventListener("click", (e) => {
-      const collapsed = els.rightPanel.classList.toggle("is-collapsed");
-      e.currentTarget.classList.toggle("is-active", !collapsed);
-      setTimeout(scheduleRender, 20);
-    });
+    document.getElementById("toggleLeftDesktop")?.addEventListener("click", () => toggleDesktopPanel("left"));
+    document.getElementById("toggleRightDesktop")?.addEventListener("click", () => toggleDesktopPanel("right"));
     document.getElementById("toggleLeftMobile")?.addEventListener("click", () => setMobileDrawer("left", !els.leftPanel.classList.contains("is-open")));
     document.getElementById("toggleRightMobile")?.addEventListener("click", () => setMobileDrawer("right", !els.rightPanel.classList.contains("is-open")));
     els.drawerBackdrop.addEventListener("click", closeAllDrawers);
-    document.querySelectorAll("[data-close-drawer]").forEach((b) => b.addEventListener("click", closeAllDrawers));
+
+    document.getElementById("closeLeftBtn")?.addEventListener("click", () => {
+      if (window.innerWidth <= 980) closeAllDrawers();
+      else toggleDesktopPanel("left");
+    });
+    document.getElementById("closeRightBtn")?.addEventListener("click", () => {
+      if (window.innerWidth <= 980) closeAllDrawers();
+      else toggleDesktopPanel("right");
+    });
 
     document.getElementById("openFileBtn")?.addEventListener("click", () => els.fileInput.click());
     document.getElementById("emptyOpenJsonBtn")?.addEventListener("click", () => els.fileInput.click());
@@ -2457,6 +2552,7 @@
       const te = texEngine();
       if (te && te.clearResourcePack) {
         await te.clearResourcePack();
+        swatchDataUrlCache.clear();
         updateTexPackUi();
         showToast("Возвращены ванильные текстуры Minecraft.");
       }
@@ -2477,11 +2573,6 @@
       const st = getActiveStep();
       if (st) setStepDone(st.id, !isStepDone(st.id));
     });
-    els.collapseStepBarBtn?.addEventListener("click", () => {
-      state.stepBarCollapsed = !state.stepBarCollapsed;
-      renderStepGuideBar();
-      setTimeout(scheduleRender, 20);
-    });
     els.stepChecklist?.addEventListener("change", (e) => {
       const cb = e.target.closest("[data-cl-item]");
       if (cb) setChecklistDone(cb.dataset.clStep, cb.dataset.clItem, cb.checked);
@@ -2492,22 +2583,16 @@
     });
 
     els.sliceYAutoToggle?.addEventListener("change", (e) => {
-      state.sliceYAuto = e.target.checked;
-      cachedTopKey = "";
-      syncSliceControls(); scheduleRender();
+      state.sliceYAuto = e.target.checked; cachedTopKey = ""; syncSliceControls(); scheduleRender();
     });
     els.sliceYRange?.addEventListener("input", (e) => {
-      state.sliceY = Number(e.target.value);
-      state.sliceYAuto = false;
-      cachedTopKey = "";
-      syncSliceControls(); scheduleRender();
+      state.sliceY = Number(e.target.value); state.sliceYAuto = false; cachedTopKey = ""; syncSliceControls(); scheduleRender();
     });
 
     document.getElementById("onionToggle")?.addEventListener("change", (e) => { state.onionEnabled = e.target.checked; scheduleRender(); });
     const onionVal = document.getElementById("onionOpacityVal");
     document.getElementById("onionOpacity")?.addEventListener("input", (e) => {
-      const v = Number(e.target.value);
-      state.onionOpacity = v / 100;
+      const v = Number(e.target.value); state.onionOpacity = v / 100;
       if (onionVal) onionVal.textContent = `${v}%`;
       scheduleRender();
     });
@@ -2532,6 +2617,7 @@
       const target = btn.dataset.itab;
       document.querySelectorAll("[data-itab]").forEach((b) => b.classList.toggle("is-active", b === btn));
       els.bomPane.hidden = target !== "bom";
+      els.designPane.hidden = target !== "design";
       els.infoPane.hidden = target !== "info";
     }));
 
@@ -2553,9 +2639,15 @@
       renderBomPanel(); scheduleRender();
     });
     els.clearHighlightBtn.addEventListener("click", () => {
-      state.highlightKey = null;
-      renderBomPanel(); scheduleRender();
+      state.highlightKey = null; renderBomPanel(); scheduleRender();
     });
+
+    els.designGroupsList?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-mat-group]");
+      if (!btn) return;
+      setMaterialChoice(btn.dataset.matGroup, btn.dataset.matOpt);
+    });
+    els.resetDesignBtn?.addEventListener("click", resetDesignChoices);
 
     document.getElementById("copyBomBtn").addEventListener("click", async () => {
       if (!state.model) return;
@@ -2565,12 +2657,8 @@
       if (digTotal > 0) lines.push(`Выкопать / убрать: ${digTotal} шт. (${formatStacks(digTotal)})`);
       lines.push(...items.map((it) => `- ${it.name}: ${it.qty} шт. (${formatStacks(it.qty)})`));
       lines.push(`Итого поставить: ${total} шт. (${formatStacks(total)})`);
-      try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showToast("Смета скопирована в буфер обмена!");
-      } catch (_) {
-        showToast("Браузер не разрешил копирование автоматически.", true);
-      }
+      try { await navigator.clipboard.writeText(lines.join("\n")); showToast("Смета скопирована в буфер обмена!"); }
+      catch (_) { showToast("Браузер не разрешил копирование автоматически.", true); }
     });
 
     document.getElementById("exportPngBtn").addEventListener("click", openExportModal);
@@ -2626,7 +2714,10 @@
     if (te && te.subscribe) {
       te.subscribe(() => {
         layerBitmapCache.clear();
+        swatchDataUrlCache.clear();
         updateTexPackUi();
+        renderBomPanel();
+        renderDesignPanel();
         if (state.viewMode === "blocks" || (state.viewMode === "views" && state.orthoStyle === "blocks")) scheduleRender();
         if (!els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
       });
@@ -2660,11 +2751,10 @@
     els.texPackStatus = document.getElementById("texPackStatus");
     els.texPackInput = document.getElementById("texPackInput");
     els.resetTexPackBtn = document.getElementById("resetTexPackBtn");
-    els.stepGuideBar = document.getElementById("stepGuideBar");
+    els.stepGuideCard = document.getElementById("stepGuideCard");
     els.stepCatBadge = document.getElementById("stepCatBadge");
     els.stepGuideTitle = document.getElementById("stepGuideTitle");
     els.stepGuideY = document.getElementById("stepGuideY");
-    els.stepGuideBody = document.getElementById("stepGuideBody");
     els.stepGuideDesc = document.getElementById("stepGuideDesc");
     els.stepChecklist = document.getElementById("stepChecklist");
     els.stepImagesStrip = document.getElementById("stepImagesStrip");
@@ -2672,7 +2762,6 @@
     els.prevStepBtn = document.getElementById("prevStepBtn");
     els.nextStepBtn = document.getElementById("nextStepBtn");
     els.toggleStepDoneBtn = document.getElementById("toggleStepDoneBtn");
-    els.collapseStepBarBtn = document.getElementById("collapseStepBarBtn");
     els.viewsBar = document.getElementById("viewsBar");
     els.orthoCutToggle = document.getElementById("orthoCutToggle");
     els.orthoCutRange = document.getElementById("orthoCutRange");
@@ -2682,21 +2771,25 @@
     els.hudCoords = document.getElementById("hudCoords");
     els.hudBlock = document.getElementById("hudBlock");
     els.hudLayer = document.getElementById("hudLayer");
-    els.hudZoom = document.getElementById("hudZoom");
     els.rulerBtn = document.getElementById("rulerBtn");
     els.toast = document.getElementById("cadToast");
     els.dropOverlay = document.getElementById("dropOverlay");
     els.fileInput = document.getElementById("fileInput");
     els.bomPane = document.getElementById("bomPane");
+    els.designPane = document.getElementById("designPane");
     els.infoPane = document.getElementById("infoPane");
     els.bomList = document.getElementById("bomList");
     els.bomTotal = document.getElementById("bomTotal");
     els.bomStacks = document.getElementById("bomStacks");
+    els.bomDigSummaryRow = document.getElementById("bomDigSummaryRow");
+    els.bomDigTotalSummary = document.getElementById("bomDigTotalSummary");
     els.bomDigSection = document.getElementById("bomDigSection");
     els.bomDigRow = document.getElementById("bomDigRow");
     els.bomDigQty = document.getElementById("bomDigQty");
     els.bomDigStacks = document.getElementById("bomDigStacks");
     els.clearHighlightBtn = document.getElementById("clearHighlightBtn");
+    els.designGroupsList = document.getElementById("designGroupsList");
+    els.resetDesignBtn = document.getElementById("resetDesignBtn");
     els.exportModal = document.getElementById("exportModal");
     els.exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
     els.refLightbox = document.getElementById("refLightbox");
