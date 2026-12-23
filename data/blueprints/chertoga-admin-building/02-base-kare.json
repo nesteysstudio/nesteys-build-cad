@@ -1,1 +1,163 @@
-{ "layers": [] }
+{
+  "palette": {
+    "R": { "block": "minecraft:polished_granite", "role": "wall" },
+    "K": { "block": "minecraft:grass_block", "role": "park" },
+    "W": { "block": "minecraft:water", "role": "water" },
+    "X": { "block": "minecraft:iron_bars", "role": "furniture" },
+    "L": { "block": "minecraft:quartz_pillar", "role": "column" },
+    "T": { "block": "minecraft:red_carpet", "role": "floor" }
+  },
+  "layers": [
+    {
+      "id": "floor-1",
+      "name": "Этаж 1 (Гранитный цоколь, курдонёр, портик, дворы МВД и МФЦ, метро)",
+      "height": 8,
+      "repeat": 1,
+      "commands": [
+        { "op": "rect", "x1": 30, "z1": 12, "x2": 126, "z2": 77, "block": "S", "fill": true },
+        { "op": "rect", "x1": 30, "z1": 12, "x2": 126, "z2": 77, "block": "R", "fill": false },
+
+        { "op": "rect", "x1": 30, "z1": 78, "x2": 96, "z2": 162, "block": "S", "fill": true },
+        { "op": "rect", "x1": 30, "z1": 78, "x2": 96, "z2": 162, "block": "R", "fill": false },
+
+        { "op": "rect", "x1": 30, "z1": 163, "x2": 126, "z2": 228, "block": "S", "fill": true },
+        { "op": "rect", "x1": 30, "z1": 163, "x2": 126, "z2": 228, "block": "R", "fill": false },
+
+        { "op": "rect", "x1": 97, "z1": 78, "x2": 134, "z2": 162, "block": "S", "fill": true },
+        { "op": "rect", "x1": 115, "z1": 84, "x2": 129, "z2": 100, "block": "K", "fill": true },
+        { "op": "rect", "x1": 119, "z1": 89, "x2": 125, "z2": 95, "block": "W", "fill": true },
+        { "op": "rect", "x1": 115, "z1": 140, "x2": 129, "z2": 156, "block": "K", "fill": true },
+        { "op": "rect", "x1": 119, "z1": 145, "x2": 125, "z2": 151, "block": "W", "fill": true },
+
+        { "op": "rect", "x1": 46, "z1": 27, "x2": 110, "z2": 63, "block": "N", "fill": true },
+        { "op": "rect", "x1": 45, "z1": 26, "x2": 111, "z2": 64, "block": "R", "fill": false },
+        { "op": "rect", "x1": 52, "z1": 32, "x2": 104, "z2": 58, "block": "S", "fill": true },
+        { "op": "rect", "x1": 62, "z1": 38, "x2": 94, "z2": 52, "block": "K", "fill": true },
+        { "op": "line", "x1": 74, "z1": 26, "x2": 82, "z2": 26, "block": "." },
+        { "op": "line", "x1": 74, "z1": 64, "x2": 82, "z2": 64, "block": "." },
+        { "op": "line", "x1": 75, "z1": 12, "x2": 81, "z2": 12, "block": "." },
+        { "op": "point", "x": 76, "z": 12, "block": "I", "facing": "north" },
+        { "op": "point", "x": 80, "z": 12, "block": "I", "facing": "north" },
+
+        { "op": "rooms_row", "x1": 30, "z1": 12, "x2": 73, "z2": 26, "axis": "x", "step": 14, "wallBlock": "P", "doorBlock": "D", "doorSide": "south" },
+        { "op": "rooms_row", "x1": 83, "z1": 12, "x2": 126, "z2": 26, "axis": "x", "step": 14, "wallBlock": "P", "doorBlock": "D", "doorSide": "south" },
+        { "op": "rooms_row", "x1": 30, "z1": 26, "x2": 45, "z2": 77, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rooms_row", "x1": 111, "z1": 26, "x2": 126, "z2": 77, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
+
+        { "op": "rect", "x1": 46, "z1": 65, "x2": 95, "z2": 91, "block": "Q", "fill": true },
+        { "op": "line", "x1": 54, "z1": 77, "x2": 96, "z2": 77, "block": "." },
+        { "op": "line", "x1": 72, "z1": 91, "x2": 84, "z2": 91, "block": "." },
+
+        { "op": "rect", "x1": 10, "z1": 112, "x2": 32, "z2": 126, "block": "N", "fill": true },
+        { "op": "rect", "x1": 10, "z1": 111, "x2": 30, "z2": 112, "block": "R", "fill": true },
+        { "op": "rect", "x1": 10, "z1": 126, "x2": 30, "z2": 127, "block": "R", "fill": true },
+        { "op": "line", "x1": 30, "z1": 114, "x2": 30, "z2": 124, "block": "." },
+        { "op": "line", "x1": 11, "z1": 119, "x2": 29, "z2": 119, "block": "J" },
+        { "op": "rect", "x1": 31, "z1": 92, "x2": 63, "z2": 110, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 30, "z1": 92, "x2": 63, "z2": 110, "axis": "x", "step": 16, "wallBlock": "P", "doorBlock": "D", "doorSide": "south" },
+        { "op": "rect", "x1": 31, "z1": 128, "x2": 63, "z2": 146, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 30, "z1": 128, "x2": 63, "z2": 146, "axis": "x", "step": 16, "wallBlock": "P", "doorBlock": "D", "doorSide": "north" },
+
+        { "op": "rect", "x1": 64, "z1": 92, "x2": 95, "z2": 146, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 74, "z1": 115, "x2": 96, "z2": 123, "block": "T", "fill": true },
+        { "op": "line", "x1": 96, "z1": 112, "x2": 96, "z2": 126, "block": "." },
+
+        { "op": "rect", "x1": 66, "z1": 96, "x2": 72, "z2": 102, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 67, "z1": 97, "x2": 71, "z2": 101, "block": ".", "label": "ЛЕСТН. С", "type": "stairs", "dir": "east", "openEntrance": true, "entranceWidth": 2 },
+        { "op": "rect", "x1": 80, "z1": 96, "x2": 86, "z2": 102, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 81, "z1": 97, "x2": 85, "z2": 101, "block": ".", "label": "ЛИФТЫ С", "type": "elevator", "dir": "west", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rect", "x1": 66, "z1": 136, "x2": 72, "z2": 142, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 67, "z1": 137, "x2": 71, "z2": 141, "block": ".", "label": "ЛИФТЫ Ю", "type": "elevator", "dir": "east", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rect", "x1": 80, "z1": 136, "x2": 86, "z2": 142, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 81, "z1": 137, "x2": 85, "z2": 141, "block": ".", "label": "ЛЕСТН. Ю", "type": "stairs", "dir": "west", "openEntrance": true, "entranceWidth": 2 },
+
+        { "op": "rect", "x1": 97, "z1": 106, "x2": 105, "z2": 132, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 97, "z1": 115, "x2": 105, "z2": 123, "block": "T", "fill": true },
+        { "op": "point", "x": 104, "z": 107, "block": "R" },
+        { "op": "point", "x": 104, "z": 112, "block": "R" },
+        { "op": "point", "x": 104, "z": 117, "block": "R" },
+        { "op": "point", "x": 104, "z": 121, "block": "R" },
+        { "op": "point", "x": 104, "z": 126, "block": "R" },
+        { "op": "point", "x": 104, "z": 131, "block": "R" },
+        { "op": "stairs_flight", "x1": 106, "z1": 108, "x2": 111, "z2": 130, "dir": "west", "y1": 0, "y2": 2, "block": "Es", "underBlock": "R" },
+
+        { "op": "rect", "x1": 46, "z1": 147, "x2": 95, "z2": 162, "block": "Q", "fill": true },
+        { "op": "line", "x1": 54, "z1": 163, "x2": 96, "z2": 163, "block": "." },
+
+        { "op": "rect", "x1": 46, "z1": 175, "x2": 110, "z2": 197, "block": "S", "fill": true },
+        { "op": "rect", "x1": 45, "z1": 174, "x2": 111, "z2": 198, "block": "R", "fill": false },
+        { "op": "rect", "x1": 52, "z1": 179, "x2": 72, "z2": 193, "block": "K", "fill": true },
+        { "op": "rect", "x1": 84, "z1": 179, "x2": 104, "z2": 193, "block": "K", "fill": true },
+        { "op": "line", "x1": 74, "z1": 174, "x2": 82, "z2": 174, "block": "." },
+        { "op": "line", "x1": 74, "z1": 198, "x2": 82, "z2": 198, "block": "." },
+
+        { "op": "rect", "x1": 31, "z1": 163, "x2": 44, "z2": 197, "block": "Q", "fill": true },
+        { "op": "rooms_row", "x1": 30, "z1": 163, "x2": 45, "z2": 198, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rect", "x1": 112, "z1": 163, "x2": 125, "z2": 197, "block": "Q", "fill": true },
+        { "op": "rooms_row", "x1": 111, "z1": 163, "x2": 126, "z2": 198, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
+
+        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "R", "fill": false },
+        { "op": "line", "x1": 70, "z1": 228, "x2": 86, "z2": 228, "block": "." },
+        { "op": "line", "x1": 72, "z1": 198, "x2": 84, "z2": 198, "block": "." },
+
+        { "op": "rect", "x1": 58, "z1": 199, "x2": 66, "z2": 218, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 59, "z1": 200, "x2": 65, "z2": 217, "block": ".", "label": "ЭСКАЛАТОР (ВНИЗ)", "type": "escalator", "dir": "south", "openEntrance": true, "entranceWidth": 3 },
+
+        { "op": "line", "x1": 67, "z1": 216, "x2": 71, "z2": 216, "block": "X" },
+        { "op": "line", "x1": 81, "z1": 216, "x2": 84, "z2": 216, "block": "X" },
+
+        { "op": "rect", "x1": 85, "z1": 200, "x2": 95, "z2": 214, "block": "P", "fill": false },
+        { "op": "rect", "x1": 86, "z1": 201, "x2": 94, "z2": 213, "block": "F", "fill": true },
+        { "op": "line", "x1": 85, "z1": 204, "x2": 85, "z2": 210, "block": "G" },
+        { "op": "point", "x": 90, "z": 200, "block": "D", "facing": "north" },
+
+        { "op": "rect", "x1": 31, "z1": 198, "x2": 53, "z2": 227, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 30, "z1": 198, "x2": 54, "z2": 228, "axis": "x", "step": 12, "wallBlock": "P", "doorBlock": "D", "doorSide": "south" },
+        { "op": "rect", "x1": 97, "z1": 198, "x2": 125, "z2": 227, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 96, "z1": 198, "x2": 126, "z2": 228, "axis": "x", "step": 15, "wallBlock": "P", "doorBlock": "D", "doorSide": "south" }
+      ],
+      "labels": [
+        { "x": 78, "z": 45, "text": "VIP-ДВОР МВД" },
+        { "x": 52, "z": 19, "text": "СЛУЖБЫ МВД (СЕВЕР)" },
+        { "x": 104, "z": 19, "text": "ДЕЖУРНАЯ ЧАСТЬ" },
+        { "x": 20, "z": 119, "text": "ВЪЕЗД НА РАМПУ (-1)" },
+        { "x": 46, "z": 101, "text": "БЮРО ПРОПУСКОВ" },
+        { "x": 46, "z": 137, "text": "ПОСТ ОХРАНЫ" },
+        { "x": 76, "z": 119, "text": "ЯДРО БАШНИ И ВЕСТИБЮЛЬ" },
+        { "x": 101, "z": 119, "text": "ПАРАДНЫЙ ПОРТИК" },
+        { "x": 122, "z": 119, "text": "КУРДОНЁР (ПЛОЩАДЬ)" },
+        { "x": 122, "z": 92, "text": "ФОНТАН С" },
+        { "x": 122, "z": 148, "text": "ФОНТАН Ю" },
+        { "x": 78, "z": 186, "text": "ОБЩЕСТВЕННЫЙ ДВОР МФЦ" },
+        { "x": 37, "z": 180, "text": "ЗАЛ МФЦ (ЗАПАД)" },
+        { "x": 118, "z": 180, "text": "ЗАЛ МФЦ (ВОСТОК)" },
+        { "x": 76, "z": 222, "text": "ВЕСТИБЮЛЬ МЕТРО" },
+        { "x": 76, "z": 213, "text": "ТУРНИКЕТЫ" },
+        { "x": 90, "z": 207, "text": "КАССЫ И ОХРАНА" },
+        { "x": 42, "z": 212, "text": "КОММЕРЦИЯ / КАФЕ" },
+        { "x": 111, "z": 212, "text": "АПТЕКА / СЕРВИСЫ" }
+      ],
+      "furniture": [
+        { "type": "counter", "x": 88, "z": 108, "w": 5, "d": 2, "dir": "east", "label": "Ресепшн" },
+        { "type": "sofa", "x": 88, "z": 128, "w": 4, "d": 1, "dir": "north", "label": "Ожидание" },
+
+        { "type": "desk", "x": 38, "z": 98, "dir": "south", "label": "Выдача пропусков" },
+        { "type": "desk", "x": 38, "z": 136, "dir": "north", "label": "Дежурный охраны" },
+
+        { "type": "bench", "x": 114, "z": 106, "w": 4, "d": 1, "dir": "south", "label": "Скамья площади" },
+        { "type": "bench", "x": 114, "z": 132, "w": 4, "d": 1, "dir": "north", "label": "Скамья площади" },
+
+        { "type": "bench", "x": 74, "z": 182, "w": 1, "d": 4, "dir": "east", "label": "Скамья" },
+        { "type": "bench", "x": 82, "z": 182, "w": 1, "d": 4, "dir": "west", "label": "Скамья" },
+
+        { "type": "counter", "x": 72, "z": 216, "w": 4, "d": 1, "dir": "south", "label": "Турникеты (Вход)" },
+        { "type": "counter", "x": 77, "z": 216, "w": 4, "d": 1, "dir": "north", "label": "Турникеты (Выход)" },
+        { "type": "desk", "x": 88, "z": 205, "dir": "west", "label": "Кассир 1" },
+        { "type": "desk", "x": 88, "z": 209, "dir": "west", "label": "Кассир 2" },
+        { "type": "bench", "x": 56, "z": 222, "w": 4, "d": 1, "dir": "north", "label": "Скамья" },
+        { "type": "bench", "x": 88, "z": 222, "w": 4, "d": 1, "dir": "north", "label": "Скамья" }
+      ]
+    }
+  ]
+}
