@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Nesteys Build CAD — Воксельный парсер JSON Blueprint v2.0
-   Обратная совместимость с v1.0 + повоксельный слой (x, y, z), формы блоков
-   (stairs/slab/wall/pane/door/rod), макросы roof/cornice/pilasters/
-   facade_windows/stairs_flight, направления шахт, оси ГОСТ и план furniture
+   Nesteys Build CAD — Воксельный парсер v3.0 (Пошаговые 2D-гайды)
+   Нативная схема steps (реальный Y, выемка action:"dig", checklist, images,
+   alt_rect/alt_line для разметки шерстью) + обратная совместимость
+   со старыми JSON-файлами со схемой layers (v1.0 / v2.0).
    ========================================================================== */
 
 (function () {
@@ -65,78 +65,89 @@
   }
 
   window.NesteysCAD.VOXEL_META = {
-    FACING_TO_CODE,
-    CODE_TO_FACING,
-    SHAPE_TO_CODE,
-    CODE_TO_SHAPE,
-    packVoxelMeta,
-    unpackVoxelMeta,
-    inferShapeFromBlock
+    FACING_TO_CODE, CODE_TO_FACING, SHAPE_TO_CODE, CODE_TO_SHAPE,
+    packVoxelMeta, unpackVoxelMeta, inferShapeFromBlock
   };
 
   const importers = [];
   window.NesteysCAD.importers = {
-    register(importer) {
-      importers.push(importer);
-    },
-    getAll() {
-      return importers;
-    },
+    register(importer) { importers.push(importer); },
+    getAll() { return importers; },
     findByFilename(filename) {
       const lower = String(filename || "").toLowerCase();
-      return importers.find((imp) =>
-        imp.extensions.some((ext) => lower.endsWith(ext))
-      ) || null;
+      return importers.find((imp) => imp.extensions.some((ext) => lower.endsWith(ext))) || null;
     }
   };
 
-  window.NesteysCAD.FALLBACK_BLUEPRINT = {
-    schemaVersion: "2.0",
-    id: "panel-1-464",
-    title: "Панелька 1-464 (1 подъезд)",
-    sections: ["chertoga", "general"],
-    category: "Жилые",
-    description: "Типовой пятиэтажный панельный дом 19×13.",
-    tags: ["панелька", "5 этажей"],
-    dimensions: { x: 19, z: 13 },
+  // Тестовый шаблон v3.0 — НЕ загружается сам, вызывается только по кнопке в пустом состоянии
+  window.NesteysCAD.SAMPLE_GUIDE = {
+    schemaVersion: "3.0",
+    id: "format-sample-v3",
+    title: "Пример формата (2 шага)",
+    sections: ["general"],
+    category: "Шаблон",
+    description: "Демонстрация формата v3.0: разметка чередующейся шерстью и выемка котлована под подвал с подъёмом цоколя на +1 блок. Удалите или замените своим JSON-файлом.",
+    tags: ["шаблон", "2d-гайд", "v3"],
+    dimensions: { x: 21, z: 15 },
     media: { videoUrl: "", references: [] },
     palette: {
-      W: { block: "minecraft:light_gray_concrete", role: "wall" },
-      P: { block: "minecraft:smooth_stone", role: "partition" },
-      C: { block: "minecraft:gray_concrete", role: "column" },
-      G: { block: "minecraft:light_gray_stained_glass_pane", role: "glass" },
-      V: { block: "minecraft:andesite", role: "shaft" },
-      A: { block: "minecraft:oak_planks", role: "floor" },
-      ".": { block: "minecraft:air", role: "air" }
+      R: { block: "minecraft:red_wool", role: "markup", label: "Красная шерсть" },
+      W: { block: "minecraft:white_wool", role: "markup", label: "Белая шерсть" },
+      Y: { block: "minecraft:yellow_wool", role: "markup", label: "Жёлтая шерсть (углы)" },
+      C: { block: "minecraft:cobblestone", role: "floor", label: "Булыжник" },
+      B: { block: "minecraft:stone_bricks", role: "wall", label: "Каменные кирпичи" },
+      ".": { block: "minecraft:air", role: "air", label: "Воздух" }
     },
-    layers: [
+    steps: [
       {
-        id: "typical",
-        name: "Жилой этаж",
-        height: 4,
-        repeat: 5,
-        commands: [
-          { op: "rect", x1: 0, z1: 0, x2: 18, z2: 12, block: "W", fill: false },
-          { op: "rect", x1: 1, z1: 1, x2: 17, z2: 11, block: "A", fill: true },
-          { op: "shaft", x1: 8, z1: 2, x2: 10, z2: 5, block: ".", label: "Лестница", dir: "south" }
+        id: "step-01-markup",
+        title: "Разметка территории",
+        category: "markup",
+        yRange: [0, 0],
+        description: "Выложите внешний контур 21×15 на уровне земли (Y=0). Углы отмечены жёлтой шерстью, стороны чередуются отрезками по 5 блоков красной и белой шерсти.",
+        checklist: [
+          "Подготовьте ровную площадку минимум 21×15 блоков.",
+          "Отметьте 4 угла жёлтой шерстью.",
+          "Соедините углы чередующимися отрезками по 5 блоков красной и белой шерсти."
         ],
-        overrides: []
+        images: [],
+        commands: [
+          { note: "Чередующийся контур 21×15", op: "alt_rect", x1: 0, z1: 0, x2: 20, z2: 14, blocks: ["R", "W"], step: 5, corner: "Y", y: 0 }
+        ]
+      },
+      {
+        id: "step-02-basement",
+        title: "Котлован, подвал и цоколь +1",
+        category: "excavate",
+        yRange: [-4, 1],
+        description: "Выкопайте землю внутри разметки на глубину 4 блока (Y: -4..-1), залейте пол булыжником на отметке Y=-4 и поднимите стены из каменного кирпича до Y=+1 (на 1 блок выше земли).",
+        checklist: [
+          "Уберите землю внутри контура (19×13) на глубину 4 блока.",
+          "Застелите дно (Y=-4) булыжником.",
+          "Возведите стены из каменного кирпича от Y=-3 до Y=+1."
+        ],
+        images: [],
+        commands: [
+          { note: "Выемка земли внутри разметки", op: "dig", x1: 1, z1: 1, x2: 19, z2: 13, y1: -4, y2: -1, fill: true },
+          { note: "Пол подвала (Y=-4)", op: "rect", x1: 0, z1: 0, x2: 20, z2: 14, y1: -4, y2: -4, block: "C", fill: true },
+          { note: "Стены подвала и цоколь (Y=-3..+1)", op: "rect", x1: 0, z1: 0, x2: 20, z2: 14, y1: -3, y2: 1, block: "B", fill: false }
+        ]
       }
     ]
   };
 
-  const FLOOR_ROLES = new Set(["floor", "road", "marking", "park", "water", "roof", "paving"]);
+  const FLOOR_ROLES = new Set(["floor", "road", "marking", "park", "water", "roof", "paving", "markup"]);
   const PROTECTED_ROLES = new Set(["wall", "column", "glass", "shaft"]);
   const CORE_PROTECTED_ROLES = new Set(["column", "shaft"]);
   const FURNITURE_RE = /(furniture|decor|prop|equip|interior|counter|table|desk|seat|bench|turnstile|barrier|train|metro|object|detail|podium)/;
   const GOST_LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "И", "К", "Л", "М", "Н", "П", "Р", "С", "Т", "У", "Ф", "Ш", "Э", "Ю", "Я"];
-
   const FURNITURE_DEFAULTS = {
     chair: [1, 1], toilet: [1, 1], sink: [1, 1], plant: [1, 1], podium: [1, 1], server: [1, 1],
     desk: [2, 1], bench: [2, 1], shelf: [2, 1],
     sofa: [3, 1], counter: [3, 1], kitchen: [3, 1],
     bed: [1, 2], table: [3, 2], car: [2, 4]
   };
+  const MAX_VOXELS = 16000000;
 
   function toInt(val, fallback = 0) {
     const n = Math.round(Number(val));
@@ -149,9 +160,7 @@
 
   function isDoorEntry(entry) {
     if (!entry) return false;
-    const role = String(entry.role || "").toLowerCase();
-    const id = String(entry.block || "").toLowerCase();
-    return role === "door" || id.endsWith("_door");
+    return String(entry.role || "").toLowerCase() === "door" || String(entry.block || "").toLowerCase().endsWith("_door");
   }
 
   function isFurnitureEntry(entry) {
@@ -159,7 +168,7 @@
     const role = String(entry.role || "").toLowerCase();
     const id = String(entry.block || "").toLowerCase();
     if (FURNITURE_RE.test(role)) return true;
-    if (role !== "wall" && role !== "column" && role !== "floor" && role !== "road" && role !== "shaft") {
+    if (!["wall", "column", "floor", "road", "shaft", "markup"].includes(role)) {
       if (/(iron_bars|_bars|fence|chest|barrel|bookshelf|lectern|crafting_table|furnace|anvil|lantern|torch|bed|banner|note_block|flower|pot)/.test(id)) {
         return true;
       }
@@ -168,7 +177,7 @@
   }
 
   function isUndergroundLayer(layer) {
-    const name = String(layer?.name || "").toLowerCase();
+    const name = String(layer?.name || layer?.title || "").toLowerCase();
     const id = String(layer?.id || "").toLowerCase();
     if (/(?:^|[\s(])[-−]\d+/.test(name)) return true;
     if (/(подзем|подвал|basement|underground)/.test(name)) return true;
@@ -186,47 +195,12 @@
     return "stairs";
   }
 
-  function resolveYRange(cmd, H, fallbackY1, fallbackY2) {
-    const resolveOne = (v, fb) => {
-      if (v === undefined || v === null) return fb;
-      const n = toInt(v, fb);
-      return n < 0 ? Math.max(0, H + n) : Math.max(0, Math.min(H - 1, n));
-    };
-    if (cmd.y !== undefined && cmd.y1 === undefined && cmd.y2 === undefined) {
-      const yy = resolveOne(cmd.y, fallbackY1);
-      return [yy, yy];
-    }
-    const a = resolveOne(cmd.y1, fallbackY1);
-    const b = resolveOne(cmd.y2, fallbackY2);
-    return a <= b ? [a, b] : [b, a];
-  }
-
   function hasExplicitY(cmd) {
-    return cmd && (cmd.y !== undefined || cmd.y1 !== undefined || cmd.y2 !== undefined);
-  }
-
-  function layerNeedsFullVoxels(rawLayer, w, h, H) {
-    if (H <= 1) return false;
-    if (w * h * H <= 2000000) return true;
-    const cmds = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
-    const check = (list) => list.some((c) => {
-      if (!c || typeof c !== "object") return false;
-      const op = String(c.op || "").toLowerCase();
-      if (["roof", "cornice", "pilasters", "facade_windows", "stairs_flight"].includes(op)) return true;
-      if (hasExplicitY(c)) return true;
-      if (op === "repeat") {
-        if (c.cmd && check([c.cmd])) return true;
-        if (Array.isArray(c.commands) && check(c.commands)) return true;
-      }
-      return false;
-    });
-    return check(cmds);
+    return Boolean(cmd && (cmd.y !== undefined || cmd.y1 !== undefined || cmd.y2 !== undefined));
   }
 
   function shiftCommand(cmd, offX, offZ, offY = 0) {
-    if (!cmd || typeof cmd !== "object") return cmd;
-    if (offX === 0 && offZ === 0 && offY === 0) return cmd;
-
+    if (!cmd || typeof cmd !== "object" || (offX === 0 && offZ === 0 && offY === 0)) return cmd;
     const copy = { ...cmd };
     if (copy.x !== undefined) copy.x = toInt(copy.x) + offX;
     if (copy.z !== undefined) copy.z = toInt(copy.z) + offZ;
@@ -234,13 +208,11 @@
     if (copy.z1 !== undefined) copy.z1 = toInt(copy.z1) + offZ;
     if (copy.x2 !== undefined) copy.x2 = toInt(copy.x2) + offX;
     if (copy.z2 !== undefined) copy.z2 = toInt(copy.z2) + offZ;
-
     if (offY !== 0) {
       if (copy.y !== undefined) copy.y = toInt(copy.y) + offY;
       if (copy.y1 !== undefined) copy.y1 = toInt(copy.y1) + offY;
       if (copy.y2 !== undefined) copy.y2 = toInt(copy.y2) + offY;
     }
-
     if (Array.isArray(copy.points)) {
       copy.points = copy.points.map((pt) => {
         if (Array.isArray(pt) && pt.length >= 2) {
@@ -256,14 +228,8 @@
         return pt;
       });
     }
-
-    if (copy.cmd && typeof copy.cmd === "object") {
-      copy.cmd = shiftCommand(copy.cmd, offX, offZ, offY);
-    }
-    if (Array.isArray(copy.commands)) {
-      copy.commands = copy.commands.map((sub) => shiftCommand(sub, offX, offZ, offY));
-    }
-
+    if (copy.cmd && typeof copy.cmd === "object") copy.cmd = shiftCommand(copy.cmd, offX, offZ, offY);
+    if (Array.isArray(copy.commands)) copy.commands = copy.commands.map((sub) => shiftCommand(sub, offX, offZ, offY));
     return copy;
   }
 
@@ -276,29 +242,22 @@
           const block = String(entry.block || "minecraft:stone");
           const role = String(entry.role || (block === "minecraft:air" ? "air" : "wall"));
           const norm = {
-            block,
-            role,
+            block, role,
             shape: entry.shape ? String(entry.shape).toLowerCase() : inferShapeFromBlock(block, role)
           };
-          if (entry.height !== undefined && Number.isFinite(Number(entry.height))) {
-            norm.height = Number(entry.height);
-          }
+          if (entry.height !== undefined && Number.isFinite(Number(entry.height))) norm.height = Number(entry.height);
           if (entry.facing) norm.facing = String(entry.facing).toLowerCase();
           if (entry.half) norm.half = String(entry.half).toLowerCase();
-          if (entry.label) norm.label = String(entry.label);
+          if (entry.label || entry.name) norm.label = String(entry.label || entry.name);
           palette[key] = norm;
         } else if (typeof entry === "string") {
           const role = entry === "minecraft:air" ? "air" : "wall";
-          palette[key] = {
-            block: entry,
-            role,
-            shape: inferShapeFromBlock(entry, role)
-          };
+          palette[key] = { block: entry, role, shape: inferShapeFromBlock(entry, role) };
         }
       });
     }
     if (!palette["."]) {
-      palette["."] = { block: "minecraft:air", role: "air", shape: "cube" };
+      palette["."] = { block: "minecraft:air", role: "air", shape: "cube", label: "Воздух" };
     }
     return palette;
   }
@@ -317,28 +276,22 @@
   function compileFurniture(rawList, dims) {
     if (!Array.isArray(rawList) || rawList.length === 0) return [];
     const out = [];
-
     const pushItem = (raw, offX = 0, offZ = 0, depth = 0) => {
       if (!raw || typeof raw !== "object") return;
       if (String(raw.op || "").toLowerCase() === "repeat") {
         if (depth >= 3) return;
         const count = Math.max(0, Math.min(256, toInt(raw.count, 0)));
-        const dx = toInt(raw.dx, 0);
-        const dz = toInt(raw.dz, 0);
+        const dx = toInt(raw.dx, 0), dz = toInt(raw.dz, 0);
         const subs = Array.isArray(raw.items) ? raw.items
           : Array.isArray(raw.commands) ? raw.commands
           : (raw.item && typeof raw.item === "object") ? [raw.item]
           : (raw.cmd && typeof raw.cmd === "object") ? [raw.cmd] : [];
-        for (let i = 0; i < count; i++) {
-          subs.forEach((s) => pushItem(s, offX + dx * i, offZ + dz * i, depth + 1));
-        }
+        for (let i = 0; i < count; i++) subs.forEach((s) => pushItem(s, offX + dx * i, offZ + dz * i, depth + 1));
         return;
       }
-
       const type = String(raw.type || raw.kind || "table").toLowerCase();
       const dirRaw = String(raw.dir || raw.facing || "north").toLowerCase();
       const dir = ["north", "south", "west", "east"].includes(dirRaw) ? dirRaw : "north";
-
       let x, z, w, d;
       if (raw.x1 !== undefined && raw.x2 !== undefined && raw.z1 !== undefined && raw.z2 !== undefined) {
         x = Math.min(toInt(raw.x1), toInt(raw.x2)) + offX;
@@ -353,1091 +306,880 @@
         w = Math.max(1, toInt(raw.w, swap ? def[1] : def[0]));
         d = Math.max(1, toInt(raw.d, swap ? def[0] : def[1]));
       }
-
       if (x + w <= 0 || z + d <= 0 || x >= dims.x || z >= dims.z) return;
       out.push({ type, x, z, w, d, dir, label: raw.label ? String(raw.label) : "" });
     };
-
     rawList.forEach((item) => pushItem(item, 0, 0, 0));
     return out;
   }
 
-  function compileLayer(rawLayer, dims, palette, keyTables, warnings) {
-    const w = dims.x;
-    const h = dims.z;
-    const H = Math.max(1, toInt(rawLayer.height, 1));
-    const R = Math.max(1, toInt(rawLayer.repeat, 1));
-    const full3D = layerNeedsFullVoxels(rawLayer, w, h, H);
-    const voxelH = full3D ? H : 1;
-    const isUniformY = !full3D && H > 1;
-    const sliceLen = w * h;
+  function normalizeChecklist(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.map((item, idx) => {
+      if (typeof item === "string") return { id: `c${idx}`, text: item };
+      if (item && typeof item === "object" && (item.text || item.label)) {
+        return { id: String(item.id || `c${idx}`), text: String(item.text || item.label) };
+      }
+      return null;
+    }).filter(Boolean);
+  }
 
-    const voxels = new Uint16Array(sliceLen * voxelH);
-    const meta = new Uint8Array(sliceLen * voxelH);
-    const shaftMask = new Uint8Array(sliceLen);
-    const shafts = [];
+  function normalizeStepImages(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.map((item, idx) => {
+      if (typeof item === "string") return { src: item, caption: `Фото ${idx + 1}`, source: "" };
+      if (item && typeof item === "object") {
+        const src = String(item.src || item.image || item.url || "").trim();
+        if (!src) return null;
+        return {
+          src,
+          caption: String(item.caption || item.title || item.label || `Фото ${idx + 1}`),
+          source: String(item.source || item.sourceUrl || "").trim()
+        };
+      }
+      return null;
+    }).filter(Boolean);
+  }
 
+  function scanCmdYBounds(cmds, curMin, curMax, depth = 0) {
+    let mn = curMin, mx = curMax;
+    if (!Array.isArray(cmds) || depth > 4) return [mn, mx];
+    for (const c of cmds) {
+      if (!c || typeof c !== "object") continue;
+      for (const k of ["y", "y1", "y2"]) {
+        if (c[k] !== undefined && Number.isFinite(Number(c[k]))) {
+          const v = toInt(c[k]);
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+        }
+      }
+      if (String(c.op || "").toLowerCase() === "repeat") {
+        const count = Math.max(0, Math.min(256, toInt(c.count, 0)));
+        const dy = toInt(c.dy, 0);
+        const subs = Array.isArray(c.commands) ? c.commands : (c.cmd ? [c.cmd] : []);
+        const [smn, smx] = scanCmdYBounds(subs, 1e9, -1e9, depth + 1);
+        if (smn <= smx && count > 0) {
+          const dEnd = dy * (count - 1);
+          mn = Math.min(mn, smn, smn + dEnd);
+          mx = Math.max(mx, smx, smx + dEnd);
+        }
+      }
+    }
+    return [mn, mx];
+  }
+
+  function drawLine2D(x1, z1, x2, z2, cb) {
+    let cx = x1, cz = z1;
+    const dx = Math.abs(x2 - x1), dz = Math.abs(z2 - z1);
+    const sx = x1 < x2 ? 1 : -1, sz = z1 < z2 ? 1 : -1;
+    let err = dx - dz, idx = 0;
+    while (true) {
+      cb(cx, cz, idx++);
+      if (cx === x2 && cz === z2) break;
+      const e2 = err * 2;
+      if (e2 > -dz) { err -= dz; cx += sx; }
+      if (e2 < dx) { err += dx; cz += sz; }
+    }
+  }
+
+  function executeStepIntoBuffer(step, buf, dims, palette, keyTables, warnings, trackOpts = {}) {
+    const w = dims.x, h = dims.z, sliceLen = w * h;
+    const { voxels, meta, owner, digFlags, totalH, minY } = buf;
     const { paletteKeys, keyToIdx } = keyTables;
+    const stepNum = step.idx + 1;
+    const isWorldY = !step.isLegacyLayer;
+    const repeatCount = isWorldY ? 1 : Math.max(1, toInt(step.repeat, 1));
+    const floorH = isWorldY ? Math.max(1, step.yEnd - step.yStart + 1) : Math.max(1, toInt(step.height, 1));
+    const placedCounts = trackOpts.placedCounts || null;
+    const digTracker = trackOpts.digTracker || null;
+    const markDig = Boolean(trackOpts.markDig);
+    const stepCat = String(step.category || "").toLowerCase();
+    const stepIsExcavate = stepCat === "excavate" || stepCat === "dig";
 
+    const warnOnce = (msg) => { if (warnings && warnings.length < 40) warnings.push(msg); };
     const resolveKey = (k) => {
       if (k === undefined || k === null || k === "") return ".";
       const str = String(k);
-      if (!palette[str]) {
-        warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: неизвестный ключ палитры "${str}"`);
-        return ".";
-      }
+      if (!palette[str]) { warnOnce(`Шаг «${step.title}»: неизвестный ключ палитры "${str}"`); return "."; }
       return str;
     };
-
-    const getRoleAt = (x, y, z) => {
-      if (!inBounds(x, z, w, h) || y < 0 || y >= voxelH) return "air";
-      const kIdx = voxels[y * sliceLen + z * w + x];
-      return palette[paletteKeys[kIdx]]?.role || "air";
+    const decPlaced = (key) => {
+      if (!placedCounts || !key || key === ".") return;
+      const next = (placedCounts.get(key) || 0) - 1;
+      if (next <= 0) placedCounts.delete(key);
+      else placedCounts.set(key, next);
     };
-
-    const isFloorKey = (key) => FLOOR_ROLES.has(palette[key]?.role);
-
-    const findAdjacentFloorIdx = (x, z) => {
-      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-      for (const [dx, dz] of dirs) {
-        const nx = x + dx;
-        const nz = z + dz;
-        if (!inBounds(nx, nz, w, h)) continue;
-        const kIdx = voxels[nz * w + nx];
-        if (kIdx > 0 && FLOOR_ROLES.has(palette[paletteKeys[kIdx]]?.role)) {
-          return kIdx;
-        }
-      }
-      return 0;
+    const incPlaced = (key) => {
+      if (!placedCounts || !key || key === ".") return;
+      placedCounts.set(key, (placedCounts.get(key) || 0) + 1);
     };
-
+    const toBufY = (worldY) => Math.max(0, Math.min(totalH - 1, worldY - minY));
     const defaultMetaFor = (key, cmd) => {
-      const entry = palette[key];
-      const shape = cmd?.shape || entry?.shape || "auto";
-      const facing = cmd?.facing || entry?.facing || "auto";
-      const half = cmd?.half || entry?.half || "bottom";
-      return packVoxelMeta(shape, facing, half);
+      const e = palette[key];
+      return packVoxelMeta(cmd?.shape || e?.shape || "auto", cmd?.facing || e?.facing || "auto", cmd?.half || e?.half || "bottom");
+    };
+    const isDigCommand = (cmd, op, key) => {
+      const action = String(cmd.action || "").toLowerCase();
+      return op === "dig" || op === "excavate" || action === "dig" || action === "excavate" || (stepIsExcavate && key === ".");
     };
 
-    const setVoxel = (x, y, z, key, metaByte = 0, protectMode = "none") => {
-      if (!inBounds(x, z, w, h)) {
-        warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: координаты (${x}, ${z}) вне поля ${w}×${h}`);
-        return;
-      }
-      if (y < 0 || y >= voxelH) return;
-      const cellIdx = z * w + x;
-      const vIdx = y * sliceLen + cellIdx;
+    let repBaseY = step.yStart;
+    let repTopY = isWorldY ? step.yEnd : (step.yStart + floorH - 1);
+    let shaftMask = new Uint8Array(sliceLen);
+    const capturedShafts = [];
 
+    const resolveCmdYRange = (cmd, fbWorld1, fbWorld2) => {
+      if (isWorldY) {
+        if (cmd.y !== undefined && cmd.y1 === undefined && cmd.y2 === undefined) {
+          const yy = toInt(cmd.y, fbWorld1);
+          return [toBufY(yy), toBufY(yy)];
+        }
+        const a = cmd.y1 !== undefined ? toInt(cmd.y1, fbWorld1) : fbWorld1;
+        const b = cmd.y2 !== undefined ? toInt(cmd.y2, fbWorld2) : fbWorld2;
+        return a <= b ? [toBufY(a), toBufY(b)] : [toBufY(b), toBufY(a)];
+      }
+      const rel = (v, fb) => {
+        if (v === undefined || v === null) return fb;
+        const n = toInt(v, fb);
+        return n < 0 ? Math.max(0, floorH + n) : Math.max(0, Math.min(floorH - 1, n));
+      };
+      const rf1 = Math.max(0, Math.min(floorH - 1, fbWorld1 - repBaseY));
+      const rf2 = Math.max(0, Math.min(floorH - 1, fbWorld2 - repBaseY));
+      if (cmd.y !== undefined && cmd.y1 === undefined && cmd.y2 === undefined) {
+        const wy = toBufY(repBaseY + rel(cmd.y, rf1));
+        return [wy, wy];
+      }
+      const r1 = rel(cmd.y1, rf1), r2 = rel(cmd.y2, rf2);
+      return [toBufY(repBaseY + Math.min(r1, r2)), toBufY(repBaseY + Math.max(r1, r2))];
+    };
+
+    const setVoxel = (x, by, z, key, metaByte = 0, protectMode = "none", isDig = false) => {
+      if (!inBounds(x, z, w, h)) { warnOnce(`Шаг «${step.title}»: координаты (${x}, ${z}) вне поля ${w}×${h}`); return; }
+      if (by < 0 || by >= totalH) return;
+      const cellIdx = z * w + x, vIdx = by * sliceLen + cellIdx;
       if (protectMode !== "none") {
         if (shaftMask[cellIdx]) return;
         const curRole = palette[paletteKeys[voxels[vIdx]]]?.role;
         if (protectMode === "structural" && PROTECTED_ROLES.has(curRole)) return;
         if (protectMode === "core" && CORE_PROTECTED_ROLES.has(curRole)) return;
       }
-
+      const prevOwner = owner[vIdx], prevKIdx = voxels[vIdx];
+      if (isDig) {
+        if (prevOwner === stepNum && prevKIdx > 0) decPlaced(paletteKeys[prevKIdx]);
+        voxels[vIdx] = 0; meta[vIdx] = 0; owner[vIdx] = stepNum;
+        if (digFlags && markDig) digFlags[vIdx] = 1;
+        if (digTracker) digTracker.add(vIdx);
+        return;
+      }
       const kIdx = keyToIdx.get(key) || 0;
-      voxels[vIdx] = kIdx;
-      meta[vIdx] = kIdx === 0 ? 0 : metaByte;
+      if (prevOwner === stepNum && prevKIdx > 0) decPlaced(paletteKeys[prevKIdx]);
+      if (kIdx > 0) incPlaced(key);
+      voxels[vIdx] = kIdx; meta[vIdx] = kIdx === 0 ? 0 : metaByte; owner[vIdx] = stepNum;
+      if (digFlags && kIdx > 0 && markDig) digFlags[vIdx] = 0;
     };
 
-    const writeColumn = (x, z, key, cmd, protectMode = "none", isDoorwayCutout = false) => {
-      if (!inBounds(x, z, w, h)) {
-        warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: координаты (${x}, ${z}) вне поля ${w}×${h}`);
+    const getRoleAtBuf = (x, by, z) => {
+      if (!inBounds(x, z, w, h) || by < 0 || by >= totalH) return "air";
+      return palette[paletteKeys[voxels[by * sliceLen + z * w + x]]]?.role || "air";
+    };
+
+    const replaceWallBaseWithFloor = (x, z, byFloor) => {
+      const curY0 = getRoleAtBuf(x, byFloor, z);
+      if (!PROTECTED_ROLES.has(curY0) && curY0 !== "partition") return;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (!inBounds(nx, nz, w, h)) continue;
+        const kIdx = voxels[byFloor * sliceLen + nz * w + nx];
+        if (kIdx > 0 && FLOOR_ROLES.has(palette[paletteKeys[kIdx]]?.role)) {
+          const vIdx0 = byFloor * sliceLen + z * w + x;
+          if (owner[vIdx0] === stepNum && voxels[vIdx0] > 0) decPlaced(paletteKeys[voxels[vIdx0]]);
+          incPlaced(paletteKeys[kIdx]);
+          voxels[vIdx0] = kIdx; meta[vIdx0] = 0; owner[vIdx0] = stepNum;
+          break;
+        }
+      }
+    };
+
+    const writeColumn = (x, z, key, cmd, protectMode = "none", isDoorwayCutout = false, isDig = false) => {
+      if (!inBounds(x, z, w, h)) { warnOnce(`Шаг «${step.title}»: координаты (${x}, ${z}) вне поля ${w}×${h}`); return; }
+      const entry = palette[key], role = entry?.role || "air", mByte = defaultMetaFor(key, cmd);
+
+      if (isDig) {
+        const [by1, by2] = resolveCmdYRange(cmd, repBaseY, repTopY);
+        for (let by = by1; by <= by2; by++) setVoxel(x, by, z, ".", 0, "none", true);
         return;
       }
-      const entry = palette[key];
-      const role = entry?.role || "air";
-      const mByte = defaultMetaFor(key, cmd);
-
-      if (hasExplicitY(cmd) && full3D) {
-        const [y1, y2] = resolveYRange(cmd, voxelH, 0, voxelH - 1);
-        for (let y = y1; y <= y2; y++) setVoxel(x, y, z, key, mByte, protectMode);
+      if (hasExplicitY(cmd) || isWorldY) {
+        const [by1, by2] = resolveCmdYRange(cmd, repBaseY, repTopY);
+        if (isWorldY && !hasExplicitY(cmd) && floorH >= 3 && !FLOOR_ROLES.has(role) && role !== "air") {
+          if (isDoorEntry(entry)) {
+            const dEnd = Math.min(by2, by1 + 1);
+            for (let by = by1; by <= dEnd; by++) {
+              setVoxel(x, by, z, key, packVoxelMeta("door", cmd?.facing || entry.facing || "auto", by === dEnd && dEnd > by1 ? "top" : "bottom"), protectMode);
+            }
+            return;
+          }
+          if (role === "glass" && floorH >= 4) {
+            for (let by = by1 + 1; by <= by2 - 1; by++) setVoxel(x, by, z, key, mByte, protectMode);
+            return;
+          }
+        }
+        for (let by = by1; by <= by2; by++) setVoxel(x, by, z, key, mByte, protectMode);
         return;
       }
 
-      if (!full3D) {
-        setVoxel(x, 0, z, key, mByte, protectMode);
-        return;
-      }
-
-      if (FLOOR_ROLES.has(role)) {
-        setVoxel(x, 0, z, key, mByte, protectMode);
-        return;
-      }
-
+      // Legacy-режим для старых файлов layers
+      const by0 = toBufY(repBaseY), byTop = toBufY(repTopY);
+      if (floorH <= 1 || FLOOR_ROLES.has(role)) { setVoxel(x, by0, z, key, mByte, protectMode); return; }
       if (role === "air") {
-        if (isDoorwayCutout && voxelH >= 4) {
-          const curY0 = getRoleAt(x, 0, z);
-          if (PROTECTED_ROLES.has(curY0) || curY0 === "partition") {
-            const adj = findAdjacentFloorIdx(x, z);
-            if (adj > 0) {
-              voxels[z * w + x] = adj;
-              meta[z * w + x] = 0;
-            }
-          }
-          const clearTop = voxelH >= 5 ? Math.min(voxelH - 2, 3) : Math.min(voxelH - 2, 2);
-          for (let y = 1; y <= clearTop; y++) setVoxel(x, y, z, ".", 0, protectMode);
+        if (isDoorwayCutout && floorH >= 4) {
+          replaceWallBaseWithFloor(x, z, by0);
+          const clearTop = floorH >= 5 ? Math.min(byTop - 1, by0 + 3) : Math.min(byTop - 1, by0 + 2);
+          for (let by = by0 + 1; by <= clearTop; by++) setVoxel(x, by, z, ".", 0, protectMode);
           return;
         }
-        for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, ".", 0, protectMode);
+        for (let by = by0; by <= byTop; by++) setVoxel(x, by, z, ".", 0, protectMode);
         return;
       }
-
       if (isDoorEntry(entry)) {
-        const curY0 = getRoleAt(x, 0, z);
-        if (PROTECTED_ROLES.has(curY0) || curY0 === "partition") {
-          const adj = findAdjacentFloorIdx(x, z);
-          if (adj > 0) {
-            voxels[z * w + x] = adj;
-            meta[z * w + x] = 0;
-          }
-        }
-        const yStart = voxelH >= 3 ? 1 : 0;
-        const yEnd = voxelH >= 3 ? Math.min(voxelH - 1, 2) : voxelH - 1;
-        for (let y = yStart; y <= yEnd; y++) {
-          const doorMeta = packVoxelMeta("door", cmd?.facing || entry.facing || "auto", y === yEnd && yEnd > yStart ? "top" : "bottom");
-          setVoxel(x, y, z, key, doorMeta, protectMode);
+        replaceWallBaseWithFloor(x, z, by0);
+        const yS = floorH >= 3 ? by0 + 1 : by0, yE = floorH >= 3 ? Math.min(byTop, by0 + 2) : byTop;
+        for (let by = yS; by <= yE; by++) {
+          setVoxel(x, by, z, key, packVoxelMeta("door", cmd?.facing || entry.facing || "auto", by === yE && yE > yS ? "top" : "bottom"), protectMode);
         }
         return;
       }
-
       if (role === "glass") {
-        if (voxelH >= 3) {
-          const yEnd = voxelH >= 4 ? voxelH - 2 : 1;
-          for (let y = 1; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
-        } else {
-          for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, mByte, protectMode);
-        }
+        const yS = floorH >= 3 ? by0 + 1 : by0;
+        const yE = floorH >= 4 ? byTop - 1 : (floorH === 3 ? by0 + 1 : byTop);
+        for (let by = yS; by <= yE; by++) setVoxel(x, by, z, key, mByte, protectMode);
         return;
       }
-
       if (isFurnitureEntry(entry) || (entry?.height !== undefined && role !== "wall" && role !== "column")) {
-        const hBlocks = entry?.height !== undefined
-          ? Math.max(1, Math.min(voxelH - 1, Math.round(entry.height)))
-          : 1;
-        const yStart = voxelH >= 2 ? 1 : 0;
-        const yEnd = Math.min(voxelH - 1, yStart + hBlocks - 1);
-        for (let y = yStart; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
+        const hb = entry?.height !== undefined ? Math.max(1, Math.min(floorH - 1, Math.round(entry.height))) : 1;
+        const yS = floorH >= 2 ? by0 + 1 : by0;
+        for (let by = yS; by <= Math.min(byTop, yS + hb - 1); by++) setVoxel(x, by, z, key, mByte, protectMode);
         return;
       }
-
       if (role === "tree") {
-        const yEnd = Math.min(voxelH - 1, 3);
-        for (let y = 0; y <= yEnd; y++) setVoxel(x, y, z, key, mByte, protectMode);
+        for (let by = by0; by <= Math.min(byTop, by0 + 3); by++) setVoxel(x, by, z, key, mByte, protectMode);
         return;
       }
-
-      for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, mByte, protectMode);
+      for (let by = by0; by <= byTop; by++) setVoxel(x, by, z, key, mByte, protectMode);
     };
 
-    const drawLine2D = (x1, z1, x2, z2, cb) => {
-      let cx = x1, cz = z1;
-      const dx = Math.abs(x2 - x1), dz = Math.abs(z2 - z1);
-      const sx = x1 < x2 ? 1 : -1, sz = z1 < z2 ? 1 : -1;
-      let err = dx - dz;
-      while (true) {
-        cb(cx, cz);
-        if (cx === x2 && cz === z2) break;
-        const e2 = err * 2;
-        if (e2 > -dz) { err -= dz; cx += sx; }
-        if (e2 < dx) { err += dx; cz += sz; }
-      }
-    };
+    const runRep = (repIdx) => {
+      const applyCommand = (cmd, depth = 0) => {
+        if (!cmd || typeof cmd !== "object") return;
+        const op = String(cmd.op || "").toLowerCase();
+        const force = Boolean(cmd.force);
 
-    const applyCommand = (cmd, depth = 0) => {
-      if (!cmd || typeof cmd !== "object") return;
-      const op = String(cmd.op || "").toLowerCase();
-      const force = Boolean(cmd.force);
-
-      if (op === "repeat") {
-        if (depth >= 4) {
-          warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: превышена глубина repeat`);
-          return;
-        }
-        const count = Math.max(0, Math.min(256, toInt(cmd.count, 0)));
-        const dx = toInt(cmd.dx, 0), dz = toInt(cmd.dz, 0), dy = toInt(cmd.dy, 0);
-        const subCommands = Array.isArray(cmd.commands)
-          ? cmd.commands
-          : (cmd.cmd && typeof cmd.cmd === "object" ? [cmd.cmd] : []);
-        for (let i = 0; i < count; i++) {
-          subCommands.forEach((sub) => applyCommand(shiftCommand(sub, dx * i, dz * i, dy * i), depth + 1));
-        }
-        return;
-      }
-
-      if (op === "rooms_row") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const step = Math.max(3, toInt(cmd.step, 6));
-        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
-        const wallKey = resolveKey(cmd.wallBlock || cmd.block || "P");
-        const doorKey = resolveKey(cmd.doorBlock !== undefined ? cmd.doorBlock : ".");
-        const doorSide = String(cmd.doorSide || "").toLowerCase();
-        const winKey = cmd.windowBlock ? resolveKey(cmd.windowBlock) : null;
-        const winSide = String(cmd.windowSide || "").toLowerCase();
-        const wallProtect = force || PROTECTED_ROLES.has(palette[wallKey]?.role) ? "none" : "structural";
-        const openingProtect = force ? "none" : "core";
-
-        for (let x = x1; x <= x2; x++) {
-          writeColumn(x, z1, wallKey, cmd, wallProtect);
-          writeColumn(x, z2, wallKey, cmd, wallProtect);
-        }
-        for (let z = z1; z <= z2; z++) {
-          writeColumn(x1, z, wallKey, cmd, wallProtect);
-          writeColumn(x2, z, wallKey, cmd, wallProtect);
-        }
-
-        if (axis === "x") {
-          for (let rx = x1; rx < x2; rx += step) {
-            const nextX = Math.min(x2, rx + step);
-            if (nextX < x2) {
-              for (let z = z1; z <= z2; z++) writeColumn(nextX, z, wallKey, cmd, wallProtect);
-            }
-            const midX = Math.floor((rx + nextX) / 2);
-            if (doorSide === "north") writeColumn(midX, z1, doorKey, { facing: "north" }, openingProtect, true);
-            else if (doorSide === "south") writeColumn(midX, z2, doorKey, { facing: "south" }, openingProtect, true);
-            if (winKey) {
-              const wz = winSide === "north" ? z1 : winSide === "south" ? z2 : -1;
-              if (wz >= 0) {
-                writeColumn(midX, wz, winKey, {}, openingProtect);
-                if (nextX - rx >= 5) writeColumn(midX + 1, wz, winKey, {}, openingProtect);
-              }
-            }
-          }
-        } else {
-          for (let rz = z1; rz < z2; rz += step) {
-            const nextZ = Math.min(z2, rz + step);
-            if (nextZ < z2) {
-              for (let x = x1; x <= x2; x++) writeColumn(x, nextZ, wallKey, cmd, wallProtect);
-            }
-            const midZ = Math.floor((rz + nextZ) / 2);
-            if (doorSide === "west") writeColumn(x1, midZ, doorKey, { facing: "west" }, openingProtect, true);
-            else if (doorSide === "east") writeColumn(x2, midZ, doorKey, { facing: "east" }, openingProtect, true);
-            if (winKey) {
-              const wx = winSide === "west" ? x1 : winSide === "east" ? x2 : -1;
-              if (wx >= 0) {
-                writeColumn(wx, midZ, winKey, {}, openingProtect);
-                if (nextZ - rz >= 5) writeColumn(wx, midZ + 1, winKey, {}, openingProtect);
-              }
-            }
-          }
-        }
-        return;
-      }
-
-      if (op === "parking_row") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const step = Math.max(2, toInt(cmd.step, 4));
-        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
-        const lineKey = resolveKey(cmd.lineBlock || cmd.block || "M");
-        const fillKey = cmd.fillBlock ? resolveKey(cmd.fillBlock) : null;
-        const lineProtect = !force && isFloorKey(lineKey) ? "structural" : "none";
-        const fillProtect = fillKey && !force && isFloorKey(fillKey) ? "structural" : "none";
-
-        if (fillKey) {
-          for (let z = z1; z <= z2; z++) {
-            for (let x = x1; x <= x2; x++) writeColumn(x, z, fillKey, cmd, fillProtect);
-          }
-        }
-        if (axis === "x") {
-          for (let x = x1; x <= x2; x += step) {
-            for (let z = z1; z <= z2; z++) writeColumn(x, z, lineKey, cmd, lineProtect);
-          }
-          for (let z = z1; z <= z2; z++) writeColumn(x2, z, lineKey, cmd, lineProtect);
-        } else {
-          for (let z = z1; z <= z2; z += step) {
-            for (let x = x1; x <= x2; x++) writeColumn(x, z, lineKey, cmd, lineProtect);
-          }
-          for (let x = x1; x <= x2; x++) writeColumn(x, z2, lineKey, cmd, lineProtect);
-        }
-        return;
-      }
-
-      if (op === "zebra") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
-        const key = resolveKey(cmd.block || "M");
-        const protectMode = !force && isFloorKey(key) ? "structural" : "none";
-
-        for (let z = z1; z <= z2; z++) {
-          for (let x = x1; x <= x2; x++) {
-            const stripe = axis === "x" ? ((z - z1) % 2 === 0) : ((x - x1) % 2 === 0);
-            if (stripe) writeColumn(x, z, key, cmd, protectMode);
-          }
-        }
-        return;
-      }
-
-      if (op === "roof") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const style = String(cmd.style || "parapet").toLowerCase();
-        const overhang = Math.max(0, Math.min(2, toInt(cmd.overhang, 0)));
-        const yBase = Math.max(0, Math.min(voxelH - 1, toInt(cmd.y ?? cmd.y1, 0)));
-        const maxRise = Math.max(1, Math.min(voxelH - yBase, toInt(cmd.rise ?? cmd.height, voxelH - yBase)));
-
-        const roofKey = resolveKey(cmd.block || "O");
-        const stairKey = cmd.stairBlock ? resolveKey(cmd.stairBlock) : roofKey;
-        const trimKey = cmd.trimBlock ? resolveKey(cmd.trimBlock) : roofKey;
-        const balKey = cmd.balustradeBlock ? resolveKey(cmd.balustradeBlock) : null;
-        const gableKey = cmd.gableBlock ? resolveKey(cmd.gableBlock) : trimKey;
-        const finialKey = cmd.finialBlock ? resolveKey(cmd.finialBlock) : null;
-
-        const rx1 = Math.max(0, x1 - overhang);
-        const rx2 = Math.min(w - 1, x2 + overhang);
-        const rz1 = Math.max(0, z1 - overhang);
-        const rz2 = Math.min(h - 1, z2 + overhang);
-
-        const putV = (x, y, z, key, shape = "cube", facing = "auto", half = "bottom") => {
-          if (y >= 0 && y < voxelH && inBounds(x, z, w, h)) {
-            setVoxel(x, y, z, key, packVoxelMeta(shape, facing, half), "none");
-          }
-        };
-
-        if (style === "parapet") {
-          for (let z = z1; z <= z2; z++) {
-            for (let x = x1; x <= x2; x++) putV(x, yBase, z, roofKey, "cube");
-          }
-          if (overhang > 0) {
-            for (let x = rx1; x <= rx2; x++) {
-              putV(x, yBase, rz1, trimKey, "stairs", "south", "top");
-              putV(x, yBase, rz2, trimKey, "stairs", "north", "top");
-            }
-            for (let z = rz1; z <= rz2; z++) {
-              putV(rx1, yBase, z, trimKey, "stairs", "east", "top");
-              putV(rx2, yBase, z, trimKey, "stairs", "west", "top");
-            }
-          }
-          if (yBase + 1 < voxelH) {
-            const pKey = balKey || trimKey;
-            const pShape = balKey ? "wall" : "slab";
-            for (let x = x1; x <= x2; x++) {
-              putV(x, yBase + 1, z1, pKey, pShape);
-              putV(x, yBase + 1, z2, pKey, pShape);
-            }
-            for (let z = z1; z <= z2; z++) {
-              putV(x1, yBase + 1, z, pKey, pShape);
-              putV(x2, yBase + 1, z, pKey, pShape);
-            }
-            [[x1, z1], [x2, z1], [x1, z2], [x2, z2]].forEach(([cx, cz]) => {
-              putV(cx, yBase + 1, cz, trimKey, "cube");
-              if (finialKey && yBase + 2 < voxelH) {
-                putV(cx, yBase + 2, cz, finialKey, "wall");
-                if (yBase + 3 < voxelH) putV(cx, yBase + 3, cz, finialKey, "rod");
-              }
-            });
-          }
+        if (op === "repeat") {
+          if (depth >= 4) { warnOnce(`Шаг «${step.title}»: превышена глубина repeat`); return; }
+          const count = Math.max(0, Math.min(256, toInt(cmd.count, 0)));
+          const dx = toInt(cmd.dx, 0), dz = toInt(cmd.dz, 0), dy = toInt(cmd.dy, 0);
+          const subs = Array.isArray(cmd.commands) ? cmd.commands : (cmd.cmd ? [cmd.cmd] : []);
+          for (let i = 0; i < count; i++) subs.forEach((s) => applyCommand(shiftCommand(s, dx * i, dz * i, dy * i), depth + 1));
           return;
         }
 
-        if (style === "gable") {
-          const axis = String(cmd.axis || (rx2 - rx1 >= rz2 - rz1 ? "x" : "z")).toLowerCase();
-          const span = axis === "x" ? (rz2 - rz1 + 1) : (rx2 - rx1 + 1);
-          const steps = Math.min(maxRise, Math.ceil(span / 2));
-
-          for (let s = 0; s < steps; s++) {
-            const y = yBase + s;
-            if (y >= voxelH) break;
-            if (axis === "x") {
-              const za = rz1 + s, zb = rz2 - s;
-              if (za > zb) break;
-              for (let z = za + 1; z < zb; z++) {
-                putV(x1, y, z, gableKey, "cube");
-                putV(x2, y, z, gableKey, "cube");
-              }
-              for (let x = rx1; x <= rx2; x++) {
-                if (za === zb) putV(x, y, za, trimKey, "slab", "auto", "bottom");
-                else {
-                  putV(x, y, za, stairKey, "stairs", "south", "bottom");
-                  putV(x, y, zb, stairKey, "stairs", "north", "bottom");
-                }
-              }
-            } else {
-              const xa = rx1 + s, xb = rx2 - s;
-              if (xa > xb) break;
-              for (let x = xa + 1; x < xb; x++) {
-                putV(x, y, z1, gableKey, "cube");
-                putV(x, y, z2, gableKey, "cube");
-              }
-              for (let z = rz1; z <= rz2; z++) {
-                if (xa === xb) putV(xa, y, z, trimKey, "slab", "auto", "bottom");
-                else {
-                  putV(xa, y, z, stairKey, "stairs", "east", "bottom");
-                  putV(xb, y, z, stairKey, "stairs", "west", "bottom");
-                }
-              }
-            }
-          }
+        if (op === "alt_line" || op === "markup_line") {
+          const x1 = toInt(cmd.x1), z1 = toInt(cmd.z1), x2 = toInt(cmd.x2), z2 = toInt(cmd.z2);
+          const rawBlocks = Array.isArray(cmd.blocks) && cmd.blocks.length ? cmd.blocks : [cmd.block || "R", cmd.altBlock || "W"];
+          const keys = rawBlocks.map(resolveKey);
+          const runLen = Math.max(1, toInt(cmd.step ?? cmd.run, 5));
+          const cornerKey = cmd.corner ? resolveKey(cmd.corner) : null;
+          drawLine2D(x1, z1, x2, z2, (cx, cz, i) => {
+            const isEnd = (cx === x1 && cz === z1) || (cx === x2 && cz === z2);
+            const runIdx = cornerKey ? Math.max(0, i - 1) : i;
+            writeColumn(cx, cz, (cornerKey && isEnd) ? cornerKey : keys[Math.floor(runIdx / runLen) % keys.length], cmd, "none", false, false);
+          });
           return;
         }
 
-        const isMansard = style === "mansard";
-        const steps = isMansard ? Math.min(maxRise, 3) : maxRise;
-        let lastX1 = rx1, lastX2 = rx2, lastZ1 = rz1, lastZ2 = rz2, lastY = yBase;
-
-        for (let s = 0; s < steps; s++) {
-          const y = yBase + s;
-          if (y >= voxelH) break;
-          const ax1 = rx1 + s, ax2 = rx2 - s, az1 = rz1 + s, az2 = rz2 - s;
-          if (ax1 > ax2 || az1 > az2) break;
-          lastX1 = ax1; lastX2 = ax2; lastZ1 = az1; lastZ2 = az2; lastY = y;
-
-          if (ax1 === ax2 && az1 === az2) {
-            putV(ax1, y, az1, finialKey || trimKey, finialKey ? "rod" : "cube");
-            continue;
+        if (op === "alt_rect" || op === "markup_rect") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const rawBlocks = Array.isArray(cmd.blocks) && cmd.blocks.length ? cmd.blocks : [cmd.block || "R", cmd.altBlock || "W"];
+          const keys = rawBlocks.map(resolveKey);
+          const runLen = Math.max(1, toInt(cmd.step ?? cmd.run, 5));
+          const cornerKey = cmd.corner ? resolveKey(cmd.corner) : null;
+          const fillKey = cmd.fillBlock ? resolveKey(cmd.fillBlock) : null;
+          if (fillKey) {
+            for (let z = z1 + 1; z < z2; z++) for (let x = x1 + 1; x < x2; x++) writeColumn(x, z, fillKey, cmd, "none", false, false);
           }
-          for (let x = ax1; x <= ax2; x++) {
-            putV(x, y, az1, stairKey, "stairs", "south", "bottom");
-            putV(x, y, az2, stairKey, "stairs", "north", "bottom");
-          }
-          for (let z = az1 + 1; z < az2; z++) {
-            putV(ax1, y, z, stairKey, "stairs", "east", "bottom");
-            putV(ax2, y, z, stairKey, "stairs", "west", "bottom");
-          }
-          putV(ax1, y, az1, roofKey, "cube");
-          putV(ax2, y, az1, roofKey, "cube");
-          putV(ax1, y, az2, roofKey, "cube");
-          putV(ax2, y, az2, roofKey, "cube");
+          const putEdge = (x, z, idxAlong) => {
+            const isCorner = (x === x1 || x === x2) && (z === z1 || z === z2);
+            const runIdx = cornerKey ? Math.max(0, idxAlong - 1) : idxAlong;
+            writeColumn(x, z, (cornerKey && isCorner) ? cornerKey : keys[Math.floor(runIdx / runLen) % keys.length], cmd, "none", false, false);
+          };
+          for (let x = x1; x <= x2; x++) { putEdge(x, z1, x - x1); if (z2 > z1) putEdge(x, z2, x - x1); }
+          for (let z = z1 + 1; z < z2; z++) { putEdge(x1, z, z - z1); if (x2 > x1) putEdge(x2, z, z - z1); }
+          return;
         }
 
-        if (lastX2 - lastX1 >= 2 && lastZ2 - lastZ1 >= 2) {
-          for (let z = lastZ1 + 1; z < lastZ2; z++) {
-            for (let x = lastX1 + 1; x < lastX2; x++) {
-              putV(x, lastY, z, roofKey, isMansard ? "cube" : "slab");
-            }
-          }
-          if (isMansard && balKey && lastY + 1 < voxelH) {
-            for (let x = lastX1; x <= lastX2; x++) {
-              putV(x, lastY + 1, lastZ1, balKey, "wall");
-              putV(x, lastY + 1, lastZ2, balKey, "wall");
-            }
-            for (let z = lastZ1; z <= lastZ2; z++) {
-              putV(lastX1, lastY + 1, z, balKey, "wall");
-              putV(lastX2, lastY + 1, z, balKey, "wall");
-            }
-          }
-        }
-        if (style === "pyramid" && finialKey && lastY + 1 < voxelH) {
-          const mx = Math.floor((rx1 + rx2) / 2);
-          const mz = Math.floor((rz1 + rz2) / 2);
-          for (let fy = lastY + 1; fy < voxelH; fy++) putV(mx, fy, mz, finialKey, "rod");
-        }
-        return;
-      }
-
-      if (op === "cornice") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const outset = Math.max(0, Math.min(2, toInt(cmd.outset, 1)));
-        const [yTop] = resolveYRange(cmd, voxelH, voxelH - 1, voxelH - 1);
-        const topKey = resolveKey(cmd.block || "W");
-        const underKey = cmd.underBlock ? resolveKey(cmd.underBlock) : null;
-        const topShape = cmd.shape || "slab";
-        const topHalf = cmd.half || "top";
-
-        const ox1 = Math.max(0, x1 - outset);
-        const ox2 = Math.min(w - 1, x2 + outset);
-        const oz1 = Math.max(0, z1 - outset);
-        const oz2 = Math.min(h - 1, z2 + outset);
-
-        const putSide = (x, y, z, key, shape, facing, half) => {
-          if (y >= 0 && y < voxelH && inBounds(x, z, w, h)) {
-            setVoxel(x, y, z, key, packVoxelMeta(shape, facing, half), "none");
-          }
-        };
-
-        for (let x = ox1; x <= ox2; x++) {
-          putSide(x, yTop, oz1, topKey, topShape, "south", topHalf);
-          putSide(x, yTop, oz2, topKey, topShape, "north", topHalf);
-          if (underKey && yTop - 1 >= 0) {
-            putSide(x, yTop - 1, oz1, underKey, "stairs", "south", "top");
-            putSide(x, yTop - 1, oz2, underKey, "stairs", "north", "top");
-          }
-        }
-        for (let z = oz1; z <= oz2; z++) {
-          putSide(ox1, yTop, z, topKey, topShape, "east", topHalf);
-          putSide(ox2, yTop, z, topKey, topShape, "west", topHalf);
-          if (underKey && yTop - 1 >= 0) {
-            putSide(ox1, yTop - 1, z, underKey, "stairs", "east", "top");
-            putSide(ox2, yTop - 1, z, underKey, "stairs", "west", "top");
-          }
-        }
-        return;
-      }
-
-      if (op === "pilasters") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const step = Math.max(2, toInt(cmd.step, 6));
-        const outset = Math.max(0, Math.min(2, toInt(cmd.outset, 1)));
-        const [y1, y2] = resolveYRange(cmd, voxelH, 0, voxelH - 1);
-
-        const shaftKey = resolveKey(cmd.block || "C");
-        const baseKey = cmd.baseBlock ? resolveKey(cmd.baseBlock) : shaftKey;
-        const capKey = cmd.capBlock ? resolveKey(cmd.capBlock) : shaftKey;
-
-        const drawPilaster = (px, pz, facing) => {
-          if (!inBounds(px, pz, w, h)) return;
-          for (let y = y1; y <= y2; y++) {
-            const isBase = y === y1;
-            const isCap = y === y2;
-            const k = isBase ? baseKey : isCap ? capKey : shaftKey;
-            const shp = isCap && cmd.capShape ? cmd.capShape : (palette[k]?.shape || "pillar");
-            const half = isCap && shp === "stairs" ? "top" : "bottom";
-            setVoxel(px, y, pz, k, packVoxelMeta(shp, facing, half), "none");
-          }
-        };
-
-        const sides = Array.isArray(cmd.sides)
-          ? cmd.sides.map((s) => String(s).toLowerCase())
-          : cmd.side
-            ? [String(cmd.side).toLowerCase()]
-            : (x1 === x2 ? ["west"] : z1 === z2 ? ["north"] : ["north", "south", "west", "east"]);
-
-        sides.forEach((side) => {
-          if (side === "north") {
-            for (let x = x1; x <= x2; x += step) drawPilaster(x, z1 - outset, "south");
-          } else if (side === "south") {
-            for (let x = x1; x <= x2; x += step) drawPilaster(x, z2 + outset, "north");
-          } else if (side === "west") {
-            for (let z = z1; z <= z2; z += step) drawPilaster(x1 - outset, z, "east");
-          } else if (side === "east") {
-            for (let z = z1; z <= z2; z += step) drawPilaster(x2 + outset, z, "west");
-          }
-        });
-        return;
-      }
-
-      if (op === "facade_windows") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const step = Math.max(3, toInt(cmd.step, 6));
-        const winW = Math.max(1, Math.min(step - 1, toInt(cmd.width, 3)));
-        const side = String(cmd.side || (z1 === z2 ? "north" : "west")).toLowerCase();
-        const [y1, y2] = resolveYRange(cmd, voxelH, 1, Math.max(1, voxelH - 2));
-
-        const glassKey = resolveKey(cmd.glassBlock || cmd.block || "G");
-        const sillKey = cmd.sillBlock ? resolveKey(cmd.sillBlock) : null;
-        const lintelKey = cmd.lintelBlock ? resolveKey(cmd.lintelBlock) : null;
-
-        const outDx = side === "west" ? -1 : side === "east" ? 1 : 0;
-        const outDz = side === "north" ? -1 : side === "south" ? 1 : 0;
-        const inFacing = side === "north" ? "south" : side === "south" ? "north" : side === "west" ? "east" : "west";
-
-        const placeWinCell = (wx, wz) => {
-          for (let y = y1; y <= y2; y++) {
-            setVoxel(wx, y, wz, glassKey, packVoxelMeta("pane", "auto", "bottom"), "none");
-          }
-          if (sillKey && y1 - 1 >= 0 && inBounds(wx + outDx, wz + outDz, w, h)) {
-            setVoxel(wx + outDx, y1 - 1, wz + outDz, sillKey, packVoxelMeta("slab", inFacing, "top"), "none");
-          }
-          if (lintelKey && y2 + 1 < voxelH && inBounds(wx + outDx, wz + outDz, w, h)) {
-            setVoxel(wx + outDx, y2 + 1, wz + outDz, lintelKey, packVoxelMeta("stairs", inFacing, "top"), "none");
-          }
-        };
-
-        if (side === "north" || side === "south") {
-          const wz = side === "north" ? z1 : z2;
-          for (let x = x1; x + winW - 1 <= x2; x += step) {
-            for (let d = 0; d < winW; d++) placeWinCell(x + d, wz);
-          }
-        } else {
-          const wx = side === "west" ? x1 : x2;
-          for (let z = z1; z + winW - 1 <= z2; z += step) {
-            for (let d = 0; d < winW; d++) placeWinCell(wx, z + d);
-          }
-        }
-        return;
-      }
-
-      if (op === "stairs_flight") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const dir = String(cmd.dir || (x2 - x1 >= z2 - z1 ? "east" : "south")).toLowerCase();
-        const [y1, y2] = resolveYRange(cmd, voxelH, 0, voxelH - 1);
-        const stairKey = resolveKey(cmd.block || "E");
-        const underKey = cmd.underBlock ? resolveKey(cmd.underBlock) : null;
-        const railKey = cmd.railBlock ? resolveKey(cmd.railBlock) : null;
-
-        const alongX = dir === "east" || dir === "west";
-        const span = alongX ? (x2 - x1 + 1) : (z2 - z1 + 1);
-        const rise = Math.max(1, y2 - y1 + 1);
-
-        for (let i = 0; i < span; i++) {
-          const t = span > 1 ? i / (span - 1) : 0;
-          const yStep = y1 + Math.min(rise - 1, Math.floor(t * rise));
-          const coord = dir === "east" ? x1 + i : dir === "west" ? x2 - i : dir === "south" ? z1 + i : z2 - i;
-
-          if (alongX) {
-            for (let z = z1; z <= z2; z++) {
-              const isEdge = railKey && (z === z1 || z === z2) && z2 - z1 >= 2;
-              if (underKey) {
-                for (let uy = y1; uy < yStep; uy++) setVoxel(coord, uy, z, underKey, packVoxelMeta("cube"), "none");
+        if (op === "rooms_row") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const stepSz = Math.max(3, toInt(cmd.step, 6));
+          const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+          const wallKey = resolveKey(cmd.wallBlock || cmd.block || "P");
+          const doorKey = resolveKey(cmd.doorBlock !== undefined ? cmd.doorBlock : ".");
+          const doorSide = String(cmd.doorSide || "").toLowerCase();
+          const winKey = cmd.windowBlock ? resolveKey(cmd.windowBlock) : null;
+          const winSide = String(cmd.windowSide || "").toLowerCase();
+          const wProt = force || PROTECTED_ROLES.has(palette[wallKey]?.role) ? "none" : "structural";
+          const oProt = force ? "none" : "core";
+          for (let x = x1; x <= x2; x++) { writeColumn(x, z1, wallKey, cmd, wProt); if (z2 > z1) writeColumn(x, z2, wallKey, cmd, wProt); }
+          for (let z = z1 + 1; z < z2; z++) { writeColumn(x1, z, wallKey, cmd, wProt); if (x2 > x1) writeColumn(x2, z, wallKey, cmd, wProt); }
+          if (axis === "x") {
+            for (let rx = x1; rx < x2; rx += stepSz) {
+              const nx = Math.min(x2, rx + stepSz);
+              if (nx < x2) for (let z = z1; z <= z2; z++) writeColumn(nx, z, wallKey, cmd, wProt);
+              const mx = Math.floor((rx + nx) / 2);
+              if (doorSide === "north") writeColumn(mx, z1, doorKey, { facing: "north" }, oProt, true);
+              else if (doorSide === "south") writeColumn(mx, z2, doorKey, { facing: "south" }, oProt, true);
+              if (winKey && (winSide === "north" || winSide === "south")) {
+                const wz = winSide === "north" ? z1 : z2;
+                writeColumn(mx, wz, winKey, {}, oProt);
+                if (nx - rx >= 5) writeColumn(mx + 1, wz, winKey, {}, oProt);
               }
-              setVoxel(coord, yStep, z, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
-              if (isEdge && yStep + 1 < voxelH) setVoxel(coord, yStep + 1, z, railKey, packVoxelMeta("wall"), "none");
             }
           } else {
-            for (let x = x1; x <= x2; x++) {
-              const isEdge = railKey && (x === x1 || x === x2) && x2 - x1 >= 2;
-              if (underKey) {
-                for (let uy = y1; uy < yStep; uy++) setVoxel(x, uy, coord, underKey, packVoxelMeta("cube"), "none");
+            for (let rz = z1; rz < z2; rz += stepSz) {
+              const nz = Math.min(z2, rz + stepSz);
+              if (nz < z2) for (let x = x1; x <= x2; x++) writeColumn(x, nz, wallKey, cmd, wProt);
+              const mz = Math.floor((rz + nz) / 2);
+              if (doorSide === "west") writeColumn(x1, mz, doorKey, { facing: "west" }, oProt, true);
+              else if (doorSide === "east") writeColumn(x2, mz, doorKey, { facing: "east" }, oProt, true);
+              if (winKey && (winSide === "west" || winSide === "east")) {
+                const wx = winSide === "west" ? x1 : x2;
+                writeColumn(wx, mz, winKey, {}, oProt);
+                if (nz - rz >= 5) writeColumn(wx, mz + 1, winKey, {}, oProt);
               }
-              setVoxel(x, yStep, coord, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
-              if (isEdge && yStep + 1 < voxelH) setVoxel(x, yStep + 1, coord, railKey, packVoxelMeta("wall"), "none");
             }
           }
+          return;
         }
-        return;
-      }
 
-      const key = resolveKey(cmd.block);
-      const floorProtect = !force && isFloorKey(key) ? "structural" : "none";
+        if (op === "parking_row") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const stepSz = Math.max(2, toInt(cmd.step, 4));
+          const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+          const lineKey = resolveKey(cmd.lineBlock || cmd.block || "M");
+          const fillKey = cmd.fillBlock ? resolveKey(cmd.fillBlock) : null;
+          if (fillKey) for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) writeColumn(x, z, fillKey, cmd, "none");
+          if (axis === "x") {
+            for (let x = x1; x <= x2; x += stepSz) for (let z = z1; z <= z2; z++) writeColumn(x, z, lineKey, cmd, "none");
+            for (let z = z1; z <= z2; z++) writeColumn(x2, z, lineKey, cmd, "none");
+          } else {
+            for (let z = z1; z <= z2; z += stepSz) for (let x = x1; x <= x2; x++) writeColumn(x, z, lineKey, cmd, "none");
+            for (let x = x1; x <= x2; x++) writeColumn(x, z2, lineKey, cmd, "none");
+          }
+          return;
+        }
 
-      if (op === "rect") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
-        const fill = Boolean(cmd.fill);
+        if (op === "zebra") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const axis = String(cmd.axis || (x2 - x1 >= z2 - z1 ? "x" : "z")).toLowerCase();
+          const key = resolveKey(cmd.block || "M");
+          for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) {
+            if (axis === "x" ? ((z - z1) % 2 === 0) : ((x - x1) % 2 === 0)) writeColumn(x, z, key, cmd, "none");
+          }
+          return;
+        }
 
-        for (let z = z1; z <= z2; z++) {
-          for (let x = x1; x <= x2; x++) {
-            if (fill || z === z1 || z === z2 || x === x1 || x === x2) {
-              writeColumn(x, z, key, cmd, floorProtect, false);
+        if (op === "roof") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const style = String(cmd.style || "parapet").toLowerCase();
+          const overhang = Math.max(0, Math.min(2, toInt(cmd.overhang, 0)));
+          const [yBase] = resolveCmdYRange({ y: cmd.y ?? cmd.y1 ?? (isWorldY ? repBaseY : 0) }, repBaseY, repBaseY);
+          const yLimit = isWorldY ? totalH - 1 : toBufY(repTopY);
+          const maxRise = Math.max(1, Math.min(yLimit - yBase + 1, toInt(cmd.rise ?? cmd.height, yLimit - yBase + 1)));
+          const roofKey = resolveKey(cmd.block || "O");
+          const stairKey = cmd.stairBlock ? resolveKey(cmd.stairBlock) : roofKey;
+          const trimKey = cmd.trimBlock ? resolveKey(cmd.trimBlock) : roofKey;
+          const balKey = cmd.balustradeBlock ? resolveKey(cmd.balustradeBlock) : null;
+          const gableKey = cmd.gableBlock ? resolveKey(cmd.gableBlock) : trimKey;
+          const finialKey = cmd.finialBlock ? resolveKey(cmd.finialBlock) : null;
+          const rx1 = Math.max(0, x1 - overhang), rx2 = Math.min(w - 1, x2 + overhang);
+          const rz1 = Math.max(0, z1 - overhang), rz2 = Math.min(h - 1, z2 + overhang);
+          const putV = (x, by, z, k, shape = "cube", facing = "auto", half = "bottom") => {
+            if (by >= 0 && by < totalH && inBounds(x, z, w, h)) setVoxel(x, by, z, k, packVoxelMeta(shape, facing, half), "none");
+          };
+          if (style === "parapet") {
+            for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) putV(x, yBase, z, roofKey);
+            if (overhang > 0) {
+              for (let x = rx1; x <= rx2; x++) { putV(x, yBase, rz1, trimKey, "stairs", "south", "top"); putV(x, yBase, rz2, trimKey, "stairs", "north", "top"); }
+              for (let z = rz1; z <= rz2; z++) { putV(rx1, yBase, z, trimKey, "stairs", "east", "top"); putV(rx2, yBase, z, trimKey, "stairs", "west", "top"); }
+            }
+            if (yBase + 1 <= yLimit) {
+              const pKey = balKey || trimKey, pShape = balKey ? "wall" : "slab";
+              for (let x = x1; x <= x2; x++) { putV(x, yBase + 1, z1, pKey, pShape); putV(x, yBase + 1, z2, pKey, pShape); }
+              for (let z = z1 + 1; z < z2; z++) { putV(x1, yBase + 1, z, pKey, pShape); putV(x2, yBase + 1, z, pKey, pShape); }
+              [[x1, z1], [x2, z1], [x1, z2], [x2, z2]].forEach(([cx, cz]) => {
+                putV(cx, yBase + 1, cz, trimKey, "cube");
+                if (finialKey && yBase + 2 <= yLimit) {
+                  putV(cx, yBase + 2, cz, finialKey, "wall");
+                  if (yBase + 3 <= yLimit) putV(cx, yBase + 3, cz, finialKey, "rod");
+                }
+              });
+            }
+            return;
+          }
+          if (style === "gable") {
+            const axis = String(cmd.axis || (rx2 - rx1 >= rz2 - rz1 ? "x" : "z")).toLowerCase();
+            const span = axis === "x" ? (rz2 - rz1 + 1) : (rx2 - rx1 + 1);
+            const stepsCount = Math.min(maxRise, Math.ceil(span / 2));
+            for (let s = 0; s < stepsCount; s++) {
+              const by = yBase + s;
+              if (by > yLimit) break;
+              if (axis === "x") {
+                const za = rz1 + s, zb = rz2 - s;
+                if (za > zb) break;
+                for (let z = za + 1; z < zb; z++) { putV(x1, by, z, gableKey); putV(x2, by, z, gableKey); }
+                for (let x = rx1; x <= rx2; x++) {
+                  if (za === zb) putV(x, by, za, trimKey, "slab");
+                  else { putV(x, by, za, stairKey, "stairs", "south"); putV(x, by, zb, stairKey, "stairs", "north"); }
+                }
+              } else {
+                const xa = rx1 + s, xb = rx2 - s;
+                if (xa > xb) break;
+                for (let x = xa + 1; x < xb; x++) { putV(x, by, z1, gableKey); putV(x, by, z2, gableKey); }
+                for (let z = rz1; z <= rz2; z++) {
+                  if (xa === xb) putV(xa, by, z, trimKey, "slab");
+                  else { putV(xa, by, z, stairKey, "stairs", "east"); putV(xb, by, z, stairKey, "stairs", "west"); }
+                }
+              }
+            }
+            return;
+          }
+          const isMansard = style === "mansard";
+          const stepsCount = isMansard ? Math.min(maxRise, 3) : maxRise;
+          let lx1 = rx1, lx2 = rx2, lz1 = rz1, lz2 = rz2, ly = yBase;
+          for (let s = 0; s < stepsCount; s++) {
+            const by = yBase + s;
+            if (by > yLimit) break;
+            const ax1 = rx1 + s, ax2 = rx2 - s, az1 = rz1 + s, az2 = rz2 - s;
+            if (ax1 > ax2 || az1 > az2) break;
+            lx1 = ax1; lx2 = ax2; lz1 = az1; lz2 = az2; ly = by;
+            if (ax1 === ax2 && az1 === az2) { putV(ax1, by, az1, finialKey || trimKey, finialKey ? "rod" : "cube"); continue; }
+            for (let x = ax1; x <= ax2; x++) { putV(x, by, az1, stairKey, "stairs", "south"); putV(x, by, az2, stairKey, "stairs", "north"); }
+            for (let z = az1 + 1; z < az2; z++) { putV(ax1, by, z, stairKey, "stairs", "east"); putV(ax2, by, z, stairKey, "stairs", "west"); }
+            putV(ax1, by, az1, roofKey); putV(ax2, by, az1, roofKey); putV(ax1, by, az2, roofKey); putV(ax2, by, az2, roofKey);
+          }
+          if (lx2 - lx1 >= 2 && lz2 - lz1 >= 2) {
+            for (let z = lz1 + 1; z < lz2; z++) for (let x = lx1 + 1; x < lx2; x++) putV(x, ly, z, roofKey, isMansard ? "cube" : "slab");
+            if (isMansard && balKey && ly + 1 <= yLimit) {
+              for (let x = lx1; x <= lx2; x++) { putV(x, ly + 1, lz1, balKey, "wall"); putV(x, ly + 1, lz2, balKey, "wall"); }
+              for (let z = lz1 + 1; z < lz2; z++) { putV(lx1, ly + 1, z, balKey, "wall"); putV(lx2, ly + 1, z, balKey, "wall"); }
             }
           }
-        }
-      } else if (op === "wall" || op === "line") {
-        const x1 = toInt(cmd.x1), z1 = toInt(cmd.z1);
-        const x2 = toInt(cmd.x2), z2 = toInt(cmd.z2);
-        const len = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1)) + 1;
-        const isCutout = key === "." && len <= 7 && !hasExplicitY(cmd);
-        drawLine2D(x1, z1, x2, z2, (cx, cz) => writeColumn(cx, cz, key, cmd, floorProtect, isCutout));
-      } else if (op === "column") {
-        const pts = Array.isArray(cmd.points) ? cmd.points : [];
-        pts.forEach((pt) => {
-          if (Array.isArray(pt) && pt.length >= 2) {
-            writeColumn(toInt(pt[0]), toInt(pt[1]), key, cmd, "none", false);
-          } else if (pt && typeof pt === "object") {
-            writeColumn(toInt(pt.x), toInt(pt.z), key, { ...cmd, ...pt }, "none", false);
+          if (style === "pyramid" && finialKey && ly + 1 <= yLimit) {
+            const mx = Math.floor((rx1 + rx2) / 2), mz = Math.floor((rz1 + rz2) / 2);
+            for (let fy = ly + 1; fy <= yLimit; fy++) putV(mx, fy, mz, finialKey, "rod");
           }
-        });
-      } else if (op === "shaft") {
-        const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2));
-        const x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
-        const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2));
-        const z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          return;
+        }
 
-        for (let z = z1; z <= z2; z++) {
-          for (let x = x1; x <= x2; x++) {
-            for (let y = 0; y < voxelH; y++) setVoxel(x, y, z, key, defaultMetaFor(key, cmd), "none");
+        if (op === "cornice") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const outset = Math.max(0, Math.min(2, toInt(cmd.outset, 1)));
+          const [byTop] = resolveCmdYRange(cmd, repTopY, repTopY);
+          const topKey = resolveKey(cmd.block || "W"), underKey = cmd.underBlock ? resolveKey(cmd.underBlock) : null;
+          const ox1 = Math.max(0, x1 - outset), ox2 = Math.min(w - 1, x2 + outset);
+          const oz1 = Math.max(0, z1 - outset), oz2 = Math.min(h - 1, z2 + outset);
+          const putSide = (x, by, z, k, shape, facing, half) => {
+            if (by >= 0 && by < totalH && inBounds(x, z, w, h)) setVoxel(x, by, z, k, packVoxelMeta(shape, facing, half), "none");
+          };
+          for (let x = ox1; x <= ox2; x++) {
+            putSide(x, byTop, oz1, topKey, cmd.shape || "slab", "south", cmd.half || "top");
+            putSide(x, byTop, oz2, topKey, cmd.shape || "slab", "north", cmd.half || "top");
+            if (underKey && byTop - 1 >= 0) { putSide(x, byTop - 1, oz1, underKey, "stairs", "south", "top"); putSide(x, byTop - 1, oz2, underKey, "stairs", "north", "top"); }
+          }
+          for (let z = oz1 + 1; z < oz2; z++) {
+            putSide(ox1, byTop, z, topKey, cmd.shape || "slab", "east", cmd.half || "top");
+            putSide(ox2, byTop, z, topKey, cmd.shape || "slab", "west", cmd.half || "top");
+            if (underKey && byTop - 1 >= 0) { putSide(ox1, byTop - 1, z, underKey, "stairs", "east", "top"); putSide(ox2, byTop - 1, z, underKey, "stairs", "west", "top"); }
+          }
+          return;
+        }
+
+        if (op === "pilasters") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const stepSz = Math.max(2, toInt(cmd.step, 6)), outset = Math.max(0, Math.min(2, toInt(cmd.outset, 1)));
+          const [by1, by2] = resolveCmdYRange(cmd, repBaseY, repTopY);
+          const shaftKey = resolveKey(cmd.block || "C");
+          const baseKey = cmd.baseBlock ? resolveKey(cmd.baseBlock) : shaftKey;
+          const capKey = cmd.capBlock ? resolveKey(cmd.capBlock) : shaftKey;
+          const drawP = (px, pz, facing) => {
+            if (!inBounds(px, pz, w, h)) return;
+            for (let by = by1; by <= by2; by++) {
+              const k = by === by1 ? baseKey : by === by2 ? capKey : shaftKey;
+              const shp = by === by2 && cmd.capShape ? cmd.capShape : (palette[k]?.shape || "pillar");
+              setVoxel(px, by, pz, k, packVoxelMeta(shp, facing, by === by2 && shp === "stairs" ? "top" : "bottom"), "none");
+            }
+          };
+          const sides = Array.isArray(cmd.sides) ? cmd.sides.map((s) => String(s).toLowerCase())
+            : cmd.side ? [String(cmd.side).toLowerCase()]
+            : (x1 === x2 ? ["west"] : z1 === z2 ? ["north"] : ["north", "south", "west", "east"]);
+          sides.forEach((side) => {
+            if (side === "north") for (let x = x1; x <= x2; x += stepSz) drawP(x, z1 - outset, "south");
+            else if (side === "south") for (let x = x1; x <= x2; x += stepSz) drawP(x, z2 + outset, "north");
+            else if (side === "west") for (let z = z1; z <= z2; z += stepSz) drawP(x1 - outset, z, "east");
+            else if (side === "east") for (let z = z1; z <= z2; z += stepSz) drawP(x2 + outset, z, "west");
+          });
+          return;
+        }
+
+        if (op === "facade_windows") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const stepSz = Math.max(3, toInt(cmd.step, 6));
+          const winW = Math.max(1, Math.min(stepSz - 1, toInt(cmd.width, 3)));
+          const side = String(cmd.side || (z1 === z2 ? "north" : "west")).toLowerCase();
+          const [by1, by2] = resolveCmdYRange(cmd, repBaseY + (floorH >= 3 ? 1 : 0), repTopY - (floorH >= 4 ? 1 : 0));
+          const glassKey = resolveKey(cmd.glassBlock || cmd.block || "G");
+          const sillKey = cmd.sillBlock ? resolveKey(cmd.sillBlock) : null;
+          const lintelKey = cmd.lintelBlock ? resolveKey(cmd.lintelBlock) : null;
+          const outDx = side === "west" ? -1 : side === "east" ? 1 : 0;
+          const outDz = side === "north" ? -1 : side === "south" ? 1 : 0;
+          const inFacing = side === "north" ? "south" : side === "south" ? "north" : side === "west" ? "east" : "west";
+          const placeWin = (wx, wz) => {
+            for (let by = by1; by <= by2; by++) setVoxel(wx, by, wz (wx, wz) => {
+            for (let by = by1; by <= by2; by++) setVoxel(wx, by, wz, glassKey, packVoxelMeta("pane", "auto", "bottom"), "none");
+            if (sillKey && by1 - 1 >= 0 && inBounds(wx + outDx, wz + outDz, w, h)) setVoxel(wx + outDx, by1 - 1, wz + outDz, sillKey, packVoxelMeta("slab", inFacing, "top"), "none");
+            if (lintelKey && by2 + 1 < totalH && inBounds(wx + outDx, wz + outDz, w, h)) setVoxel(wx + outDx, by2 + 1, wz + outDz, lintelKey, packVoxelMeta("stairs", inFacing, "top"), "none");
+          };
+          if (side === "north" || side === "south") {
+            const wz = side === "north" ? z1 : z2;
+            for (let x = x1; x + winW - 1 <= x2; x += stepSz) for (let d = 0; d < winW; d++) placeWin(x + d, wz);
+          } else {
+            const wx = side === "west" ? x1 : x2;
+            for (let z = z1; z + winW - 1 <= z2; z += stepSz) for (let d = 0; d < winW; d++) placeWin(wx, z + d);
+          }
+          return;
+        }
+
+        if (op === "stairs_flight") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const dir = String(cmd.dir || (x2 - x1 >= z2 - z1 ? "east" : "south")).toLowerCase();
+          const [by1, by2] = resolveCmdYRange(cmd, repBaseY, repTopY);
+          const stairKey = resolveKey(cmd.block || "E");
+          const underKey = cmd.underBlock ? resolveKey(cmd.underBlock) : null;
+          const railKey = cmd.railBlock ? resolveKey(cmd.railBlock) : null;
+          const alongX = dir === "east" || dir === "west";
+          const span = alongX ? (x2 - x1 + 1) : (z2 - z1 + 1);
+          const rise = Math.max(1, by2 - by1 + 1);
+          for (let i = 0; i < span; i++) {
+            const t = span > 1 ? i / (span - 1) : 0;
+            const yStep = by1 + Math.min(rise - 1, Math.floor(t * rise));
+            const coord = dir === "east" ? x1 + i : dir === "west" ? x2 - i : dir === "south" ? z1 + i : z2 - i;
+            if (alongX) {
+              for (let z = z1; z <= z2; z++) {
+                const isEdge = railKey && (z === z1 || z === z2) && z2 - z1 >= 2;
+                if (underKey) for (let uy = by1; uy < yStep; uy++) setVoxel(coord, uy, z, underKey, packVoxelMeta("cube"), "none");
+                setVoxel(coord, yStep, z, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
+                if (isEdge && yStep + 1 < totalH) setVoxel(coord, yStep + 1, z, railKey, packVoxelMeta("wall"), "none");
+              }
+            } else {
+              for (let x = x1; x <= x2; x++) {
+                const isEdge = railKey && (x === x1 || x === x2) && x2 - x1 >= 2;
+                if (underKey) for (let uy = by1; uy < yStep; uy++) setVoxel(x, uy, coord, underKey, packVoxelMeta("cube"), "none");
+                setVoxel(x, yStep, coord, isEdge ? railKey : stairKey, packVoxelMeta(isEdge ? "cube" : "stairs", dir, "bottom"), "none");
+                if (isEdge && yStep + 1 < totalH) setVoxel(x, yStep + 1, coord, railKey, packVoxelMeta("wall"), "none");
+              }
+            }
+          }
+          return;
+        }
+
+        const key = resolveKey(cmd.block);
+        const isDig = isDigCommand(cmd, op, key);
+        const floorProtect = !force && !isDig && !isWorldY && FLOOR_ROLES.has(palette[key]?.role) ? "structural" : "none";
+
+        if (op === "rect" || op === "dig" || op === "excavate") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const fill = isDig ? (cmd.fill !== false) : Boolean(cmd.fill);
+          for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) {
+            if (fill || z === z1 || z === z2 || x === x1 || x === x2) writeColumn(x, z, key, cmd, floorProtect, false, isDig);
+          }
+        } else if (op === "wall" || op === "line") {
+          const x1 = toInt(cmd.x1), z1 = toInt(cmd.z1), x2 = toInt(cmd.x2), z2 = toInt(cmd.z2);
+          const isCutout = key === "." && Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1)) + 1 <= 7 && !hasExplicitY(cmd) && !isDig;
+          drawLine2D(x1, z1, x2, z2, (cx, cz) => writeColumn(cx, cz, key, cmd, floorProtect, isCutout, isDig));
+        } else if (op === "column") {
+          (Array.isArray(cmd.points) ? cmd.points : []).forEach((pt) => {
+            if (Array.isArray(pt) && pt.length >= 2) writeColumn(toInt(pt[0]), toInt(pt[1]), key, cmd, "none", false, isDig);
+            else if (pt && typeof pt === "object") writeColumn(toInt(pt.x), toInt(pt.z), key, { ...cmd, ...pt }, "none", false, isDig);
+          });
+        } else if (op === "shaft") {
+          const x1 = Math.min(toInt(cmd.x1), toInt(cmd.x2)), x2 = Math.max(toInt(cmd.x1), toInt(cmd.x2));
+          const z1 = Math.min(toInt(cmd.z1), toInt(cmd.z2)), z2 = Math.max(toInt(cmd.z1), toInt(cmd.z2));
+          const [by1, by2] = resolveCmdYRange(cmd, repBaseY, repTopY);
+          for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) {
+            for (let by = by1; by <= by2; by++) setVoxel(x, by, z, key, defaultMetaFor(key, cmd), "none", isDig);
             if (inBounds(x, z, w, h)) shaftMask[z * w + x] = 1;
           }
-        }
-
-        const cx1 = Math.max(0, x1), cz1 = Math.max(0, z1);
-        const cx2 = Math.min(w - 1, x2), cz2 = Math.min(h - 1, z2);
-        if (cx1 <= cx2 && cz1 <= cz2) {
-          const dir = String(cmd.dir || "").toLowerCase();
-          const validDir = ["north", "south", "west", "east"].includes(dir) ? dir : "";
-          const label = cmd.label ? String(cmd.label) : "Шахта";
-          const type = detectShaftType(label, cmd.type);
-
-          if (validDir && cmd.openEntrance !== false && cmd.openEntrance !== undefined) {
-            const ew = Math.max(1, toInt(cmd.entranceWidth, 2));
-            const midX = Math.floor((cx1 + cx2) / 2);
-            const midZ = Math.floor((cz1 + cz2) / 2);
-            const halfE = Math.floor(ew / 2);
-            if (validDir === "north" && cz1 > 0) {
-              for (let ex = midX - halfE; ex < midX - halfE + ew; ex++) writeColumn(ex, cz1 - 1, ".", {}, "none", true);
-            } else if (validDir === "south" && cz2 < h - 1) {
-              for (let ex = midX - halfE; ex < midX - halfE + ew; ex++) writeColumn(ex, cz2 + 1, ".", {}, "none", true);
-            } else if (validDir === "west" && cx1 > 0) {
-              for (let ez = midZ - halfE; ez < midZ - halfE + ew; ez++) writeColumn(cx1 - 1, ez, ".", {}, "none", true);
-            } else if (validDir === "east" && cx2 < w - 1) {
-              for (let ez = midZ - halfE; ez < midZ - halfE + ew; ez++) writeColumn(cx2 + 1, ez, ".", {}, "none", true);
+          if (repIdx === 0 && trackOpts.captureShafts) {
+            const cx1 = Math.max(0, x1), cz1 = Math.max(0, z1), cx2 = Math.min(w - 1, x2), cz2 = Math.min(h - 1, z2);
+            if (cx1 <= cx2 && cz1 <= cz2) {
+              const d = String(cmd.dir || "").toLowerCase();
+              const label = cmd.label ? String(cmd.label) : "Шахта";
+              capturedShafts.push({ x1: cx1, z1: cz1, x2: cx2, z2: cz2, block: key, label, type: detectShaftType(label, cmd.type), dir: ["north", "south", "west", "east"].includes(d) ? d : "" });
             }
           }
-
-          shafts.push({
-            x1: cx1, z1: cz1, x2: cx2, z2: cz2,
-            block: key, label, type, dir: validDir,
-            style: cmd.style ? String(cmd.style).toLowerCase() : ""
-          });
+        } else if (op === "point") {
+          writeColumn(toInt(cmd.x), toInt(cmd.z), key, cmd, floorProtect, key === "." && !hasExplicitY(cmd) && !isDig, isDig);
+        } else {
+          warnOnce(`Шаг «${step.title}»: неизвестная команда "${op}"`);
         }
-      } else if (op === "point") {
-        const isCutout = key === "." && !hasExplicitY(cmd);
-        writeColumn(toInt(cmd.x), toInt(cmd.z), key, cmd, floorProtect, isCutout);
-      } else {
-        warnings.push(`Слой «${rawLayer.name || rawLayer.id}»: неизвестная команда "${op}"`);
-      }
+      };
+
+      step.commands.forEach((cmd) => applyCommand(cmd, 0));
+      step.overrides.forEach((ov) => {
+        if (!ov || typeof ov !== "object") return;
+        const k = resolveKey(ov.block);
+        writeColumn(toInt(ov.x), toInt(ov.z), k, ov, "none", false, isDigCommand(ov, String(ov.op || "").toLowerCase(), k));
+      });
     };
 
-    const commands = Array.isArray(rawLayer.commands) ? rawLayer.commands : [];
-    commands.forEach((cmd) => applyCommand(cmd, 0));
-
-    const overrides = Array.isArray(rawLayer.overrides) ? rawLayer.overrides : [];
-    overrides.forEach((ov) => {
-      if (!ov || typeof ov !== "object") return;
-      const k = resolveKey(ov.block);
-      if (hasExplicitY(ov) && full3D) {
-        const [y1, y2] = resolveYRange(ov, voxelH, 0, 0);
-        for (let y = y1; y <= y2; y++) setVoxel(toInt(ov.x), y, toInt(ov.z), k, defaultMetaFor(k, ov), "none");
-      } else {
-        writeColumn(toInt(ov.x), toInt(ov.z), k, ov, "none", false);
-      }
-    });
-
-    const yCheck = Math.min(voxelH - 1, 1);
-    const isPassableAtEye = (x, z) => {
-      if (!inBounds(x, z, w, h)) return false;
-      const kIdx = voxels[yCheck * sliceLen + z * w + x];
-      if (kIdx === 0) return true;
-      const e = palette[paletteKeys[kIdx]];
-      return !e || e.role === "air" || FLOOR_ROLES.has(e.role) || isDoorEntry(e);
-    };
-
-    shafts.forEach((sh) => {
-      if (sh.dir) return;
-      let n = 0, s = 0, we = 0, ea = 0;
-      for (let x = sh.x1; x <= sh.x2; x++) {
-        if (isPassableAtEye(x, sh.z1 - 1)) n += 3; else if (isPassableAtEye(x, sh.z1 - 2)) n += 1;
-        if (isPassableAtEye(x, sh.z2 + 1)) s += 3; else if (isPassableAtEye(x, sh.z2 + 2)) s += 1;
-      }
-      for (let z = sh.z1; z <= sh.z2; z++) {
-        if (isPassableAtEye(sh.x1 - 1, z)) we += 3; else if (isPassableAtEye(sh.x1 - 2, z)) we += 1;
-        if (isPassableAtEye(sh.x2 + 1, z)) ea += 3; else if (isPassableAtEye(sh.x2 + 2, z)) ea += 1;
-      }
-      const best = Math.max(n, s, we, ea);
-      if (best === 0) sh.dir = (sh.x2 - sh.x1 >= sh.z2 - sh.z1) ? "east" : "south";
-      else if (ea === best) sh.dir = "east";
-      else if (we === best) sh.dir = "west";
-      else if (s === best) sh.dir = "south";
-      else sh.dir = "north";
-    });
-
-    const grid = new Array(sliceLen).fill(".");
-    const counts = new Map();
-
-    for (let cellIdx = 0; cellIdx < sliceLen; cellIdx++) {
-      let picked = 0;
-      if (voxelH >= 2) picked = voxels[sliceLen + cellIdx];
-      if (picked === 0) picked = voxels[cellIdx];
-      if (picked === 0 && voxelH > 2) {
-        for (let y = 2; y < voxelH; y++) {
-          const v = voxels[y * sliceLen + cellIdx];
-          if (v > 0) { picked = v; break; }
-        }
-      }
-      if (picked > 0) grid[cellIdx] = paletteKeys[picked];
-
-      if (isUniformY) {
-        const kIdx = voxels[cellIdx];
-        if (kIdx > 0) {
-          const key = paletteKeys[kIdx];
-          const mult = FLOOR_ROLES.has(palette[key]?.role) ? 1 : H;
-          counts.set(key, (counts.get(key) || 0) + mult);
-        }
-      } else {
-        for (let y = 0; y < voxelH; y++) {
-          const kIdx = voxels[y * sliceLen + cellIdx];
-          if (kIdx > 0) {
-            const key = paletteKeys[kIdx];
-            counts.set(key, (counts.get(key) || 0) + 1);
-          }
-        }
-      }
+    for (let r = 0; r < repeatCount; r++) {
+      repBaseY = isWorldY ? step.yStart : (step.yStart + r * floorH);
+      repTopY = isWorldY ? step.yEnd : (repBaseY + floorH - 1);
+      shaftMask = new Uint8Array(sliceLen);
+      runRep(r);
     }
-
-    const sliceCache = new Map();
-    const getSliceGrid = (y) => {
-      const yy = Math.max(0, Math.min(voxelH - 1, toInt(y, 0)));
-      if (sliceCache.has(yy)) return sliceCache.get(yy);
-      const arr = new Array(sliceLen);
-      const off = yy * sliceLen;
-      for (let i = 0; i < sliceLen; i++) {
-        const kIdx = voxels[off + i];
-        arr[i] = kIdx > 0 ? paletteKeys[kIdx] : ".";
-      }
-      sliceCache.set(yy, arr);
-      return arr;
-    };
-
-    return {
-      id: String(rawLayer.id || "layer"),
-      name: String(rawLayer.name || rawLayer.id || "Слой"),
-      height: H,
-      repeat: R,
-      isUnderground: isUndergroundLayer(rawLayer),
-      voxelH,
-      isUniformY,
-      voxels,
-      meta,
-      grid,
-      getSliceGrid,
-      counts,
-      shafts,
-      furniture: compileFurniture(rawLayer.furniture, dims),
-      labels: Array.isArray(rawLayer.labels) ? rawLayer.labels : []
-    };
+    if (trackOpts.captureShafts) step.shafts = capturedShafts;
   }
 
-  function computeBuildingAxes(raw, layers, dims, palette) {
-    const normalizeAxisList = (list, maxVal, isLetters) => {
-      return list
-        .map((item, idx) => {
-          if (typeof item === "number") {
-            return {
-              pos: Math.max(0, Math.min(maxVal, toInt(item))),
-              label: isLetters ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1)
-            };
-          }
-          if (item && typeof item === "object" && item.pos !== undefined) {
-            return {
-              pos: Math.max(0, Math.min(maxVal, toInt(item.pos))),
-              label: String(item.label || (isLetters ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1)))
-            };
-          }
-          return null;
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.pos - b.pos);
-    };
-
-    const hasManualX = Array.isArray(raw.axes?.x) && raw.axes.x.length > 0;
-    const hasManualZ = Array.isArray(raw.axes?.z) && raw.axes.z.length > 0;
+  function computeBuildingAxes(raw, dims, finalVoxels, palette, paletteKeys, totalH, minY) {
+    const normalizeAxisList = (list, maxVal, isLetters) => list.map((item, idx) => {
+      if (typeof item === "number") return { pos: Math.max(0, Math.min(maxVal, toInt(item))), label: isLetters ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1) };
+      if (item && typeof item === "object" && item.pos !== undefined) return { pos: Math.max(0, Math.min(maxVal, toInt(item.pos))), label: String(item.label || (isLetters ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1))) };
+      return null;
+    }).filter(Boolean).sort((a, b) => a.pos - b.pos);
 
     const autoDetect = (axis) => {
-      const len = axis === "x" ? dims.x : dims.z;
-      const other = axis === "x" ? dims.z : dims.x;
-      const score = new Float32Array(len);
-
-      const sampleLayers = layers.filter((l) => !l.isUnderground).slice(0, 4);
-      const pool = sampleLayers.length > 0 ? sampleLayers : layers.slice(0, 2);
-
-      pool.forEach((layer) => {
-        for (let z = 0; z < dims.z; z++) {
-          const row = z * dims.x;
-          for (let x = 0; x < dims.x; x++) {
-            const key = layer.grid[row + x];
-            if (!key || key === ".") continue;
-            const role = palette[key]?.role;
-            if (role === "wall") score[axis === "x" ? x : z] += 1.0;
-            else if (role === "column") score[axis === "x" ? x : z] += 3.5;
-          }
-        }
-      });
-
-      const minGap = Math.max(6, Math.min(28, Math.round(len / 10)));
-      const threshold = Math.max(4, other * 0.14 * pool.length);
-
-      let firstWall = -1, lastWall = -1;
-      for (let i = 0; i < len; i++) {
-        if (score[i] >= threshold * 0.45) {
-          if (firstWall < 0) firstWall = i;
-          lastWall = i;
+      const len = axis === "x" ? dims.x : dims.z, other = axis === "x" ? dims.z : dims.x;
+      const score = new Float32Array(len), sliceLen = dims.x * dims.z;
+      const yFrom = Math.max(0, -minY), yTo = Math.min(totalH - 1, yFrom + 5);
+      for (let by = yFrom; by <= yTo; by++) {
+        const off = by * sliceLen;
+        for (let z = 0; z < dims.z; z++) for (let x = 0; x < dims.x; x++) {
+          const kIdx = finalVoxels[off + z * dims.x + x];
+          if (kIdx === 0) continue;
+          const role = palette[paletteKeys[kIdx]]?.role;
+          if (role === "wall") score[axis === "x" ? x : z] += 1.0;
+          else if (role === "column") score[axis === "x" ? x : z] += 3.5;
         }
       }
-
-      const candidates = [];
-      for (let i = 0; i < len; i++) {
-        if (score[i] >= threshold) candidates.push({ pos: i, score: score[i] });
-      }
-      candidates.sort((a, b) => b.score - a.score);
-
+      const minGap = Math.max(6, Math.min(28, Math.round(len / 10))), threshold = Math.max(4, other * 0.25);
+      let firstW = -1, lastW = -1;
+      for (let i = 0; i < len; i++) if (score[i] >= threshold * 0.45) { if (firstW < 0) firstW = i; lastW = i; }
+      const cands = [];
+      for (let i = 0; i < len; i++) if (score[i] >= threshold) cands.push({ pos: i, score: score[i] });
+      cands.sort((a, b) => b.score - a.score);
       const chosen = [];
-      if (firstWall >= 0) chosen.push(firstWall);
-      if (lastWall >= 0 && lastWall - firstWall >= minGap) chosen.push(lastWall);
-
-      for (const c of candidates) {
-        if (chosen.length >= 12) break;
-        if (chosen.every((p) => Math.abs(p - c.pos) >= minGap)) chosen.push(c.pos);
-      }
-
+      if (firstW >= 0) chosen.push(firstW);
+      if (lastW >= 0 && lastW - firstW >= minGap) chosen.push(lastW);
+      for (const c of cands) { if (chosen.length >= 12) break; if (chosen.every((p) => Math.abs(p - c.pos) >= minGap)) chosen.push(c.pos); }
       if (chosen.length < 2) {
-        const step = len > 200 ? 50 : len > 80 ? 20 : 10;
+        const st = len > 200 ? 50 : len > 80 ? 20 : 10;
         chosen.length = 0;
-        for (let p = 0; p <= len - 1; p += step) chosen.push(p);
-        if (len - 1 - chosen[chosen.length - 1] >= step / 2) chosen.push(len - 1);
+        for (let p = 0; p <= len - 1; p += st) chosen.push(p);
+        if (len - 1 - chosen[chosen.length - 1] >= st / 2) chosen.push(len - 1);
       }
-
       chosen.sort((a, b) => a - b);
-      const isLetters = axis === "z";
-      return chosen.map((pos, idx) => ({
-        pos,
-        label: isLetters ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1)
-      }));
+      const isL = axis === "z";
+      return chosen.map((pos, idx) => ({ pos, label: isL ? (GOST_LETTERS[idx] || `О${idx + 1}`) : String(idx + 1) }));
     };
 
     return {
-      x: hasManualX ? normalizeAxisList(raw.axes.x, dims.x - 1, false) : autoDetect("x"),
-      z: hasManualZ ? normalizeAxisList(raw.axes.z, dims.z - 1, true) : autoDetect("z")
+      x: Array.isArray(raw.axes?.x) && raw.axes.x.length ? normalizeAxisList(raw.axes.x, dims.x - 1, false) : autoDetect("x"),
+      z: Array.isArray(raw.axes?.z) && raw.axes.z.length ? normalizeAxisList(raw.axes.z, dims.z - 1, true) : autoDetect("z")
     };
   }
 
   async function resolveIncludes(raw, baseUrl = "") {
-    if (!raw || typeof raw !== "object" || !Array.isArray(raw.includes) || raw.includes.length === 0) {
-      return raw;
-    }
-
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.includes) || raw.includes.length === 0) return raw;
     const merged = {
       ...raw,
       palette: { ...(raw.palette || {}) },
-      layers: Array.isArray(raw.layers)
-        ? raw.layers.map((l) => ({
-            ...l,
-            commands: Array.isArray(l.commands) ? [...l.commands] : [],
-            labels: Array.isArray(l.labels) ? [...l.labels] : [],
-            furniture: Array.isArray(l.furniture) ? [...l.furniture] : [],
-            overrides: Array.isArray(l.overrides) ? [...l.overrides] : []
-          }))
-        : []
+      steps: Array.isArray(raw.steps) ? raw.steps.map((s) => ({ ...s })) : [],
+      layers: Array.isArray(raw.layers) ? raw.layers.map((l) => ({
+        ...l, commands: [...(l.commands || [])], labels: [...(l.labels || [])], furniture: [...(l.furniture || [])], overrides: [...(l.overrides || [])]
+      })) : []
     };
-
     const baseDir = baseUrl.includes("/") ? baseUrl.slice(0, baseUrl.lastIndexOf("/") + 1) : "";
-
     for (const inc of raw.includes) {
       if (typeof inc !== "string" || !inc.trim()) continue;
       const cleanPath = inc.trim().replace(/^\/+/, "");
       const url = cleanPath.startsWith("data/") ? cleanPath : baseDir + cleanPath;
-
-      const sep = url.includes("?") ? "&" : "?";
-      const res = await fetch(`${url}${sep}_=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) {
-        throw new Error(`Не удалось загрузить подключённый файл ${url} (HTTP ${res.status})`);
-      }
+      const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}_=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Не удалось загрузить подключённый файл ${url} (HTTP ${res.status})`);
       const part = await res.json();
-
       if (part.palette && typeof part.palette === "object") Object.assign(merged.palette, part.palette);
       if (part.axes && typeof part.axes === "object" && !merged.axes) merged.axes = part.axes;
-
+      if (Array.isArray(part.steps)) merged.steps.push(...part.steps);
       if (Array.isArray(part.layers)) {
         part.layers.forEach((pLayer) => {
-          if (!pLayer || typeof pLayer !== "object") return;
-          const existing = merged.layers.find((l) => l.id === pLayer.id);
-          if (existing) {
-            if (Array.isArray(pLayer.commands)) existing.commands.push(...pLayer.commands);
-            if (Array.isArray(pLayer.labels)) existing.labels.push(...pLayer.labels);
-            if (Array.isArray(pLayer.furniture)) existing.furniture.push(...pLayer.furniture);
-            if (Array.isArray(pLayer.overrides)) existing.overrides.push(...pLayer.overrides);
+          const ex = merged.layers.find((l) => l.id === pLayer.id);
+          if (ex) {
+            ex.commands.push(...(pLayer.commands || []));
+            ex.labels.push(...(pLayer.labels || []));
+            ex.furniture.push(...(pLayer.furniture || []));
+            ex.overrides.push(...(pLayer.overrides || []));
           } else {
             merged.layers.push({
-              ...pLayer,
-              commands: Array.isArray(pLayer.commands) ? [...pLayer.commands] : [],
-              labels: Array.isArray(pLayer.labels) ? [...pLayer.labels] : [],
-              furniture: Array.isArray(pLayer.furniture) ? [...pLayer.furniture] : [],
-              overrides: Array.isArray(pLayer.overrides) ? [...pLayer.overrides] : []
+              ...pLayer, commands: [...(pLayer.commands || [])], labels: [...(pLayer.labels || [])], furniture: [...(pLayer.furniture || [])], overrides: [...(pLayer.overrides || [])]
             });
           }
         });
       }
     }
-
     return merged;
   }
 
   function parseBlueprintObject(raw) {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      throw new Error("Ожидается JSON-объект чертежа.");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Ожидается JSON-объект проекта.");
+    const x = toInt(raw.dimensions?.x, 0), z = toInt(raw.dimensions?.z, 0);
+    if (x < 1 || z < 1 || x > 512 || z > 512) throw new Error("Поля dimensions.x и dimensions.z должны быть в диапазоне от 1 до 512 блоков.");
+    const hasSteps = Array.isArray(raw.steps) && raw.steps.length > 0;
+    const hasLayers = Array.isArray(raw.layers) && raw.layers.length > 0;
+    if (!hasSteps && !hasLayers) throw new Error("В JSON должен быть непустой массив steps (v3.0) или layers (v1/v2).");
+
+    const dims = { x, z }, palette = normalizePalette(raw.palette), keyTables = buildKeyTables(palette);
+    const warnings = [], steps = [];
+    let minY = 0, maxY = 0;
+
+    if (hasSteps) {
+      minY = 1e9; maxY = -1e9;
+      raw.steps.forEach((st, idx) => {
+        if (!st || typeof st !== "object") return;
+        let sMin = Array.isArray(st.yRange) && st.yRange.length >= 2 ? toInt(st.yRange[0], 0) : 0;
+        let sMax = Array.isArray(st.yRange) && st.yRange.length >= 2 ? toInt(st.yRange[1], sMin) : sMin;
+        if (sMin > sMax) [sMin, sMax] = [sMax, sMin];
+        const cmds = Array.isArray(st.commands) ? st.commands : [];
+        const [cMin, cMax] = scanCmdYBounds(cmds, sMin, sMax);
+        minY = Math.min(minY, cMin); maxY = Math.max(maxY, cMax);
+        steps.push({
+          idx: steps.length, id: String(st.id || `step-${idx + 1}`),
+          title: String(st.title || st.name || `Шаг ${idx + 1}`), name: String(st.title || st.name || `Шаг ${idx + 1}`),
+          category: String(st.category || (isUndergroundLayer(st) ? "excavate" : "general")).toLowerCase(),
+          yStart: cMin, yEnd: cMax, yRange: [cMin, cMax], height: Math.max(1, cMax - cMin + 1), repeat: 1,
+          isLegacyLayer: false, isUnderground: cMin < 0,
+          description: st.description ? String(st.description) : "",
+          checklist: normalizeChecklist(st.checklist),
+          images: normalizeStepImages(st.images || st.photos || st.references),
+          commands: cmds, overrides: Array.isArray(st.overrides) ? st.overrides : [],
+          furniture: compileFurniture(st.furniture, dims), labels: Array.isArray(st.labels) ? st.labels : [],
+          shafts: [], placedCounts: new Map(), digCount: 0, hasDig: false, cumulativeCounts: new Map(), cumulativeDigCount: 0
+        });
+      });
+      if (minY > maxY) { minY = 0; maxY = 0; }
+    } else {
+      let basementDepth = 0;
+      raw.layers.forEach((l) => { if (isUndergroundLayer(l)) basementDepth += Math.max(1, toInt(l.height, 1)) * Math.max(1, toInt(l.repeat, 1)); });
+      let cursorY = -basementDepth;
+      raw.layers.forEach((l, idx) => {
+        const H = Math.max(1, toInt(l.height, 1)), R = Math.max(1, toInt(l.repeat, 1));
+        const sMin = cursorY, sMax = cursorY + H * R - 1;
+        cursorY += H * R;
+        const isUnd = isUndergroundLayer(l);
+        steps.push({
+          idx: steps.length, id: String(l.id || `layer-${idx + 1}`),
+          title: String(l.name || l.title || `Слой ${idx + 1}`), name: String(l.name || l.title || `Слой ${idx + 1}`),
+          category: isUnd ? "excavate" : "general",
+          yStart: sMin, yEnd: sMax, yRange: [sMin, sMax], height: H, repeat: R,
+          isLegacyLayer: true, isUnderground: isUnd,
+          description: l.description ? String(l.description) : "",
+          checklist: normalizeChecklist(l.checklist), images: normalizeStepImages(l.images),
+          commands: Array.isArray(l.commands) ? l.commands : [], overrides: Array.isArray(l.overrides) ? l.overrides : [],
+          furniture: compileFurniture(l.furniture, dims), labels: Array.isArray(l.labels) ? l.labels : [],
+          shafts: [], placedCounts: new Map(), digCount: 0, hasDig: false, cumulativeCounts: new Map(), cumulativeDigCount: 0
+        });
+      });
+      minY = steps.reduce((m, s) => Math.min(m, s.yStart), 0);
+      maxY = steps.reduce((m, s) => Math.max(m, s.yEnd), 0);
     }
 
-    const x = toInt(raw.dimensions?.x, 0);
-    const z = toInt(raw.dimensions?.z, 0);
-    if (x < 1 || z < 1 || x > 512 || z > 512) {
-      throw new Error("Поле dimensions.x / dimensions.z должно быть в диапазоне от 1 до 512 блоков.");
+    const totalH = Math.max(1, maxY - minY + 1), sliceLen = dims.x * dims.z;
+    if (sliceLen * totalH > MAX_VOXELS) {
+      throw new Error(`Слишком большой объём вокселей: ${dims.x}×${dims.z}×${totalH} (${(sliceLen * totalH / 1e6).toFixed(1)} млн). Уменьшите габариты или высоту.`);
     }
 
-    if (!Array.isArray(raw.layers) || raw.layers.length === 0) {
-      throw new Error("В чертеже должен быть хотя бы один слой в массиве layers.");
-    }
-
-    const dims = { x, z };
-    const palette = normalizePalette(raw.palette);
-    const keyTables = buildKeyTables(palette);
-    const warnings = [];
-    const compiledLayers = raw.layers.map((layer) =>
-      compileLayer(layer, dims, palette, keyTables, warnings)
-    );
-
-    let basementDepth = 0;
-    compiledLayers.forEach((l) => {
-      if (l.isUnderground) basementDepth += l.height * l.repeat;
-    });
-    let cursorY = -basementDepth;
-    compiledLayers.forEach((l) => {
-      l.yStart = cursorY;
-      cursorY += l.height * l.repeat;
-      l.yEnd = cursorY;
-    });
-
-    const axes = computeBuildingAxes(raw, compiledLayers, dims, palette);
-
-    const model = {
-      sourceType: "json",
-      schemaVersion: String(raw.schemaVersion || "2.0"),
-      id: String(raw.id || "custom-blueprint"),
-      title: String(raw.title || "Без названия"),
-      sections: Array.isArray(raw.sections) ? raw.sections : [],
-      category: String(raw.category || "Без категории"),
-      district: raw.district ? String(raw.district) : "",
-      description: raw.description ? String(raw.description) : "",
-      tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
-      dimensions: dims,
-      basementDepth,
-      aboveGroundHeight: Math.max(1, cursorY),
-      axes,
-      media: {
-        videoUrl: raw.media?.videoUrl ? String(raw.media.videoUrl) : "",
-        references: Array.isArray(raw.media?.references) ? raw.media.references : []
-      },
-      palette,
-      paletteKeys: keyTables.paletteKeys,
-      layers: compiledLayers,
-      rawJson: raw
+    const fullBuf = { voxels: new Uint16Array(sliceLen * totalH), meta: new Uint8Array(sliceLen * totalH), owner: new Uint16Array(sliceLen * totalH), digFlags: null, totalH, minY };
+    const countStanding = () => {
+      const m = new Map(), v = fullBuf.voxels, pk = keyTables.paletteKeys;
+      for (let i = 0; i < v.length; i++) {
+        const kIdx = v[i];
+        if (kIdx > 0 && palette[pk[kIdx]]?.role !== "air") m.set(pk[kIdx], (m.get(pk[kIdx]) || 0) + 1);
+      }
+      return m;
     };
 
-    const uniqueWarnings = Array.from(new Set(warnings));
-    return { model, warnings: uniqueWarnings };
+    let runningDig = 0;
+    steps.forEach((step) => {
+      const placedCounts = new Map(), digTracker = new Set();
+      executeStepIntoBuffer(step, fullBuf, dims, palette, keyTables, warnings, { placedCounts, digTracker, markDig: false, captureShafts: true });
+      step.placedCounts = placedCounts;
+      step.digCount = digTracker.size;
+      step.hasDig = digTracker.size > 0;
+      runningDig += digTracker.size;
+      step.cumulativeDigCount = runningDig;
+      step.cumulativeCounts = countStanding();
+    });
+
+    const totalCounts = countStanding();
+    const axes = computeBuildingAxes(raw, dims, fullBuf.voxels, palette, keyTables.paletteKeys, totalH, minY);
+
+    function compileState(mode = "cumulative", activeStepIdx = 0) {
+      const clampedIdx = Math.max(0, Math.min(steps.length - 1, activeStepIdx));
+      const buf = { voxels: new Uint16Array(sliceLen * totalH), meta: new Uint8Array(sliceLen * totalH), owner: new Uint16Array(sliceLen * totalH), digFlags: new Uint8Array(sliceLen * totalH), totalH, minY, maxY, dims };
+      if (mode === "step") {
+        executeStepIntoBuffer(steps[clampedIdx], buf, dims, palette, keyTables, null, { markDig: true });
+      } else {
+        const endIdx = mode === "all" ? steps.length - 1 : clampedIdx;
+        for (let i = 0; i <= endIdx; i++) executeStepIntoBuffer(steps[i], buf, dims, palette, keyTables, null, { markDig: mode === "all" || i === clampedIdx });
+      }
+      return buf;
+    }
+
+    return {
+      model: {
+        sourceType: hasSteps ? "json-v3" : "json-legacy",
+        schemaVersion: String(raw.schemaVersion || (hasSteps ? "3.0" : "2.0")),
+        id: String(raw.id || "custom-guide"), title: String(raw.title || "Без названия"),
+        sections: Array.isArray(raw.sections) ? raw.sections : [],
+        category: String(raw.category || "Гайд"), district: raw.district ? String(raw.district) : "",
+        description: raw.description ? String(raw.description) : "",
+        tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+        dimensions: dims, minY, maxY, totalH, axes,
+        media: { videoUrl: raw.media?.videoUrl ? String(raw.media.videoUrl) : "", references: Array.isArray(raw.media?.references) ? raw.media.references : [] },
+        palette, paletteKeys: keyTables.paletteKeys, steps, layers: steps,
+        totalCounts, totalDigCount: runningDig, compileState, rawJson: raw
+      },
+      warnings: Array.from(new Set(warnings))
+    };
   }
 
   window.NesteysCAD.importers.register({
-    id: "json",
-    label: "Nesteys Blueprint JSON",
-    extensions: [".json"],
+    id: "json", label: "Nesteys Guide JSON", extensions: [".json"],
     parseObject: parseBlueprintObject,
-    async parseObjectAsync(raw, baseUrl = "") {
-      const merged = await resolveIncludes(raw, baseUrl);
-      return parseBlueprintObject(merged);
-    },
+    async parseObjectAsync(raw, baseUrl = "") { return parseBlueprintObject(await resolveIncludes(raw, baseUrl)); },
     async parseFile(file) {
       const text = await file.text();
       let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch (err) {
-        throw new Error(`Ошибка синтаксиса JSON: ${err.message}`);
-      }
+      try { parsed = JSON.parse(text); } catch (err) { throw new Error(`Ошибка синтаксиса JSON: ${err.message}`); }
       return parseBlueprintObject(parsed);
     }
   });
 })();
-// === КОНЕЦ ФАЙЛА js/importers/json.js ===
