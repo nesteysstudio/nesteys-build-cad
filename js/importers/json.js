@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Nesteys Build CAD — Воксельный парсер v3.0 (Пошаговые 2D-гайды)
-   Нативная схема steps (реальный Y, выемка action:"dig", checklist, images,
-   alt_rect/alt_line для разметки шерстью) + обратная совместимость
-   со старыми JSON-файлами со схемой layers (v1.0 / v2.0).
+   Nesteys Build CAD — Воксельный парсер v3.1 (Пошаговые 2D-гайды + Дизайн)
+   Поддержка схемы steps (реальный Y, выемка action:"dig", checklist, images,
+   alt_rect/alt_line для разметки шерстью, секция materials для выбора блоков
+   дизайна) + обратная совместимость со старыми JSON со схемой layers (v1/v2).
    ========================================================================== */
 
 (function () {
@@ -79,17 +79,50 @@
     }
   };
 
-  // Тестовый шаблон v3.0 — НЕ загружается сам, вызывается только по кнопке в пустом состоянии
+  // Тестовый шаблон v3.1 — вызывается только по кнопке в пустом состоянии
   window.NesteysCAD.SAMPLE_GUIDE = {
     schemaVersion: "3.0",
     id: "format-sample-v3",
     title: "Пример формата (2 шага)",
     sections: ["general"],
     category: "Шаблон",
-    description: "Демонстрация формата v3.0: разметка чередующейся шерстью и выемка котлована под подвал с подъёмом цоколя на +1 блок. Удалите или замените своим JSON-файлом.",
+    description: "Демонстрация формата v3.1: разметка шерстью, выемка котлована под подвал и переключение материала стен во вкладке «Дизайн».",
     tags: ["шаблон", "2d-гайд", "v3"],
     dimensions: { x: 21, z: 15 },
     media: { videoUrl: "", references: [] },
+    materials: [
+      {
+        id: "walls",
+        label: "Стены цоколя",
+        default: "stone_bricks",
+        options: [
+          {
+            id: "stone_bricks",
+            label: "Каменный кирпич",
+            preview: "minecraft:stone_bricks",
+            palette: { B: { block: "minecraft:stone_bricks", label: "Каменные кирпичи" } }
+          },
+          {
+            id: "stone",
+            label: "Камень",
+            preview: "minecraft:stone",
+            palette: { B: { block: "minecraft:stone", label: "Камень" } }
+          },
+          {
+            id: "deepslate_bricks",
+            label: "Глубинный кирпич",
+            preview: "minecraft:deepslate_bricks",
+            palette: { B: { block: "minecraft:deepslate_bricks", label: "Глубинный кирпич" } }
+          },
+          {
+            id: "gray_concrete",
+            label: "Серый бетон",
+            preview: "minecraft:gray_concrete",
+            palette: { B: { block: "minecraft:gray_concrete", label: "Серый бетон" } }
+          }
+        ]
+      }
+    ],
     palette: {
       R: { block: "minecraft:red_wool", role: "markup", label: "Красная шерсть" },
       W: { block: "minecraft:white_wool", role: "markup", label: "Белая шерсть" },
@@ -120,11 +153,11 @@
         title: "Котлован, подвал и цоколь +1",
         category: "excavate",
         yRange: [-4, 1],
-        description: "Выкопайте землю внутри разметки на глубину 4 блока (Y: -4..-1), залейте пол булыжником на отметке Y=-4 и поднимите стены из каменного кирпича до Y=+1 (на 1 блок выше земли).",
+        description: "Выкопайте землю внутри разметки на глубину 4 блока (Y: -4..-1), залейте пол булыжником на отметке Y=-4 и поднимите стены до Y=+1.",
         checklist: [
           "Уберите землю внутри контура (19×13) на глубину 4 блока.",
           "Застелите дно (Y=-4) булыжником.",
-          "Возведите стены из каменного кирпича от Y=-3 до Y=+1."
+          "Возведите стены цоколя от Y=-3 до Y=+1."
         ],
         images: [],
         commands: [
@@ -260,6 +293,56 @@
       palette["."] = { block: "minecraft:air", role: "air", shape: "cube", label: "Воздух" };
     }
     return palette;
+  }
+
+  function clonePalette(palette) {
+    const out = {};
+    Object.keys(palette).forEach((k) => { out[k] = { ...palette[k] }; });
+    return out;
+  }
+
+  function normalizeMaterials(rawMaterials) {
+    if (!Array.isArray(rawMaterials)) return [];
+    return rawMaterials.map((grp, gIdx) => {
+      if (!grp || typeof grp !== "object") return null;
+      const options = (Array.isArray(grp.options) ? grp.options : []).map((opt, oIdx) => {
+        if (!opt || typeof opt !== "object") return null;
+        const pal = {};
+        if (opt.palette && typeof opt.palette === "object") {
+          Object.keys(opt.palette).forEach((k) => {
+            const val = opt.palette[k];
+            if (typeof val === "string") {
+              pal[k] = { block: val };
+            } else if (val && typeof val === "object") {
+              const patch = {};
+              if (val.block) patch.block = String(val.block);
+              if (val.label || val.name) patch.label = String(val.label || val.name);
+              if (val.role) patch.role = String(val.role);
+              if (val.shape) patch.shape = String(val.shape).toLowerCase();
+              if (val.facing) patch.facing = String(val.facing).toLowerCase();
+              if (val.half) patch.half = String(val.half).toLowerCase();
+              pal[k] = patch;
+            }
+          });
+        }
+        const firstBlock = Object.values(pal).find((p) => p && p.block)?.block || "minecraft:stone";
+        return {
+          id: String(opt.id || `opt-${oIdx + 1}`),
+          label: String(opt.label || opt.name || `Вариант ${oIdx + 1}`),
+          preview: opt.preview ? String(opt.preview) : firstBlock,
+          palette: pal
+        };
+      }).filter(Boolean);
+
+      if (options.length === 0) return null;
+      const defId = String(grp.default || options[0].id);
+      return {
+        id: String(grp.id || `mat-${gIdx + 1}`),
+        label: String(grp.label || grp.title || `Материал ${gIdx + 1}`),
+        default: options.some((o) => o.id === defId) ? defId : options[0].id,
+        options
+      };
+    }).filter(Boolean);
   }
 
   function buildKeyTables(palette) {
@@ -610,8 +693,16 @@
           }
           const putEdge = (x, z, idxAlong) => {
             const isCorner = (x === x1 || x === x2) && (z === z1 || z === z2);
+            if (cornerKey && isCorner) {
+              writeColumn(x, z, cornerKey, cmd, "none", false, false);
+              return;
+            }
+            if (!cornerKey && runLen === 1) {
+              writeColumn(x, z, keys[((x - x1) + (z - z1)) % keys.length], cmd, "none", false, false);
+              return;
+            }
             const runIdx = cornerKey ? Math.max(0, idxAlong - 1) : idxAlong;
-            writeColumn(x, z, (cornerKey && isCorner) ? cornerKey : keys[Math.floor(runIdx / runLen) % keys.length], cmd, "none", false, false);
+            writeColumn(x, z, keys[Math.floor(runIdx / runLen) % keys.length], cmd, "none", false, false);
           };
           for (let x = x1; x <= x2; x++) { putEdge(x, z1, x - x1); if (z2 > z1) putEdge(x, z2, x - x1); }
           for (let z = z1 + 1; z < z2; z++) { putEdge(x1, z, z - z1); if (x2 > x1) putEdge(x2, z, z - z1); }
@@ -851,7 +942,6 @@
           const outDz = side === "north" ? -1 : side === "south" ? 1 : 0;
           const inFacing = side === "north" ? "south" : side === "south" ? "north" : side === "west" ? "east" : "west";
           const placeWin = (wx, wz) => {
-            for (let by = by1; by <= by2; by++) setVoxel(wx, by, wz (wx, wz) => {
             for (let by = by1; by <= by2; by++) setVoxel(wx, by, wz, glassKey, packVoxelMeta("pane", "auto", "bottom"), "none");
             if (sillKey && by1 - 1 >= 0 && inBounds(wx + outDx, wz + outDz, w, h)) setVoxel(wx + outDx, by1 - 1, wz + outDz, sillKey, packVoxelMeta("slab", inFacing, "top"), "none");
             if (lintelKey && by2 + 1 < totalH && inBounds(wx + outDx, wz + outDz, w, h)) setVoxel(wx + outDx, by2 + 1, wz + outDz, lintelKey, packVoxelMeta("stairs", inFacing, "top"), "none");
@@ -1013,6 +1103,7 @@
     const merged = {
       ...raw,
       palette: { ...(raw.palette || {}) },
+      materials: Array.isArray(raw.materials) ? [...raw.materials] : [],
       steps: Array.isArray(raw.steps) ? raw.steps.map((s) => ({ ...s })) : [],
       layers: Array.isArray(raw.layers) ? raw.layers.map((l) => ({
         ...l, commands: [...(l.commands || [])], labels: [...(l.labels || [])], furniture: [...(l.furniture || [])], overrides: [...(l.overrides || [])]
@@ -1027,6 +1118,7 @@
       if (!res.ok) throw new Error(`Не удалось загрузить подключённый файл ${url} (HTTP ${res.status})`);
       const part = await res.json();
       if (part.palette && typeof part.palette === "object") Object.assign(merged.palette, part.palette);
+      if (Array.isArray(part.materials)) merged.materials.push(...part.materials);
       if (part.axes && typeof part.axes === "object" && !merged.axes) merged.axes = part.axes;
       if (Array.isArray(part.steps)) merged.steps.push(...part.steps);
       if (Array.isArray(part.layers)) {
@@ -1056,7 +1148,11 @@
     const hasLayers = Array.isArray(raw.layers) && raw.layers.length > 0;
     if (!hasSteps && !hasLayers) throw new Error("В JSON должен быть непустой массив steps (v3.0) или layers (v1/v2).");
 
-    const dims = { x, z }, palette = normalizePalette(raw.palette), keyTables = buildKeyTables(palette);
+    const dims = { x, z };
+    const basePalette = normalizePalette(raw.palette);
+    const palette = clonePalette(basePalette);
+    const materials = normalizeMaterials(raw.materials);
+    const keyTables = buildKeyTables(palette);
     const warnings = [], steps = [];
     let minY = 0, maxY = 0;
 
@@ -1141,6 +1237,30 @@
     const totalCounts = countStanding();
     const axes = computeBuildingAxes(raw, dims, fullBuf.voxels, palette, keyTables.paletteKeys, totalH, minY);
 
+    function applyMaterialChoices(choices = {}) {
+      Object.keys(basePalette).forEach((k) => {
+        palette[k] = { ...basePalette[k] };
+      });
+      materials.forEach((grp) => {
+        const optId = choices[grp.id] || grp.default;
+        const opt = grp.options.find((o) => o.id === optId) || grp.options[0];
+        if (!opt || !opt.palette) return;
+        Object.keys(opt.palette).forEach((k) => {
+          if (!palette[k]) return;
+          const patch = opt.palette[k];
+          const next = { ...palette[k] };
+          if (patch.block) next.block = patch.block;
+          if (patch.label) next.label = patch.label;
+          if (patch.role) next.role = patch.role;
+          if (patch.shape) next.shape = patch.shape;
+          else if (patch.block && !basePalette[k].shape) next.shape = inferShapeFromBlock(next.block, next.role);
+          if (patch.facing) next.facing = patch.facing;
+          if (patch.half) next.half = patch.half;
+          palette[k] = next;
+        });
+      });
+    }
+
     function compileState(mode = "cumulative", activeStepIdx = 0) {
       const clampedIdx = Math.max(0, Math.min(steps.length - 1, activeStepIdx));
       const buf = { voxels: new Uint16Array(sliceLen * totalH), meta: new Uint8Array(sliceLen * totalH), owner: new Uint16Array(sliceLen * totalH), digFlags: new Uint8Array(sliceLen * totalH), totalH, minY, maxY, dims };
@@ -1164,7 +1284,12 @@
         tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
         dimensions: dims, minY, maxY, totalH, axes,
         media: { videoUrl: raw.media?.videoUrl ? String(raw.media.videoUrl) : "", references: Array.isArray(raw.media?.references) ? raw.media.references : [] },
-        palette, paletteKeys: keyTables.paletteKeys, steps, layers: steps,
+        basePalette,
+        palette,
+        materials,
+        applyMaterialChoices,
+        paletteKeys: keyTables.paletteKeys,
+        steps, layers: steps,
         totalCounts, totalDigCount: runningDig, compileState, rawJson: raw
       },
       warnings: Array.from(new Set(warnings))
