@@ -58,7 +58,7 @@
 
   // Все символы рисуются в локальных координатах [-lw/2 .. +lw/2, -ld/2 .. +ld/2],
   // где «перед / направление взгляда dir» — вверх (-Y).
-  function drawSymbol(ctx, type, lw, ld, cell, strokeW) {
+  function drawSymbol(ctx, type, lw, ld, cell, strokeW, isLight) {
     const hw = lw / 2;
     const hd = ld / 2;
     const pad = Math.min(lw, ld) * 0.08;
@@ -67,21 +67,21 @@
     const iw = lw - pad * 2;
     const id = ld - pad * 2;
 
-    let stroke = "#7DD3FC";
-    let fill = "rgba(56, 189, 248, 0.13)";
+    let stroke = isLight ? "#0369A1" : "#7DD3FC";
+    let fill = isLight ? "rgba(2, 132, 199, 0.12)" : "rgba(56, 189, 248, 0.13)";
 
     if (type === "plant") {
-      stroke = "#4ADE80";
-      fill = "rgba(74, 222, 128, 0.20)";
+      stroke = isLight ? "#15803D" : "#4ADE80";
+      fill = isLight ? "rgba(22, 163, 74, 0.18)" : "rgba(74, 222, 128, 0.20)";
     } else if (type === "car") {
-      stroke = "#CBD5E1";
-      fill = "rgba(148, 163, 184, 0.14)";
+      stroke = isLight ? "#334155" : "#CBD5E1";
+      fill = isLight ? "rgba(100, 116, 139, 0.16)" : "rgba(148, 163, 184, 0.14)";
     } else if (type === "toilet" || type === "sink") {
-      stroke = "#E2E8F0";
-      fill = "rgba(226, 232, 240, 0.14)";
+      stroke = isLight ? "#475569" : "#E2E8F0";
+      fill = isLight ? "rgba(148, 163, 184, 0.18)" : "rgba(226, 232, 240, 0.14)";
     } else if (type === "podium") {
-      stroke = "#FFC400";
-      fill = "rgba(255, 196, 0, 0.16)";
+      stroke = isLight ? "#B45309" : "#FFC400";
+      fill = isLight ? "rgba(245, 158, 11, 0.18)" : "rgba(255, 196, 0, 0.16)";
     }
 
     ctx.strokeStyle = stroke;
@@ -218,7 +218,7 @@
     }
 
     if (type === "server") {
-      ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.fillStyle = isLight ? "rgba(2, 132, 199, 0.18)" : "rgba(56, 189, 248, 0.22)";
       ctx.fillRect(ix, iy, iw, id);
       ctx.strokeRect(ix, iy, iw, id);
       ctx.beginPath();
@@ -228,7 +228,7 @@
       ctx.lineTo(ix + iw * 0.85, iy + id * 0.65);
       ctx.stroke();
       // Индикатор работы на лицевой стороне (-Y)
-      ctx.fillStyle = "#4ADE80";
+      ctx.fillStyle = isLight ? "#15803D" : "#4ADE80";
       ctx.fillRect(ix + iw * 0.18, iy + id * 0.12, Math.max(1.5, iw * 0.14), Math.max(1.5, id * 0.12));
       return;
     }
@@ -320,7 +320,7 @@
       ctx.strokeRect(ix + iw * 0.16, iy + id * 0.26, iw * 0.68, id * 0.16);
       ctx.strokeRect(ix + iw * 0.18, iy + id * 0.66, iw * 0.64, id * 0.12);
       // Фары на переднем бампере (-Y)
-      ctx.fillStyle = "#FFC400";
+      ctx.fillStyle = isLight ? "#B45309" : "#FFC400";
       ctx.fillRect(ix + iw * 0.16, iy + id * 0.04, iw * 0.18, Math.max(1.5, id * 0.05));
       ctx.fillRect(ix + iw * 0.66, iy + id * 0.04, iw * 0.18, Math.max(1.5, id * 0.05));
       return;
@@ -334,6 +334,9 @@
   function draw(ctx, items, ox, oy, cell, opts = {}) {
     if (!Array.isArray(items) || items.length === 0 || cell < 2.5) return;
     const { viewBounds = null, uiScale = 1 } = opts;
+    const isLight = opts.isLight !== undefined
+      ? Boolean(opts.isLight)
+      : (window.NesteysTheme ? window.NesteysTheme.get() === "light" : true);
     const strokeW = Math.max(0.8, Math.min(1.8, cell * 0.065)) * uiScale;
 
     ctx.save();
@@ -351,8 +354,12 @@
       }
 
       if (cell < 6) {
-        ctx.fillStyle = it.type === "plant" ? "rgba(74, 222, 128, 0.25)" : "rgba(56, 189, 248, 0.18)";
-        ctx.strokeStyle = it.type === "plant" ? "#4ADE80" : "rgba(125, 211, 252, 0.65)";
+        ctx.fillStyle = it.type === "plant"
+          ? (isLight ? "rgba(22, 163, 74, 0.22)" : "rgba(74, 222, 128, 0.25)")
+          : (isLight ? "rgba(2, 132, 199, 0.16)" : "rgba(56, 189, 248, 0.18)");
+        ctx.strokeStyle = it.type === "plant"
+          ? (isLight ? "#15803D" : "#4ADE80")
+          : (isLight ? "rgba(3, 105, 161, 0.75)" : "rgba(125, 211, 252, 0.65)");
         ctx.lineWidth = 0.8 * uiScale;
         ctx.fillRect(px + 0.5, py + 0.5, Math.max(1, pw - 1), Math.max(1, pd - 1));
         ctx.strokeRect(px + 0.5, py + 0.5, Math.max(1, pw - 1), Math.max(1, pd - 1));
@@ -378,7 +385,7 @@
       ctx.save();
       ctx.translate(px + pw / 2, py + pd / 2);
       if (rot !== 0) ctx.rotate(rot);
-      drawSymbol(ctx, it.type, lw, ld, cell, strokeW);
+      drawSymbol(ctx, it.type, lw, ld, cell, strokeW, isLight);
       ctx.restore();
     }
     ctx.restore();
