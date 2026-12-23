@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Общая база чертежей — Nesteys Build CAD</title>
-  <meta name="description" content="Общая библиотека типовых Minecraft CAD-чертежей: панельки, хрущёвки, сталинки и постройки города «Чертога» с разбивкой по этажам, видео и референсами." />
+  <meta name="description" content="Библиотека пошаговых 2D CAD-гайдов для Minecraft Java Edition: разметка, этажи, фото на каждый шаг, виды со всех сторон и смета." />
+
+  <script src="js/theme.js?v=6"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/catalog.css" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/catalog.css?v=6" />
 </head>
 <body class="cad-bg" data-section="all">
 
-  <!-- Шапка сайта -->
   <header class="site-header">
     <div class="container header-inner">
       <a href="index.html" class="brand-badge" aria-label="Nesteys Build CAD — На главную">
@@ -29,14 +30,20 @@
         <a href="cad.html" class="nav-link nav-link--accent">CAD-мастерская</a>
       </nav>
 
-      <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
+      <div class="header-right">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Включить тёмную тему">
+          <span class="theme-toggle__icon" aria-hidden="true">☾</span>
+          <span class="theme-toggle__label">Тёмная</span>
+        </button>
+
+        <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main>
-    <!-- Заголовок раздела -->
     <section class="catalog-hero">
       <div class="container catalog-hero__grid">
         <div class="catalog-hero__main">
@@ -48,32 +55,29 @@
             БАЗА <span class="text-crimson">ЧЕРТЕЖЕЙ</span>
           </h1>
           <p class="catalog-lead">
-            Все CAD-чертежи проекта в одном месте: типовые панельки, хрущёвки, здания со слоями
-            (подвал, жилой этаж, крыша), ссылками на видеоразборы и фото-референсами.
+            Все пошаговые 2D-гайды в одном месте: жилые дома, инфраструктура и объекты города «Чертога» с чек-листами, фото и сметой.
           </p>
         </div>
 
         <div class="catalog-stats catalog-stats--crimson">
           <div class="catalog-stat">
-            <span class="catalog-stat__val text-crimson" id="catalogTotal">—</span>
+            <span class="catalog-stat__val text-crimson" id="catalogTotal">0</span>
             <span class="catalog-stat__lbl">в выборке</span>
           </div>
           <div class="catalog-stat">
-            <span class="catalog-stat__val" id="catalogCategoriesCount">—</span>
+            <span class="catalog-stat__val" id="catalogCategoriesCount">0</span>
             <span class="catalog-stat__lbl">категорий</span>
           </div>
           <div class="catalog-stat">
-            <span class="catalog-stat__val text-yellow" id="catalogShown">—</span>
+            <span class="catalog-stat__val text-yellow" id="catalogShown">0</span>
             <span class="catalog-stat__lbl">найдено</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Фильтры и сетка -->
     <section class="section" style="padding-top: 8px;">
       <div class="container">
-        <!-- Переключатель охвата: вся база / общая библиотека / только из Чертоги -->
         <div class="scope-tabs" id="catalogScopeTabs" role="group" aria-label="Раздел чертежей">
           <button type="button" class="scope-tab is-active" data-scope="all" aria-pressed="true">Все чертежи</button>
           <button type="button" class="scope-tab" data-scope="general" aria-pressed="false">Общие / типовые</button>
@@ -102,7 +106,7 @@
               <option value="newest">Сначала новые</option>
               <option value="area-desc">Сначала больше</option>
               <option value="area-asc">Сначала компактнее</option>
-              <option value="layers-desc">Больше слоёв</option>
+              <option value="layers-desc">Больше шагов</option>
               <option value="title-asc">По названию (А–Я)</option>
             </select>
 
@@ -124,7 +128,7 @@
         </div>
 
         <p class="demo-notice" id="demoNotice" hidden>
-          Показаны демонстрационные карточки (локальное открытие без сервера). На GitHub Pages данные подтянутся из <code>data/index.json</code>.
+          Не удалось загрузить <code>data/index.json</code> (локальное открытие без сервера). На GitHub Pages данные подтянутся автоматически.
         </p>
 
         <div class="catalog-meta-bar">
@@ -135,28 +139,29 @@
         <div class="cards-grid" id="catalogCards"></div>
 
         <div class="empty-state" id="catalogEmpty" hidden>
-          <h3>Ничего не найдено</h3>
-          <p>Попробуйте изменить поисковый запрос или сбросить выбранные фильтры.</p>
-          <button type="button" class="btn btn--small btn--primary" data-reset-filters>Сбросить фильтры</button>
+          <h3 id="catalogEmptyTitle">Каталог пока пуст</h3>
+          <p id="catalogEmptyDesc">Старые чертежи удалены. Новые пошаговые гайды появятся здесь после добавления в <code>data/index.json</code>.</p>
+          <div class="empty-state__actions">
+            <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD-мастерскую</a>
+            <button type="button" class="btn btn--small btn--ghost" id="catalogEmptyReset" data-reset-filters hidden>Сбросить фильтры</button>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Модальное окно подробностей чертежа -->
   <div class="bp-modal" id="bpModal" hidden role="dialog" aria-modal="true" aria-labelledby="bpModalTitle">
     <div class="bp-modal__backdrop" id="bpModalBackdrop"></div>
     <div class="bp-modal__dialog">
       <div class="bp-modal__header">
-        <h3 class="bp-modal__title" id="bpModalTitle">Чертёж</h3>
+        <h3 class="bp-modal__title" id="bpModalTitle">Гайд</h3>
         <button type="button" class="modal-close" id="bpModalClose" aria-label="Закрыть окно">×</button>
       </div>
       <div class="bp-modal__body" id="bpModalContent"></div>
     </div>
   </div>
 
-  <!-- Лайтбокс для увеличения референса -->
-  <div class="ref-lightbox" id="refLightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр референса">
+  <div class="ref-lightbox" id="refLightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр фото">
     <div class="ref-lightbox__inner">
       <img src="" alt="" class="ref-lightbox__img" id="refLightboxImg" />
       <div class="ref-lightbox__bar">
@@ -169,22 +174,21 @@
     </div>
   </div>
 
-  <!-- Подвал -->
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="footer-title">NESTEYS BUILD CAD</span>
-        <span class="footer-sub">Проект города «Чертога» · Minecraft Java Edition</span>
+        <span class="footer-sub">Пошаговые 2D-гайды · Minecraft Java Edition</span>
       </div>
 
       <div class="footer-links">
-        <a href="#" target="_blank" rel="noopener noreferrer">YouTube</a>
         <a href="https://t.me/nesteys_studio" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="chertoga.html">Чертога</a>
         <a href="cad.html">CAD-мастерская</a>
       </div>
     </div>
   </footer>
 
-  <script src="js/catalog.js"></script>
+  <script src="js/catalog.js?v=6"></script>
 </body>
 </html>
