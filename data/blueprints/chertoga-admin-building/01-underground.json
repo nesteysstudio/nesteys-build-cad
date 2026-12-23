@@ -54,7 +54,10 @@
         { "op": "rect", "x1": 96, "z1": 54, "x2": 126, "z2": 144, "block": "Z", "fill": true },
         { "op": "rect", "x1": 93, "z1": 54, "x2": 95, "z2": 144, "block": "S", "fill": true },
         { "op": "line", "x1": 96, "z1": 54, "x2": 96, "z2": 144, "block": "P" },
-        { "op": "rooms_row", "x1": 96, "z1": 55, "x2": 125, "z2": 143, "axis": "z", "step": 15, "wallBlock": "P", "doorBlock": "I", "doorSide": "west" },
+        { "op": "line", "x1": 96, "z1": 118, "x2": 96, "z2": 120, "block": "." },
+        { "op": "point", "x": 96, "z": 119, "block": "I", "facing": "west" },
+        { "op": "rect", "x1": 97, "z1": 55, "x2": 101, "z2": 143, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 102, "z1": 55, "x2": 125, "z2": 143, "axis": "z", "step": 15, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
         { "op": "zebra", "x1": 89, "z1": 116, "x2": 93, "z2": 122, "axis": "x", "block": "V" },
 
         { "op": "parking_row", "x1": 34, "z1": 60, "x2": 54, "z2": 70, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
@@ -131,7 +134,8 @@
         { "x": 42, "z": 20, "text": "БУНКЕР: ШТАБ" },
         { "x": 78, "z": 20, "text": "БУНКЕР: ОТСЕКИ" },
         { "x": 78, "z": 50, "text": "ШЛЮЗ ГО" },
-        { "x": 110, "z": 62, "text": "СКЛАД 1 (ЭТАЛОН)" },
+        { "x": 99, "z": 100, "text": "КОРИДОР СКЛАДОВ" },
+        { "x": 113, "z": 62, "text": "СКЛАД 1 (ЭТАЛОН)" },
         { "x": 46, "z": 119, "text": "ПРОЕЗД" },
         { "x": 76, "z": 119, "text": "ЯДРО БАШНИ" },
         { "x": 60, "z": 218, "text": "ВЕНТКАМЕРА МЕТРО" },
@@ -162,11 +166,11 @@
           ]
         },
 
-        { "type": "desk", "x": 100, "z": 58, "dir": "south", "label": "Кладовщик" },
-        { "type": "shelf", "x": 112, "z": 56, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж А" },
-        { "type": "shelf", "x": 112, "z": 60, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж Б" },
-        { "type": "shelf", "x": 112, "z": 64, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж В" },
-        { "type": "table", "x": 100, "z": 63, "w": 3, "d": 2, "dir": "east", "label": "Приёмка груза" },
+        { "type": "desk", "x": 104, "z": 58, "dir": "south", "label": "Кладовщик" },
+        { "type": "shelf", "x": 114, "z": 56, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж А" },
+        { "type": "shelf", "x": 114, "z": 60, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж Б" },
+        { "type": "shelf", "x": 114, "z": 64, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж В" },
+        { "type": "table", "x": 104, "z": 63, "w": 3, "d": 2, "dir": "east", "label": "Приёмка груза" },
 
         {
           "op": "repeat",
@@ -174,8 +178,8 @@
           "dx": 0,
           "dz": 15,
           "items": [
-            { "type": "shelf", "x": 112, "z": 71, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж (шаблон)" },
-            { "type": "shelf", "x": 112, "z": 76, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж (шаблон)" }
+            { "type": "shelf", "x": 114, "z": 71, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж (шаблон)" },
+            { "type": "shelf", "x": 114, "z": 76, "w": 6, "d": 1, "dir": "north", "label": "Стеллаж (шаблон)" }
           ]
         },
 
