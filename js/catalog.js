@@ -1,49 +1,11 @@
-// Демо-данные на случай локального открытия HTML с диска (file://)
-const FALLBACK_BLUEPRINTS = [
-  {
-    id: "panel-1-464",
-    title: "Панелька 1-464 (демо)",
-    sections: ["chertoga", "general"],
-    category: "Жилые",
-    dimensions: { x: 19, z: 13 },
-    layersCount: 3,
-    tags: ["панелька", "5 этажей"],
-    preview: "assets/card-panel-1-464.jpg",
-    file: "data/blueprints/panel-1-464.json",
-    videoUrl: "",
-    description: "Типовой пятиэтажный панельный дом. В CAD удобно проверять совпадение лестничной клетки и несущих перегородок."
-  },
-  {
-    id: "central-tower",
-    title: "Высотный комплекс (демо)",
-    sections: ["chertoga"],
-    category: "Общественные",
-    dimensions: { x: 61, z: 45 },
-    layersCount: 6,
-    tags: ["высотка", "шпиль"],
-    preview: "assets/card-central-tower.jpg",
-    file: "data/blueprints/central-tower.json",
-    videoUrl: "",
-    description: "Монументальная административная доминанта со ступенчатым силуэтом, боковыми крыльями и центральным ядром шахт."
-  },
-  {
-    id: "metro-pavilion",
-    title: "Павильон метро (демо)",
-    sections: ["chertoga", "general"],
-    category: "Инфраструктура",
-    dimensions: { x: 29, z: 23 },
-    layersCount: 2,
-    tags: ["метро", "трамвай"],
-    preview: "assets/card-metro-pavilion.jpg",
-    file: "data/blueprints/metro-pavilion.json",
-    videoUrl: "",
-    description: "Наземный павильон станции метро с колоннадой и прилегающей остановкой трамвая."
-  }
-];
+/* ==========================================================================
+   Nesteys Build CAD — Логика каталогов («Чертога» и «Чертежи»)
+   Поддержка пошаговых гайдов (steps), фото шагов и прогресса в localStorage
+   ========================================================================== */
 
-const pageSection = document.body.dataset.section || "all"; // "chertoga" | "all"
+const pageSection = document.body.dataset.section || "all";
 let baseBlueprints = [];
-let isFallbackMode = false;
+let loadError = false;
 
 const state = {
   query: "",
@@ -71,20 +33,34 @@ function safeUrl(url, allowRelative = false) {
   if (!trimmed) return "";
 
   if (allowRelative && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !trimmed.startsWith("//")) {
-    // На GitHub Pages (проект в подпапке) путь без ведущего "/" надёжнее
     if (trimmed.startsWith("/")) trimmed = trimmed.slice(1);
     return trimmed;
   }
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.href;
-    }
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
   } catch (_) {
     return "";
   }
   return "";
+}
+
+function readSavedDoneCount(bpId) {
+  if (!bpId) return 0;
+  try {
+    const raw = window.localStorage.getItem(`nesteys-progress:${bpId}`);
+    if (!raw) return 0;
+    const data = JSON.parse(raw);
+    if (!data || typeof data.completedSteps !== "object") return 0;
+    return Object.values(data.completedSteps).filter(Boolean).length;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function getStepsCount(bp) {
+  return Number(bp.stepsCount || bp.layersCount || 0);
 }
 
 function getArea(bp) {
@@ -117,7 +93,7 @@ function getFilteredBlueprints() {
     if (q) {
       const hay = [
         bp.title,
-        bp.category,
+        bp.category || "",
         bp.district || "",
         bp.description || "",
         ...(bp.tags || [])
@@ -135,7 +111,7 @@ function getFilteredBlueprints() {
   } else if (state.sort === "area-asc") {
     list = [...list].sort((a, b) => getArea(a) - getArea(b));
   } else if (state.sort === "layers-desc") {
-    list = [...list].sort((a, b) => (Number(b.layersCount) || 0) - (Number(a.layersCount) || 0));
+    list = [...list].sort((a, b) => getStepsCount(b) - getStepsCount(a));
   } else if (state.sort === "title-asc") {
     list = [...list].sort((a, b) => String(a.title).localeCompare(String(b.title), "ru"));
   }
@@ -146,13 +122,10 @@ function getFilteredBlueprints() {
 function renderFilterChips() {
   const scopeList = getScopedBase();
 
-  // Категории
   const catWrap = document.getElementById("catalogCategories");
   if (catWrap) {
     const categories = Array.from(new Set(scopeList.map((bp) => bp.category).filter(Boolean)));
-    if (state.category !== "all" && !categories.includes(state.category)) {
-      state.category = "all";
-    }
+    if (state.category !== "all" && !categories.includes(state.category)) state.category = "all";
 
     catWrap.innerHTML = [
       `<button type="button" class="chip-btn ${state.category === "all" ? "is-active" : ""}" data-category="all" aria-pressed="${state.category === "all"}">Все</button>`,
@@ -163,7 +136,6 @@ function renderFilterChips() {
     ].join("");
   }
 
-  // Районы (блок показывается только если в index.json заполнено поле district)
   const distRow = document.getElementById("catalogDistrictsWrap");
   const distWrap = document.getElementById("catalogDistricts");
   if (distRow && distWrap) {
@@ -173,9 +145,7 @@ function renderFilterChips() {
       state.district = "all";
     } else {
       distRow.hidden = false;
-      if (state.district !== "all" && !districts.includes(state.district)) {
-        state.district = "all";
-      }
+      if (state.district !== "all" && !districts.includes(state.district)) state.district = "all";
       distWrap.innerHTML = [
         `<button type="button" class="chip-btn ${state.district === "all" ? "is-active" : ""}" data-district="all" aria-pressed="${state.district === "all"}">Все</button>`,
         ...districts.map((dist) => {
@@ -191,7 +161,6 @@ function renderCatalog() {
   const scoped = getScopedBase();
   const filtered = getFilteredBlueprints();
 
-  // Статистика в шапке
   const totalEl = document.getElementById("catalogTotal");
   const shownEl = document.getElementById("catalogShown");
   const catCountEl = document.getElementById("catalogCategoriesCount");
@@ -203,25 +172,45 @@ function renderCatalog() {
   if (catCountEl) catCountEl.textContent = uniqueCats.size;
   if (countTextEl) countTextEl.textContent = `Показано: ${filtered.length} из ${scoped.length}`;
 
-  // Сетка карточек
   const cardsEl = document.getElementById("catalogCards");
   const emptyEl = document.getElementById("catalogEmpty");
+  const emptyTitleEl = document.getElementById("catalogEmptyTitle");
+  const emptyDescEl = document.getElementById("catalogEmptyDesc");
+  const emptyResetBtn = document.getElementById("catalogEmptyReset");
   if (!cardsEl || !emptyEl) return;
 
   if (filtered.length === 0) {
     cardsEl.innerHTML = "";
     emptyEl.hidden = false;
+    if (scoped.length === 0) {
+      if (emptyTitleEl) emptyTitleEl.textContent = loadError ? "Каталог недоступен локально" : "Раздел пока пуст";
+      if (emptyDescEl) emptyDescEl.innerHTML = "Старые чертежи удалены. Добавьте новые пошаговые гайды в <code>data/index.json</code> или откройте свой JSON прямо в CAD-мастерской.";
+      if (emptyResetBtn) emptyResetBtn.hidden = true;
+    } else {
+      if (emptyTitleEl) emptyTitleEl.textContent = "Ничего не найдено";
+      if (emptyDescEl) emptyDescEl.textContent = "Попробуйте изменить поисковый запрос или сбросить выбранные фильтры.";
+      if (emptyResetBtn) emptyResetBtn.hidden = false;
+    }
     return;
   }
 
   emptyEl.hidden = true;
   cardsEl.innerHTML = filtered.map((bp) => {
-    const badges = (bp.sections || []).map((sec) => {
-      if (sec === "chertoga") return `<span class="badge badge--chertoga">Чертога</span>`;
-      return `<span class="badge badge--general">Чертёж</span>`;
-    }).join("");
+    const stepsTotal = getStepsCount(bp);
+    const doneCount = readSavedDoneCount(bp.id);
+    const badges = [
+      ...(bp.sections || []).map((sec) => sec === "chertoga"
+        ? `<span class="badge badge--chertoga">Чертога</span>`
+        : `<span class="badge badge--general">Гайд</span>`),
+      doneCount > 0 && stepsTotal > 0
+        ? `<span class="badge badge--progress">${Math.min(doneCount, stepsTotal)}/${stepsTotal}</span>`
+        : ""
+    ].join("");
 
     const previewUrl = safeUrl(bp.preview, true);
+    const mediaInner = previewUrl
+      ? `<img src="${escapeHtml(previewUrl)}" alt="${escapeHtml(bp.title)}" loading="lazy" />`
+      : `<div class="bp-card__placeholder">${Number(bp.dimensions?.x) || 0}×${Number(bp.dimensions?.z) || 0} · 2D</div>`;
     const videoUrl = safeUrl(bp.videoUrl);
     const tags = (bp.tags || []).map((t) => `<span>#${escapeHtml(t)}</span>`).join("");
     const districtHtml = bp.district
@@ -237,13 +226,13 @@ function renderCatalog() {
     return `
       <article class="bp-card">
         <button type="button" class="bp-card__media bp-card__media--btn" data-open-modal="${escapeHtml(bp.id)}" aria-label="Подробнее: ${escapeHtml(bp.title)}">
-          <img src="${escapeHtml(previewUrl)}" alt="${escapeHtml(bp.title)}" loading="lazy" />
+          ${mediaInner}
           <div class="bp-card__badges">${badges}</div>
         </button>
         <div class="bp-card__body">
           <div class="bp-card__meta">
-            <span>${escapeHtml(bp.category || "Без категории")}</span>
-            <span>${Number(bp.dimensions?.x) || 0}×${Number(bp.dimensions?.z) || 0} · ${Number(bp.layersCount) || 0} сл.</span>
+            <span>${escapeHtml(bp.category || "Гайд")}</span>
+            <span>${Number(bp.dimensions?.x) || 0}×${Number(bp.dimensions?.z) || 0} · ${stepsTotal} шаг.</span>
           </div>
           <h3 class="bp-card__title">${escapeHtml(bp.title)}</h3>
           ${districtHtml}
@@ -284,15 +273,15 @@ function resetFilters() {
 
 function renderRefsGrid(refs) {
   if (!Array.isArray(refs) || refs.length === 0) {
-    return `<p class="modal-note">Референсы пока не добавлены. Их можно указать в блоке <code>media.references</code> внутри JSON-чертежа.</p>`;
+    return `<p class="modal-note">Фото-референсы пока не добавлены. Их можно указывать внутри каждого шага (<code>images</code>) или в <code>media.references</code>.</p>`;
   }
 
   return `
     <div class="refs-grid">
       ${refs.map((ref, idx) => {
-        const imgUrl = safeUrl(ref.image, true);
-        const srcUrl = safeUrl(ref.sourceUrl);
-        const title = ref.title || `Референс ${idx + 1}`;
+        const imgUrl = safeUrl(ref.image || ref.src, true);
+        const srcUrl = safeUrl(ref.sourceUrl || ref.source);
+        const title = ref.title || ref.caption || `Фото ${idx + 1}`;
         const srcLink = srcUrl
           ? `<a href="${escapeHtml(srcUrl)}" target="_blank" rel="noopener noreferrer" class="ref-card__src">Источник ↗</a>`
           : "";
@@ -323,6 +312,7 @@ async function openModal(bpId) {
   if (!bp || !modal || !titleEl || !contentEl) return;
 
   titleEl.textContent = bp.title;
+  modal.dataset.activeId = bp.id;
   modal.hidden = false;
   document.body.classList.add("modal-open");
 
@@ -330,36 +320,42 @@ async function openModal(bpId) {
   const fileUrl = safeUrl(bp.file, true);
   const area = getArea(bp);
 
-  // Сначала мгновенно показываем данные из реестра
   const buildModalHtml = (details, jsonStatusNote) => {
-    const layers = details?.layers || [];
-    const refs = details?.media?.references || bp.references || [];
+    const steps = Array.isArray(details?.steps)
+      ? details.steps
+      : (Array.isArray(details?.layers) ? details.layers : []);
+    const refs = Array.isArray(details?.media?.references) && details.media.references.length > 0
+      ? details.media.references
+      : (bp.references || []);
     const videoUrl = safeUrl(details?.media?.videoUrl || bp.videoUrl);
     const desc = details?.description || bp.description || "";
     const jsonLoadedOk = Boolean(details);
 
-    const layersHtml = layers.length > 0
+    const stepsHtml = steps.length > 0
       ? `
         <div class="layers-list">
-          ${layers.map((layer) => {
-            const h = Number(layer.height) || 1;
-            const rep = Number(layer.repeat) || 1;
+          ${steps.map((st, idx) => {
+            const name = st.title || st.name || st.id || `Шаг ${idx + 1}`;
+            const yr = Array.isArray(st.yRange)
+              ? `Y:${st.yRange[0]}..${st.yRange[1]}`
+              : (st.height ? `H:${Number(st.height) || 1}` : "2D");
+            const imgCount = Array.isArray(st.images) ? st.images.length : 0;
             return `
               <div class="layer-row">
-                <span>${escapeHtml(layer.name || layer.id)}</span>
-                <span class="layer-row__meta">H:${h} × ${rep}</span>
+                <span>${idx + 1}. ${escapeHtml(name)}</span>
+                <span class="layer-row__meta">${yr}${imgCount ? ` · ${imgCount} фото` : ""}</span>
               </div>
             `;
           }).join("")}
         </div>
       `
-      : `<p class="modal-note">${jsonStatusNote}</p>`;
+      : `<p class="modal-note">${jsonStatusNote || "Шаги пока не добавлены в JSON-файл."}</p>`;
 
     const videoAction = videoUrl
       ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--small btn--crimson">Смотреть на YouTube</a>`
       : "";
 
-    const downloadAction = (fileUrl && jsonLoadedOk && !isFallbackMode)
+    const downloadAction = (fileUrl && jsonLoadedOk)
       ? `<a href="${escapeHtml(fileUrl)}" download class="btn btn--small btn--ghost">Скачать JSON</a>`
       : "";
 
@@ -375,57 +371,50 @@ async function openModal(bpId) {
           <span class="modal-spec__val">${Number(bp.dimensions?.x) || 0}×${Number(bp.dimensions?.z) || 0} бл.</span>
         </div>
         <div class="modal-spec">
-          <span class="modal-spec__lbl">Площадь этажа</span>
+          <span class="modal-spec__lbl">Площадь</span>
           <span class="modal-spec__val">${area} бл²</span>
         </div>
         <div class="modal-spec">
-          <span class="modal-spec__lbl">Слоёв</span>
-          <span class="modal-spec__val">${layers.length || Number(bp.layersCount) || 0}</span>
+          <span class="modal-spec__lbl">Шагов</span>
+          <span class="modal-spec__val">${steps.length || getStepsCount(bp)}</span>
         </div>
       </div>
-      ${desc ? `<p style="margin:0;color:var(--line-muted);font-size:13px;">${escapeHtml(desc)}</p>` : ""}
+      ${desc ? `<p style="margin:0;color:var(--text-muted);font-size:13px;">${escapeHtml(desc)}</p>` : ""}
       <div class="modal-actions">
         <a href="cad.html?id=${encodeURIComponent(bp.id)}" class="btn btn--small btn--primary">Открыть в CAD-мастерской</a>
         ${videoAction}
         ${downloadAction}
       </div>
       <div class="modal-section">
-        <h4>// Слои здания</h4>
-        ${layersHtml}
+        <h4>// Шаги постройки</h4>
+        ${stepsHtml}
       </div>
       <div class="modal-section">
-        <h4>// Референсы</h4>
+        <h4>// Общие референсы</h4>
         ${renderRefsGrid(refs)}
       </div>
     `;
   };
 
-  contentEl.innerHTML = buildModalHtml(
-    null,
-    "Загружаю данные JSON-чертежа…"
-  );
+  contentEl.innerHTML = buildModalHtml(null, "Загружаю данные JSON-гайда…");
 
-  if (isFallbackMode || !fileUrl) {
-    contentEl.innerHTML = buildModalHtml(
-      null,
-      "В локальном демо-режиме состав слоёв недоступен. После публикации на GitHub Pages и загрузки файла в <code>data/blueprints/</code> список слоёв подтянется автоматически."
-    );
+  if (!fileUrl) {
+    contentEl.innerHTML = buildModalHtml(null, "Путь к JSON-файлу не указан в каталоге.");
     return;
   }
 
   try {
-    const res = await fetch(fileUrl);
+    const res = await fetch(`${fileUrl}${fileUrl.includes("?") ? "&" : "?"}_=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const bpJson = await res.json();
-    // Проверяем, не открыл ли пользователь уже другое окно
-    if (!modal.hidden && titleEl.textContent === bp.title) {
+    if (!modal.hidden && modal.dataset.activeId === bp.id) {
       contentEl.innerHTML = buildModalHtml(bpJson, "");
     }
   } catch (_) {
-    if (!modal.hidden && titleEl.textContent === bp.title) {
+    if (!modal.hidden && modal.dataset.activeId === bp.id) {
       contentEl.innerHTML = buildModalHtml(
         null,
-        `Файл <code>${escapeHtml(fileUrl)}</code> пока не загружен в репозиторий. Как только он появится, здесь отобразятся этажи и референсы.`
+        `Файл <code>${escapeHtml(fileUrl)}</code> не найден или недоступен.`
       );
     }
   }
@@ -433,7 +422,10 @@ async function openModal(bpId) {
 
 function closeModal() {
   const modal = document.getElementById("bpModal");
-  if (modal) modal.hidden = true;
+  if (modal) {
+    modal.hidden = true;
+    delete modal.dataset.activeId;
+  }
   document.body.classList.remove("modal-open");
 }
 
@@ -462,7 +454,6 @@ function closeLightbox() {
 }
 
 function bindEvents() {
-  // Мобильное меню
   const burgerBtn = document.getElementById("burgerBtn");
   const mainNav = document.getElementById("mainNav");
   if (burgerBtn && mainNav) {
@@ -472,7 +463,6 @@ function bindEvents() {
     });
   }
 
-  // Переключатель области на blueprints.html
   const scopeTabs = document.getElementById("catalogScopeTabs");
   if (scopeTabs) {
     scopeTabs.addEventListener("click", (e) => {
@@ -489,79 +479,49 @@ function bindEvents() {
     });
   }
 
-  // Поиск
-  const searchInput = document.getElementById("catalogSearch");
-  if (searchInput) {
-    searchInput.addEventListener("input", (e) => {
-      state.query = e.target.value;
-      renderCatalog();
-    });
-  }
+  document.getElementById("catalogSearch")?.addEventListener("input", (e) => {
+    state.query = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("catalogSize")?.addEventListener("change", (e) => {
+    state.size = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("catalogSort")?.addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("catalogVideoOnly")?.addEventListener("change", (e) => {
+    state.onlyVideo = e.target.checked;
+    renderCatalog();
+  });
 
-  // Размер и сортировка
-  const sizeSelect = document.getElementById("catalogSize");
-  if (sizeSelect) {
-    sizeSelect.addEventListener("change", (e) => {
-      state.size = e.target.value;
-      renderCatalog();
-    });
-  }
+  document.getElementById("catalogCategories")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-category]");
+    if (!btn) return;
+    state.category = btn.dataset.category;
+    renderFilterChips();
+    renderCatalog();
+  });
 
-  const sortSelect = document.getElementById("catalogSort");
-  if (sortSelect) {
-    sortSelect.addEventListener("change", (e) => {
-      state.sort = e.target.value;
-      renderCatalog();
-    });
-  }
+  document.getElementById("catalogDistricts")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-district]");
+    if (!btn) return;
+    state.district = btn.dataset.district;
+    renderFilterChips();
+    renderCatalog();
+  });
 
-  const videoCheckbox = document.getElementById("catalogVideoOnly");
-  if (videoCheckbox) {
-    videoCheckbox.addEventListener("change", (e) => {
-      state.onlyVideo = e.target.checked;
-      renderCatalog();
-    });
-  }
-
-  // Чипы категорий и районов
-  const catWrap = document.getElementById("catalogCategories");
-  if (catWrap) {
-    catWrap.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-category]");
-      if (!btn) return;
-      state.category = btn.dataset.category;
-      renderFilterChips();
-      renderCatalog();
-    });
-  }
-
-  const distWrap = document.getElementById("catalogDistricts");
-  if (distWrap) {
-    distWrap.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-district]");
-      if (!btn) return;
-      state.district = btn.dataset.district;
-      renderFilterChips();
-      renderCatalog();
-    });
-  }
-
-  // Кнопки сброса фильтров
   document.querySelectorAll("[data-reset-filters]").forEach((btn) => {
     btn.addEventListener("click", resetFilters);
   });
 
-  // Открытие модалки из карточки
-  const cardsEl = document.getElementById("catalogCards");
-  if (cardsEl) {
-    cardsEl.addEventListener("click", (e) => {
-      const trigger = e.target.closest("[data-open-modal]");
-      if (!trigger) return;
-      openModal(trigger.dataset.openModal);
-    });
-  }
+  document.getElementById("catalogCards")?.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-open-modal]");
+    if (!trigger) return;
+    openModal(trigger.dataset.openModal);
+  });
 
-  // Закрытие модалки и лайтбокса
   document.getElementById("bpModalClose")?.addEventListener("click", closeModal);
   document.getElementById("bpModalBackdrop")?.addEventListener("click", closeModal);
   document.getElementById("refLightboxClose")?.addEventListener("click", closeLightbox);
@@ -569,13 +529,12 @@ function bindEvents() {
     if (e.target.id === "refLightbox") closeLightbox();
   });
 
-  // Делегирование клика по картинке референса внутри модалки
   document.getElementById("bpModalContent")?.addEventListener("click", (e) => {
     const imgBtn = e.target.closest("[data-lightbox-img]");
     if (!imgBtn) return;
     openLightbox(
       imgBtn.dataset.lightboxImg,
-      imgBtn.dataset.lightboxTitle || "Референс",
+      imgBtn.dataset.lightboxTitle || "Фото",
       imgBtn.dataset.lightboxSrc || ""
     );
   });
@@ -584,11 +543,8 @@ function bindEvents() {
     if (e.key !== "Escape") return;
     const lightbox = document.getElementById("refLightbox");
     const modal = document.getElementById("bpModal");
-    if (lightbox && !lightbox.hidden) {
-      closeLightbox();
-    } else if (modal && !modal.hidden) {
-      closeModal();
-    }
+    if (lightbox && !lightbox.hidden) closeLightbox();
+    else if (modal && !modal.hidden) closeModal();
   });
 }
 
@@ -596,13 +552,13 @@ async function initCatalog() {
   bindEvents();
 
   try {
-    const res = await fetch("data/index.json");
+    const res = await fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     baseBlueprints = Array.isArray(data.blueprints) ? data.blueprints : [];
   } catch (_) {
-    isFallbackMode = true;
-    baseBlueprints = FALLBACK_BLUEPRINTS;
+    loadError = true;
+    baseBlueprints = [];
     const notice = document.getElementById("demoNotice");
     if (notice) notice.hidden = false;
   }
