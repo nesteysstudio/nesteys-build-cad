@@ -1320,7 +1320,8 @@
       const cleanPath = inc.trim().replace(/^\/+/, "");
       const url = cleanPath.startsWith("data/") ? cleanPath : baseDir + cleanPath;
 
-      const res = await fetch(url);
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}_=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) {
         throw new Error(`Не удалось загрузить подключённый файл ${url} (HTTP ${res.status})`);
       }
