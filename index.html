@@ -1,20 +1,21 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Nesteys Build CAD — Чертежи города «Чертога»</title>
-  <meta name="description" content="Инженерный портал и поблочные CAD-чертежи 1:1 для ванильного Minecraft-города «Чертога» и библиотеки типовых зданий." />
+  <title>Nesteys Build CAD — Пошаговые 2D-гайды для Minecraft</title>
+  <meta name="description" content="Инженерный портал и пошаговые 2D CAD-гайды 1:1 для ванильного Minecraft Java Edition: разметка, котлован, этажи, виды со всех сторон, фото и смета." />
 
-  <!-- Шрифты: Montserrat Black и JetBrains Mono -->
+  <script src="js/theme.js?v=6"></script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=2" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
 </head>
 <body class="cad-bg">
 
@@ -32,9 +33,16 @@
         <a href="cad.html" class="nav-link nav-link--accent">CAD-мастерская</a>
       </nav>
 
-      <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
+      <div class="header-right">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Включить тёмную тему">
+          <span class="theme-toggle__icon" aria-hidden="true">☾</span>
+          <span class="theme-toggle__label">Тёмная</span>
+        </button>
+
+        <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -45,18 +53,18 @@
         <div class="hero-content">
           <div class="mono-tag">
             <span class="dot dot--yellow"></span>
-            JAVA EDITION · ВАНИЛЛА БЕЗ МОДОВ · 1 КЛЕТКА = 1 БЛОК
+            JAVA EDITION · ВАНИЛЛА 1:1 · ПОШАГОВЫЙ 2D CAD
           </div>
 
           <h1 class="hero-title">
-            ЧЕРТЕЖИ ГОРОДА<br />
-            <span class="text-yellow">«ЧЕРТОГА»</span> В ФОРМАТЕ CAD
+            ПОШАГОВЫЕ ГАЙДЫ<br />
+            СТРОЙКИ В <span class="text-yellow">MINECRAFT</span>
           </h1>
 
           <p class="hero-lead">
-            Инженерная база поблочных планов этажей: от подвала и типового жилого этажа
-            до кровли. Проверяйте соосность шахт, считайте ванильные блоки и открывайте
-            свои JSON-чертежи прямо в браузере.
+            Стройте здания слой за слоем без путаницы: разметка территории, выемка котлована,
+            стены, этажи и крыша. В каждом шаге — инструкция, чек-лист с сохранением прогресса,
+            фотографии, 2D-виды со всех сторон и точная смета блоков.
           </p>
 
           <div class="hero-actions">
@@ -65,19 +73,19 @@
             <a href="blueprints.html" class="btn btn--ghost">База чертежей</a>
           </div>
 
-          <!-- Показатели (обновляются автоматически из data/index.json) -->
+          <!-- Показатели (обновляются из data/index.json) -->
           <div class="stats-bar">
             <div class="stat-item">
-              <span class="stat-value" id="statTotal">—</span>
-              <span class="stat-label">чертежей в базе</span>
+              <span class="stat-value" id="statTotal">0</span>
+              <span class="stat-label">гайдов в базе</span>
             </div>
             <div class="stat-item">
-              <span class="stat-value text-yellow" id="statChertoga">—</span>
+              <span class="stat-value text-yellow" id="statChertoga">0</span>
               <span class="stat-label">объектов Чертоги</span>
             </div>
             <div class="stat-item">
               <span class="stat-value text-crimson">1:1</span>
-              <span class="stat-label">масштаб сетки</span>
+              <span class="stat-label">2D-проекции</span>
             </div>
           </div>
         </div>
@@ -88,15 +96,38 @@
             <span class="frame-corner frame-corner--tr"></span>
             <span class="frame-corner frame-corner--bl"></span>
             <span class="frame-corner frame-corner--br"></span>
-            <div class="frame-meta frame-meta--top">FIG. 00 // CHERTOGA MASTERPLAN</div>
-            <img
-              src="assets/hero-chertoga.jpg"
-              alt="Изометрический CAD-чертёж города Чертога"
-              class="hero-img"
-            />
+            <div class="frame-meta frame-meta--top">
+              <span>FIG. 00 // PLACEHOLDER SHEET</span>
+              <span>2D GUIDE v3.0</span>
+            </div>
+
+            <!-- Заглушка вместо старого изображения Чертоги -->
+            <div class="hero-placeholder" role="img" aria-label="Заглушка превью чертежа — здесь появится новый проект">
+              <svg class="hero-placeholder__svg" viewBox="0 0 280 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="20" y="20" width="110" height="80" stroke="currentColor" stroke-width="1.5" stroke-dasharray="8 6" />
+                <line x1="20" y1="60" x2="130" y2="60" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.6" />
+                <line x1="75" y1="20" x2="75" y2="100" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.6" />
+                <circle cx="20" cy="20" r="3" fill="#FFC400" stroke="currentColor" stroke-width="1" />
+                <circle cx="130" cy="20" r="3" fill="#FFC400" stroke="currentColor" stroke-width="1" />
+                <circle cx="20" cy="100" r="3" fill="#FFC400" stroke="currentColor" stroke-width="1" />
+                <circle cx="130" cy="100" r="3" fill="#FFC400" stroke="currentColor" stroke-width="1" />
+                <text x="75" y="64" text-anchor="middle" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="9" opacity="0.85">ПЛАН · СВЕРХУ</text>
+
+                <line x1="158" y1="86" x2="262" y2="86" stroke="#D41C4E" stroke-width="1.5" stroke-dasharray="5 3" />
+                <rect x="172" y="86" width="76" height="16" fill="currentColor" opacity="0.12" stroke="currentColor" stroke-width="1" />
+                <rect x="172" y="38" width="76" height="48" stroke="currentColor" stroke-width="1.5" />
+                <line x1="172" y1="54" x2="248" y2="54" stroke="currentColor" stroke-width="1" opacity="0.5" />
+                <line x1="172" y1="70" x2="248" y2="70" stroke="currentColor" stroke-width="1" opacity="0.5" />
+                <polyline points="166,38 210,18 254,38" stroke="currentColor" stroke-width="1.5" />
+                <text x="210" y="114" text-anchor="middle" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="8" opacity="0.8">Y=0 · ФАСАД / ПОДВАЛ</text>
+              </svg>
+              <div class="hero-placeholder__title">Место для превью нового проекта</div>
+              <div class="hero-placeholder__sub">Архив очищен. Как только появится первый пошаговый чертёж, здесь отобразится его обложка.</div>
+            </div>
+
             <div class="frame-meta frame-meta--bottom">
               <span>SCALE 1 CELL = 1 BLOCK</span>
-              <span class="text-crimson">● LAYER VIEW</span>
+              <span class="text-crimson">● EMPTY ARCHIVE</span>
             </div>
           </div>
         </div>
@@ -111,8 +142,7 @@
             <div class="portal-card__code">DIR // 01</div>
             <h2 class="portal-card__title">Город «Чертога»</h2>
             <p class="portal-card__desc">
-              CAD-планы зданий, которые реально построены в городе: жилые кварталы,
-              общественные комплексы, павильоны метро и инфраструктура.
+              Пошаговые 2D-гайды зданий города: от разметки и котлована до готового фасада и кровли.
             </p>
             <span class="portal-card__action">Перейти в раздел →</span>
           </a>
@@ -121,8 +151,7 @@
             <div class="portal-card__code">DIR // 02</div>
             <h2 class="portal-card__title">Общие чертежи</h2>
             <p class="portal-card__desc">
-              Типовые проекты для ваших миров: панельки, хрущёвки, сталинки и узлы
-              с разбивкой по слоям, ссылками на видео и фото-референсами.
+              Типовые проекты для ваших миров с чек-листами, отдельными фото на каждый шаг и сметой.
             </p>
             <span class="portal-card__action">Открыть библиотеку →</span>
           </a>
@@ -135,17 +164,22 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="mono-label">// ПРИМЕРЫ ИЗ КАТАЛОГА</div>
-            <h2 class="section-title">Свежие чертежи</h2>
+            <div class="mono-label">// КАТАЛОГ</div>
+            <h2 class="section-title">Свежие гайды</h2>
           </div>
           <a href="blueprints.html" class="text-link">Все чертежи →</a>
         </div>
 
         <p class="demo-notice" id="demoNotice" hidden>
-          Показаны демонстрационные карточки (локальное открытие без сервера). На GitHub Pages список подтянется автоматически из <code>data/index.json</code>.
+          Не удалось загрузить <code>data/index.json</code> (возможно, страница открыта напрямую как файл <code>file://</code>). На сервере или GitHub Pages список подтянется автоматически.
         </p>
 
         <div class="cards-grid" id="featuredCards"></div>
+        <div class="empty-catalog-box" id="homeEmpty" hidden>
+          <h3>Каталог пока пуст</h3>
+          <p>Старые чертежи удалены. Новые пошаговые гайды можно добавлять в <code>data/index.json</code> или сразу открывать локальный JSON-файл в CAD-мастерской.</p>
+          <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD-мастерскую</a>
+        </div>
       </div>
     </section>
 
@@ -162,20 +196,20 @@
         <div class="steps-grid">
           <article class="step-card">
             <div class="step-num">01</div>
-            <h3>Загрузите JSON-чертёж</h3>
-            <p>Выберите здание из каталога или перетащите свой файл с командами стен, колонн и шахт прямо в окно CAD.</p>
+            <h3>Разметка и подвал</h3>
+            <p>Начинайте с плоской 2D-разметки шерстью, затем переходите к выемке земли и цоколю с отдельной сметой на копку и стройку.</p>
           </article>
 
           <article class="step-card">
             <div class="step-num">02</div>
-            <h3>Сверьте этажи по слоям</h3>
-            <p>Переключайте подвал, жилой этаж и крышу, включайте «кальку низа» (Onion Skin) для проверки лифтов и лестниц.</p>
+            <h3>Чек-лист и фото шага</h3>
+            <p>В каждом шаге есть описание, подборка изображений и галочки прогресса, которые сохраняются в браузере.</p>
           </article>
 
           <article class="step-card">
             <div class="step-num">03</div>
-            <h3>Смета и экспорт</h3>
-            <p>Смотрите точное число блоков в стаках, подсвечивайте нужный материал и сохраняйте чистый PNG для видео или стройки.</p>
+            <h3>2D-виды и экспорт</h3>
+            <p>Вместо 3D доступны точные виды сверху, спереди, сзади, слева и справа с линией земли Y=0, разрезом и экспортом PNG.</p>
           </article>
         </div>
       </div>
@@ -187,18 +221,17 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="footer-title">NESTEYS BUILD CAD</span>
-        <span class="footer-sub">Проект города «Чертога» · Minecraft Java Edition</span>
+        <span class="footer-sub">Пошаговые 2D-гайды · Minecraft Java Edition</span>
       </div>
 
       <div class="footer-links">
-        <!-- Замените # на ссылку вашего YouTube-канала -->
-        <a href="#" target="_blank" rel="noopener noreferrer">YouTube</a>
         <a href="https://t.me/nesteys_studio" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="blueprints.html">Чертежи</a>
         <a href="cad.html">CAD-мастерская</a>
       </div>
     </div>
   </footer>
 
-  <script src="js/home.js?v=2"></script>
+  <script src="js/home.js?v=6"></script>
 </body>
 </html>
