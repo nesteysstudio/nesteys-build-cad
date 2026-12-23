@@ -36,7 +36,7 @@
         { "op": "rect", "x1": 30, "z1": 54, "x2": 33, "z2": 111, "block": "Z", "fill": true },
         { "op": "rect", "x1": 30, "z1": 127, "x2": 33, "z2": 197, "block": "Z", "fill": true },
 
-        { "op": "rect", "x1": 30, "z1": 12, "x2": 126, "z2": 54, "block": "S", "fill": true },
+        { "op": "rect", "x1": 31, "z1": 13, "x2": 125, "z2": 53, "block": "S", "fill": true },
         { "op": "line", "x1": 30, "z1": 54, "x2": 126, "z2": 54, "block": "H" },
         { "op": "rect", "x1": 72, "z1": 46, "x2": 84, "z2": 54, "block": "H", "fill": false },
         { "op": "rect", "x1": 73, "z1": 47, "x2": 83, "z2": 53, "block": "F", "fill": true },
@@ -47,17 +47,27 @@
         { "op": "point", "x": 76, "z": 46, "block": "I", "facing": "north" },
         { "op": "point", "x": 80, "z": 46, "block": "I", "facing": "north" },
         { "op": "zebra", "x1": 75, "z1": 58, "x2": 81, "z2": 62, "axis": "z", "block": "V" },
-        { "op": "rect", "x1": 30, "z1": 12, "x2": 54, "z2": 34, "block": "M", "fill": true },
-        { "op": "rooms_row", "x1": 31, "z1": 13, "x2": 125, "z2": 27, "axis": "x", "step": 12, "wallBlock": "P", "doorBlock": "I", "doorSide": "south" },
-        { "op": "rect", "x1": 74, "z1": 28, "x2": 82, "z2": 45, "block": "F", "fill": true },
 
-        { "op": "rect", "x1": 96, "z1": 54, "x2": 126, "z2": 144, "block": "Z", "fill": true },
+        { "op": "rect", "x1": 31, "z1": 29, "x2": 125, "z2": 34, "block": "F", "fill": true },
+        { "op": "rect", "x1": 73, "z1": 35, "x2": 83, "z2": 45, "block": "F", "fill": true },
+
+        { "op": "rect", "x1": 31, "z1": 13, "x2": 53, "z2": 27, "block": "M", "fill": true },
+        { "op": "line", "x1": 31, "z1": 28, "x2": 54, "z2": 28, "block": "P" },
+        { "op": "line", "x1": 54, "z1": 13, "x2": 54, "z2": 28, "block": "P" },
+        { "op": "point", "x": 42, "z": 28, "block": "I", "facing": "south" },
+
+        { "op": "rooms_row", "x1": 54, "z1": 12, "x2": 126, "z2": 28, "axis": "x", "step": 12, "wallBlock": "P", "doorBlock": "I", "doorSide": "south" },
+
+        { "op": "rooms_row", "x1": 30, "z1": 35, "x2": 72, "z2": 54, "axis": "x", "step": 21, "wallBlock": "P", "doorBlock": "I", "doorSide": "north" },
+        { "op": "rooms_row", "x1": 84, "z1": 35, "x2": 126, "z2": 54, "axis": "x", "step": 21, "wallBlock": "P", "doorBlock": "I", "doorSide": "north" },
+
+        { "op": "rect", "x1": 96, "z1": 54, "x2": 125, "z2": 144, "block": "Z", "fill": true },
         { "op": "rect", "x1": 93, "z1": 54, "x2": 95, "z2": 144, "block": "S", "fill": true },
         { "op": "line", "x1": 96, "z1": 54, "x2": 96, "z2": 144, "block": "P" },
         { "op": "line", "x1": 96, "z1": 118, "x2": 96, "z2": 120, "block": "." },
         { "op": "point", "x": 96, "z": 119, "block": "I", "facing": "west" },
         { "op": "rect", "x1": 97, "z1": 55, "x2": 101, "z2": 143, "block": "F", "fill": true },
-        { "op": "rooms_row", "x1": 102, "z1": 55, "x2": 125, "z2": 143, "axis": "z", "step": 15, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
+        { "op": "rooms_row", "x1": 102, "z1": 54, "x2": 126, "z2": 144, "axis": "z", "step": 15, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
         { "op": "zebra", "x1": 89, "z1": 116, "x2": 93, "z2": 122, "axis": "x", "block": "V" },
 
         { "op": "parking_row", "x1": 34, "z1": 60, "x2": 54, "z2": 70, "axis": "x", "step": 4, "lineBlock": "V", "fillBlock": "N" },
@@ -87,33 +97,23 @@
         { "op": "rect", "x1": 80, "z1": 136, "x2": 86, "z2": 142, "block": "H", "fill": false },
         { "op": "shaft", "x1": 81, "z1": 137, "x2": 85, "z2": 141, "block": ".", "label": "ЛЕСТН. Ю", "type": "stairs", "dir": "west", "openEntrance": true, "entranceWidth": 2 },
 
-        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "S", "fill": true },
-        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "H", "fill": false },
-        { "op": "line", "x1": 72, "z1": 198, "x2": 84, "z2": 198, "block": "." },
-        { "op": "zebra", "x1": 72, "z1": 192, "x2": 84, "z2": 196, "axis": "z", "block": "V" },
+        { "op": "rect", "x1": 31, "z1": 199, "x2": 125, "z2": 227, "block": "S", "fill": true },
+        { "op": "line", "x1": 30, "z1": 198, "x2": 126, "z2": 198, "block": "H" },
+        { "op": "line", "x1": 71, "z1": 198, "x2": 79, "z2": 198, "block": "." },
+        { "op": "zebra", "x1": 71, "z1": 192, "x2": 79, "z2": 196, "axis": "z", "block": "V" },
 
-        { "op": "rect", "x1": 58, "z1": 200, "x2": 66, "z2": 209, "block": "H", "fill": false },
-        { "op": "shaft", "x1": 59, "z1": 201, "x2": 65, "z2": 208, "block": ".", "label": "ЭСКАЛАТОР (ВНИЗ)", "type": "escalator", "dir": "south", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rooms_row", "x1": 30, "z1": 198, "x2": 57, "z2": 228, "axis": "x", "step": 14, "wallBlock": "P", "doorBlock": "I", "doorSide": "north" },
+        { "op": "rooms_row", "x1": 83, "z1": 198, "x2": 126, "z2": 228, "axis": "x", "step": 15, "wallBlock": "P", "doorBlock": "I", "doorSide": "north" },
 
-        { "op": "rect", "x1": 55, "z1": 210, "x2": 66, "z2": 227, "block": "M", "fill": true },
-        { "op": "line", "x1": 66, "z1": 210, "x2": 66, "z2": 227, "block": "P" },
-        { "op": "point", "x": 66, "z": 218, "block": "I", "facing": "east" },
+        { "op": "rect", "x1": 58, "z1": 199, "x2": 66, "z2": 209, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 59, "z1": 200, "x2": 65, "z2": 208, "block": ".", "label": "ЭСКАЛАТОР (ВНИЗ)", "type": "escalator", "dir": "south", "openEntrance": true, "entranceWidth": 3 },
 
-        { "op": "rect", "x1": 68, "z1": 200, "x2": 95, "z2": 227, "block": "M", "fill": true },
-        { "op": "line", "x1": 68, "z1": 200, "x2": 68, "z2": 227, "block": "P" },
-        { "op": "line", "x1": 82, "z1": 200, "x2": 82, "z2": 227, "block": "P" },
-        { "op": "point", "x": 75, "z": 200, "block": "I", "facing": "north" },
-        { "op": "point", "x": 88, "z": 200, "block": "I", "facing": "north" },
-
-        { "op": "rect", "x1": 31, "z1": 198, "x2": 53, "z2": 227, "block": "S", "fill": true },
-        { "op": "line", "x1": 31, "z1": 198, "x2": 53, "z2": 198, "block": "P" },
-        { "op": "line", "x1": 42, "z1": 199, "x2": 42, "z2": 227, "block": "P" },
-        { "op": "point", "x": 36, "z": 198, "block": "I", "facing": "north" },
-        { "op": "point", "x": 48, "z": 198, "block": "I", "facing": "north" },
-
-        { "op": "rect", "x1": 97, "z1": 198, "x2": 125, "z2": 227, "block": "S", "fill": true },
-        { "op": "line", "x1": 97, "z1": 198, "x2": 125, "z2": 198, "block": "P" },
-        { "op": "rooms_row", "x1": 97, "z1": 199, "x2": 125, "z2": 227, "axis": "x", "step": 14, "wallBlock": "P", "doorBlock": "D", "doorSide": "north" },
+        { "op": "rect", "x1": 67, "z1": 199, "x2": 82, "z2": 209, "block": "F", "fill": true },
+        { "op": "rect", "x1": 58, "z1": 211, "x2": 82, "z2": 227, "block": "M", "fill": true },
+        { "op": "line", "x1": 57, "z1": 210, "x2": 83, "z2": 210, "block": "P" },
+        { "op": "line", "x1": 67, "z1": 210, "x2": 67, "z2": 227, "block": "P" },
+        { "op": "point", "x": 62, "z": 210, "block": "I", "facing": "north" },
+        { "op": "point", "x": 75, "z": 210, "block": "I", "facing": "north" },
 
         { "op": "point", "x": 34, "z": 70, "block": "C" },
         { "op": "point", "x": 54, "z": 70, "block": "C" },
@@ -132,19 +132,23 @@
         { "x": 20, "z": 119, "text": "РАМПА (ЗАПАД)" },
         { "x": 35, "z": 109, "text": "КПП" },
         { "x": 42, "z": 20, "text": "БУНКЕР: ШТАБ" },
-        { "x": 78, "z": 20, "text": "БУНКЕР: ОТСЕКИ" },
+        { "x": 88, "z": 20, "text": "БУНКЕР: КАЗАРМЫ" },
+        { "x": 40, "z": 44, "text": "МЕДПУНКТ ГО" },
+        { "x": 61, "z": 44, "text": "СТОЛОВАЯ И ПРОДСКЛАД" },
         { "x": 78, "z": 50, "text": "ШЛЮЗ ГО" },
+        { "x": 94, "z": 44, "text": "ФВУ (ФИЛЬТРЫ)" },
+        { "x": 115, "z": 44, "text": "ДИЗЕЛЬ-ГЕНЕРАТОР" },
         { "x": 99, "z": 100, "text": "КОРИДОР СКЛАДОВ" },
         { "x": 113, "z": 62, "text": "СКЛАД 1 (ЭТАЛОН)" },
         { "x": 46, "z": 119, "text": "ПРОЕЗД" },
         { "x": 76, "z": 119, "text": "ЯДРО БАШНИ" },
-        { "x": 60, "z": 218, "text": "ВЕНТКАМЕРА МЕТРО" },
-        { "x": 75, "z": 214, "text": "МАШЗАЛ ЭСКАЛАТОРА" },
-        { "x": 89, "z": 214, "text": "ТЯГОВАЯ ПОДСТАНЦИЯ" },
-        { "x": 36, "z": 212, "text": "ЩИТОВАЯ" },
-        { "x": 47, "z": 212, "text": "ВЕНТКАМЕРА" },
-        { "x": 104, "z": 212, "text": "НАСОСНАЯ" },
-        { "x": 118, "z": 212, "text": "ХОЗ. И САНУЗЕЛ" }
+        { "x": 37, "z": 213, "text": "ЩИТОВАЯ" },
+        { "x": 50, "z": 213, "text": "ВЕНТКАМЕРА" },
+        { "x": 62, "z": 218, "text": "ВЕНТ. МЕТРО" },
+        { "x": 75, "z": 218, "text": "МАШЗАЛ ЭСКАЛАТОРА" },
+        { "x": 90, "z": 213, "text": "ПОДСТАНЦИЯ" },
+        { "x": 105, "z": 213, "text": "НАСОСНАЯ" },
+        { "x": 119, "z": 213, "text": "ХОЗ. И САНУЗЕЛ" }
       ],
       "furniture": [
         { "type": "table", "x": 38, "z": 17, "w": 5, "d": 3, "dir": "south", "label": "Штабной стол" },
@@ -156,15 +160,24 @@
 
         {
           "op": "repeat",
-          "count": 4,
+          "count": 6,
           "dx": 12,
           "dz": 0,
           "items": [
-            { "type": "bed", "x": 45, "z": 15, "dir": "south", "label": "Койка" },
-            { "type": "bed", "x": 48, "z": 15, "dir": "south", "label": "Койка" },
-            { "type": "shelf", "x": 45, "z": 23, "dir": "north", "label": "Шкаф" }
+            { "type": "bed", "x": 56, "z": 15, "dir": "south", "label": "Койка" },
+            { "type": "bed", "x": 60, "z": 15, "dir": "south", "label": "Койка" },
+            { "type": "shelf", "x": 56, "z": 23, "dir": "north", "label": "Шкаф" }
           ]
         },
+
+        { "type": "bed", "x": 34, "z": 40, "dir": "south", "label": "Мед. койка" },
+        { "type": "bed", "x": 38, "z": 40, "dir": "south", "label": "Мед. койка" },
+        { "type": "desk", "x": 44, "z": 46, "dir": "north", "label": "Врач ГО" },
+        { "type": "table", "x": 56, "z": 42, "w": 6, "d": 2, "dir": "south", "label": "Стол столовой" },
+        { "type": "shelf", "x": 56, "z": 49, "w": 8, "d": 1, "dir": "north", "label": "Запас пайков" },
+        { "type": "server", "x": 90, "z": 42, "dir": "south", "label": "Фильтры ФВУ" },
+        { "type": "server", "x": 96, "z": 42, "dir": "south", "label": "Фильтры ФВУ" },
+        { "type": "table", "x": 110, "z": 42, "w": 6, "d": 3, "dir": "south", "label": "Дизель-генератор" },
 
         { "type": "desk", "x": 104, "z": 58, "dir": "south", "label": "Кладовщик" },
         { "type": "shelf", "x": 114, "z": 56, "w": 6, "d": 1, "dir": "south", "label": "Стеллаж А" },
@@ -189,16 +202,13 @@
         { "op": "repeat", "count": 3, "dx": 8, "dz": 0, "item": { "type": "car", "x": 97, "z": 154, "dir": "south" } },
         { "op": "repeat", "count": 3, "dx": 8, "dz": 0, "item": { "type": "car", "x": 101, "z": 178, "dir": "north" } },
 
-        { "type": "server", "x": 57, "z": 216, "dir": "east", "label": "Вентустановка" },
-        { "type": "table", "x": 72, "z": 212, "w": 6, "d": 3, "dir": "south", "label": "Привод эскалатора" },
-        { "type": "server", "x": 86, "z": 208, "dir": "south", "label": "Трансформатор 1" },
-        { "type": "server", "x": 86, "z": 216, "dir": "south", "label": "Трансформатор 2" },
-
-        { "type": "server", "x": 33, "z": 204, "dir": "east", "label": "Шкаф ВРУ" },
-        { "type": "server", "x": 33, "z": 208, "dir": "east", "label": "Шкаф ВРУ" },
-        { "type": "server", "x": 45, "z": 206, "dir": "south", "label": "Вентиляция" },
-        { "type": "table", "x": 102, "z": 206, "w": 4, "d": 2, "dir": "south", "label": "Насосная группа" },
-        { "type": "shelf", "x": 114, "z": 204, "w": 4, "d": 1, "dir": "south", "label": "Инвентарь" }
+        { "type": "server", "x": 34, "z": 206, "dir": "east", "label": "Шкаф ВРУ" },
+        { "type": "server", "x": 48, "z": 206, "dir": "south", "label": "Вентиляция" },
+        { "type": "server", "x": 60, "z": 216, "dir": "east", "label": "Вентустановка" },
+        { "type": "table", "x": 72, "z": 216, "w": 6, "d": 3, "dir": "south", "label": "Привод эскалатора" },
+        { "type": "server", "x": 88, "z": 208, "dir": "south", "label": "Трансформатор" },
+        { "type": "table", "x": 102, "z": 208, "w": 4, "d": 2, "dir": "south", "label": "Насосная группа" },
+        { "type": "shelf", "x": 116, "z": 206, "w": 4, "d": 1, "dir": "south", "label": "Инвентарь" }
       ]
     },
     {
@@ -210,44 +220,34 @@
         { "op": "rect", "x1": 30, "z1": 12, "x2": 126, "z2": 228, "block": "Z", "fill": true },
         { "op": "rect", "x1": 30, "z1": 12, "x2": 126, "z2": 228, "block": "H", "fill": false },
 
-        { "op": "rect", "x1": 31, "z1": 13, "x2": 64, "z2": 53, "block": "M", "fill": true },
-        { "op": "line", "x1": 64, "z1": 13, "x2": 64, "z2": 53, "block": "P" },
+        { "op": "rect", "x1": 31, "z1": 13, "x2": 63, "z2": 53, "block": "M", "fill": true },
+        { "op": "line", "x1": 64, "z1": 13, "x2": 64, "z2": 54, "block": "P" },
         { "op": "line", "x1": 31, "z1": 54, "x2": 125, "z2": 54, "block": "P" },
         { "op": "point", "x": 48, "z": 54, "block": "I", "facing": "south" },
 
-        { "op": "rect", "x1": 65, "z1": 13, "x2": 95, "z2": 53, "block": "S", "fill": true },
-        { "op": "line", "x1": 95, "z1": 13, "x2": 95, "z2": 53, "block": "P" },
+        { "op": "rect", "x1": 65, "z1": 13, "x2": 94, "z2": 53, "block": "S", "fill": true },
+        { "op": "line", "x1": 95, "z1": 13, "x2": 95, "z2": 54, "block": "P" },
         { "op": "point", "x": 78, "z": 54, "block": "I", "facing": "south" },
 
         { "op": "rect", "x1": 96, "z1": 13, "x2": 125, "z2": 53, "block": "S", "fill": true },
         { "op": "point", "x": 110, "z": 54, "block": "I", "facing": "south" },
 
-        { "op": "rect", "x1": 96, "z1": 55, "x2": 125, "z2": 144, "block": "F", "fill": true },
-        { "op": "line", "x1": 96, "z1": 55, "x2": 96, "z2": 144, "block": "P" },
-        { "op": "rooms_row", "x1": 96, "z1": 55, "x2": 125, "z2": 143, "axis": "z", "step": 18, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
+        { "op": "rect", "x1": 31, "z1": 55, "x2": 125, "z2": 59, "block": "F", "fill": true },
 
-        { "op": "rect", "x1": 31, "z1": 55, "x2": 63, "z2": 144, "block": "S", "fill": true },
-        { "op": "line", "x1": 63, "z1": 55, "x2": 63, "z2": 144, "block": "P" },
-        { "op": "rooms_row", "x1": 31, "z1": 55, "x2": 62, "z2": 143, "axis": "z", "step": 22, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rect", "x1": 31, "z1": 60, "x2": 62, "z2": 197, "block": "S", "fill": true },
+        { "op": "rooms_row", "x1": 30, "z1": 60, "x2": 63, "z2": 144, "axis": "z", "step": 21, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rooms_row", "x1": 30, "z1": 144, "x2": 63, "z2": 198, "axis": "z", "step": 18, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
 
-        { "op": "rect", "x1": 64, "z1": 147, "x2": 88, "z2": 197, "block": "Q", "fill": true },
-        { "op": "rect", "x1": 72, "z1": 147, "x2": 80, "z2": 197, "block": "F", "fill": true },
-        { "op": "point", "x": 66, "z": 154, "block": "C" },
-        { "op": "point", "x": 86, "z": 154, "block": "C" },
-        { "op": "point", "x": 66, "z": 168, "block": "C" },
-        { "op": "point", "x": 86, "z": 168, "block": "C" },
-        { "op": "point", "x": 66, "z": 182, "block": "C" },
-        { "op": "point", "x": 86, "z": 182, "block": "C" },
+        { "op": "rect", "x1": 97, "z1": 60, "x2": 125, "z2": 197, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 96, "z1": 60, "x2": 126, "z2": 144, "axis": "z", "step": 21, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
+        { "op": "rooms_row", "x1": 96, "z1": 144, "x2": 126, "z2": 198, "axis": "z", "step": 18, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
 
-        { "op": "rect", "x1": 31, "z1": 145, "x2": 63, "z2": 197, "block": "S", "fill": true },
-        { "op": "line", "x1": 63, "z1": 145, "x2": 63, "z2": 197, "block": "P" },
-        { "op": "rooms_row", "x1": 31, "z1": 145, "x2": 62, "z2": 196, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rect", "x1": 64, "z1": 60, "x2": 95, "z2": 91, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 75, "z1": 60, "x2": 84, "z2": 91, "block": "F", "fill": true },
+        { "op": "rooms_row", "x1": 63, "z1": 60, "x2": 73, "z2": 92, "axis": "z", "step": 16, "wallBlock": "P", "doorBlock": "D", "doorSide": "east" },
+        { "op": "rooms_row", "x1": 86, "z1": 60, "x2": 96, "z2": 92, "axis": "z", "step": 16, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
 
-        { "op": "rect", "x1": 96, "z1": 145, "x2": 125, "z2": 197, "block": "F", "fill": true },
-        { "op": "line", "x1": 96, "z1": 145, "x2": 96, "z2": 197, "block": "P" },
-        { "op": "rooms_row", "x1": 96, "z1": 145, "x2": 125, "z2": 196, "axis": "z", "step": 17, "wallBlock": "P", "doorBlock": "D", "doorSide": "west" },
-
-        { "op": "rect", "x1": 64, "z1": 92, "x2": 88, "z2": 146, "block": "S", "fill": true },
+        { "op": "rect", "x1": 64, "z1": 92, "x2": 95, "z2": 146, "block": "S", "fill": true },
         { "op": "rect", "x1": 64, "z1": 92, "x2": 88, "z2": 146, "block": "Z", "fill": false },
 
         { "op": "rect", "x1": 66, "z1": 96, "x2": 72, "z2": 102, "block": "H", "fill": false },
@@ -259,44 +259,47 @@
         { "op": "rect", "x1": 80, "z1": 136, "x2": 86, "z2": 142, "block": "H", "fill": false },
         { "op": "shaft", "x1": 81, "z1": 137, "x2": 85, "z2": 141, "block": ".", "label": "ЛЕСТН. Ю", "type": "stairs", "dir": "west", "openEntrance": true, "entranceWidth": 2 },
 
-        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "S", "fill": true },
-        { "op": "rect", "x1": 54, "z1": 198, "x2": 96, "z2": 228, "block": "H", "fill": false },
-        { "op": "line", "x1": 72, "z1": 198, "x2": 84, "z2": 198, "block": "." },
+        { "op": "rect", "x1": 64, "z1": 147, "x2": 95, "z2": 197, "block": "Q", "fill": true },
+        { "op": "rect", "x1": 75, "z1": 147, "x2": 84, "z2": 197, "block": "F", "fill": true },
+        { "op": "point", "x": 68, "z": 156, "block": "C" },
+        { "op": "point", "x": 91, "z": 156, "block": "C" },
+        { "op": "point", "x": 68, "z": 170, "block": "C" },
+        { "op": "point", "x": 91, "z": 170, "block": "C" },
+        { "op": "point", "x": 68, "z": 184, "block": "C" },
+        { "op": "point", "x": 91, "z": 184, "block": "C" },
 
-        { "op": "rect", "x1": 58, "z1": 200, "x2": 66, "z2": 218, "block": "H", "fill": false },
-        { "op": "shaft", "x1": 59, "z1": 201, "x2": 65, "z2": 217, "block": ".", "label": "ЭСКАЛАТОР (ВНИЗ)", "type": "escalator", "dir": "north", "openEntrance": true, "entranceWidth": 3 },
+        { "op": "rect", "x1": 31, "z1": 199, "x2": 125, "z2": 227, "block": "F", "fill": true },
+        { "op": "line", "x1": 30, "z1": 198, "x2": 126, "z2": 198, "block": "H" },
+        { "op": "line", "x1": 71, "z1": 198, "x2": 79, "z2": 198, "block": "." },
 
-        { "op": "rect", "x1": 68, "z1": 200, "x2": 95, "z2": 227, "block": "F", "fill": true },
-        { "op": "line", "x1": 68, "z1": 200, "x2": 68, "z2": 227, "block": "P" },
-        { "op": "line", "x1": 82, "z1": 200, "x2": 82, "z2": 227, "block": "P" },
-        { "op": "point", "x": 75, "z": 200, "block": "D", "facing": "north" },
-        { "op": "point", "x": 88, "z": 200, "block": "D", "facing": "north" },
+        { "op": "rooms_row", "x1": 30, "z1": 198, "x2": 57, "z2": 228, "axis": "x", "step": 14, "wallBlock": "P", "doorBlock": "D", "doorSide": "north" },
+        { "op": "rooms_row", "x1": 83, "z1": 198, "x2": 126, "z2": 228, "axis": "x", "step": 15, "wallBlock": "P", "doorBlock": "D", "doorSide": "north" },
 
-        { "op": "rect", "x1": 31, "z1": 198, "x2": 53, "z2": 227, "block": "F", "fill": true },
-        { "op": "line", "x1": 31, "z1": 198, "x2": 53, "z2": 198, "block": "P" },
-        { "op": "point", "x": 42, "z": 198, "block": "D", "facing": "north" },
+        { "op": "rect", "x1": 58, "z1": 199, "x2": 66, "z2": 218, "block": "H", "fill": false },
+        { "op": "shaft", "x1": 59, "z1": 200, "x2": 65, "z2": 217, "block": ".", "label": "ЭСКАЛАТОР (ВНИЗ)", "type": "escalator", "dir": "north", "openEntrance": true, "entranceWidth": 3 },
 
-        { "op": "rect", "x1": 97, "z1": 198, "x2": 125, "z2": 227, "block": "F", "fill": true },
-        { "op": "line", "x1": 97, "z1": 198, "x2": 125, "z2": 198, "block": "P" },
-        { "op": "point", "x": 110, "z": 198, "block": "D", "facing": "north" },
-
-        { "op": "point", "x": 34, "z": 70, "block": "C" },
-        { "op": "point", "x": 54, "z": 70, "block": "C" }
+        { "op": "rect", "x1": 67, "z1": 199, "x2": 82, "z2": 209, "block": "Q", "fill": true },
+        { "op": "line", "x1": 67, "z1": 210, "x2": 83, "z2": 210, "block": "P" },
+        { "op": "line", "x1": 67, "z1": 210, "x2": 67, "z2": 227, "block": "P" },
+        { "op": "point", "x": 75, "z": 210, "block": "D", "facing": "north" }
       ],
       "labels": [
         { "x": 47, "z": 32, "text": "СЕРВЕРНАЯ / ЦОД" },
         { "x": 80, "z": 32, "text": "ИТП / ВОДОМЕРНЫЙ УЗЕЛ" },
         { "x": 110, "z": 32, "text": "ВЕНТКАМЕРА И ЩИТОВАЯ" },
-        { "x": 110, "z": 64, "text": "АРХИВ 1 (ЭТАЛОН)" },
+        { "x": 79, "z": 57, "text": "СЕВЕРНЫЙ ТЕХКОРИДОР" },
+        { "x": 68, "z": 76, "text": "КРОССОВАЯ" },
+        { "x": 91, "z": 76, "text": "КАНЦЕЛЯРИЯ" },
+        { "x": 110, "z": 70, "text": "АРХИВ 1 (ЭТАЛОН)" },
         { "x": 47, "z": 100, "text": "МАСТЕРСКИЕ СЛУЖБЫ" },
         { "x": 76, "z": 119, "text": "ЯДРО БАШНИ" },
-        { "x": 76, "z": 172, "text": "ГАЛЕРЕЯ К МЕТРО" },
+        { "x": 79, "z": 172, "text": "ГАЛЕРЕЯ К МЕТРО" },
         { "x": 47, "z": 162, "text": "ОХРАНА И ВИДЕОНАБЛЮДЕНИЕ" },
         { "x": 110, "z": 162, "text": "АРХИВЫ МФЦ (ОЧЕРЕДЬ 2)" },
-        { "x": 75, "z": 214, "text": "ДИСПЕТЧЕРСКАЯ МЕТРО" },
-        { "x": 89, "z": 214, "text": "КАБЕЛЬНЫЙ КОЛЛЕКТОР" },
-        { "x": 42, "z": 212, "text": "РАЗДЕВАЛКИ" },
-        { "x": 111, "z": 212, "text": "САНУЗЛЫ ПЕРСОНАЛА" }
+        { "x": 43, "z": 213, "text": "РАЗДЕВАЛКИ" },
+        { "x": 75, "z": 218, "text": "ДИСПЕТЧЕРСКАЯ МЕТРО" },
+        { "x": 90, "z": 213, "text": "КАБЕЛЬНЫЙ КОЛЛЕКТОР" },
+        { "x": 112, "z": 213, "text": "САНУЗЛЫ ПЕРСОНАЛА" }
       ],
       "furniture": [
         { "type": "desk", "x": 35, "z": 46, "dir": "north", "label": "Дежурный ИТ" },
@@ -314,20 +317,23 @@
         { "type": "table", "x": 72, "z": 24, "w": 6, "d": 3, "dir": "south", "label": "Теплообменник ИТП" },
         { "type": "table", "x": 72, "z": 34, "w": 6, "d": 2, "dir": "south", "label": "Насосная группа" },
 
-        { "type": "desk", "x": 100, "z": 58, "dir": "south", "label": "Выдача дел" },
-        { "type": "shelf", "x": 112, "z": 57, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж 1" },
-        { "type": "shelf", "x": 112, "z": 61, "w": 7, "d": 1, "dir": "north", "label": "Стеллаж 2" },
-        { "type": "shelf", "x": 112, "z": 65, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж 3" },
-        { "type": "table", "x": 100, "z": 64, "w": 3, "d": 2, "dir": "east", "label": "Опись документов" },
+        { "type": "server", "x": 65, "z": 66, "dir": "east", "label": "Кросс-панель" },
+        { "type": "desk", "x": 89, "z": 66, "dir": "west", "label": "Приёмка дел" },
+
+        { "type": "desk", "x": 100, "z": 64, "dir": "south", "label": "Выдача дел" },
+        { "type": "shelf", "x": 112, "z": 63, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж 1" },
+        { "type": "shelf", "x": 112, "z": 67, "w": 7, "d": 1, "dir": "north", "label": "Стеллаж 2" },
+        { "type": "shelf", "x": 112, "z": 71, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж 3" },
+        { "type": "table", "x": 100, "z": 70, "w": 3, "d": 2, "dir": "east", "label": "Опись документов" },
 
         {
           "op": "repeat",
-          "count": 4,
+          "count": 3,
           "dx": 0,
-          "dz": 18,
+          "dz": 21,
           "items": [
-            { "type": "shelf", "x": 112, "z": 75, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж (шаблон)" },
-            { "type": "shelf", "x": 112, "z": 80, "w": 7, "d": 1, "dir": "north", "label": "Стеллаж (шаблон)" }
+            { "type": "shelf", "x": 112, "z": 86, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж (шаблон)" },
+            { "type": "shelf", "x": 112, "z": 91, "w": 7, "d": 1, "dir": "north", "label": "Стеллаж (шаблон)" }
           ]
         },
 
@@ -339,19 +345,19 @@
           "op": "repeat",
           "count": 3,
           "dx": 0,
-          "dz": 17,
+          "dz": 18,
           "items": [
             { "type": "shelf", "x": 108, "z": 150, "w": 7, "d": 1, "dir": "south", "label": "Стеллаж МФЦ" },
             { "type": "shelf", "x": 108, "z": 156, "w": 7, "d": 1, "dir": "north", "label": "Стеллаж МФЦ" }
           ]
         },
 
-        { "type": "desk", "x": 72, "z": 210, "dir": "east", "label": "Пульт дежурного" },
-        { "type": "server", "x": 86, "z": 208, "dir": "south", "label": "Стойки связи" },
-        { "type": "shelf", "x": 86, "z": 218, "w": 6, "d": 1, "dir": "north", "label": "Кабельные журналы" },
+        { "type": "desk", "x": 72, "z": 216, "dir": "east", "label": "Пульт дежурного" },
+        { "type": "server", "x": 88, "z": 208, "dir": "south", "label": "Стойки связи" },
+        { "type": "shelf", "x": 88, "z": 218, "w": 6, "d": 1, "dir": "north", "label": "Кабельные журналы" },
 
         { "type": "bench", "x": 35, "z": 208, "w": 4, "d": 1, "dir": "east", "label": "Скамья" },
-        { "type": "bench", "x": 45, "z": 208, "w": 4, "d": 1, "dir": "west", "label": "Скамья" }
+        { "type": "bench", "x": 48, "z": 208, "w": 4, "d": 1, "dir": "west", "label": "Скамья" }
       ]
     }
   ]
