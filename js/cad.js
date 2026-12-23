@@ -179,6 +179,11 @@
   let cad3d = null;
   let cad3dInitPromise = null;
 
+  function fetchNoCache(url) {
+    const sep = url.includes("?") ? "&" : "?";
+    return fetch(`${url}${sep}_=${Date.now()}`, { cache: "no-store" });
+  }
+
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (ch) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -473,7 +478,7 @@
   async function ensure3DViewer() {
     if (cad3d) return cad3d;
     if (!cad3dInitPromise) {
-      const modUrl = new URL("js/cad3d.js?v=4", window.location.href).href;
+      const modUrl = new URL("js/cad3d.js?v=5", window.location.href).href;
       cad3dInitPromise = import(modUrl)
         .then((mod) =>
           mod.createCad3DViewer(els.cad3dContainer, {
@@ -1672,16 +1677,17 @@
     const requestedId = new URLSearchParams(window.location.search).get("id");
     const jsonImporter = window.NesteysCAD.importers.findByFilename("file.json");
     try {
-      const res = await fetch("data/index.json");
+      const res = await fetchNoCache("data/index.json");
       if (!res.ok) throw new Error(`index HTTP ${res.status}`);
       const indexData = await res.json();
       const list = Array.isArray(indexData.blueprints) ? indexData.blueprints : [];
       const entry = requestedId ? list.find((bp) => bp.id === requestedId) : list[0];
       if (entry && entry.file) {
-        const bpRes = await fetch(safeUrl(entry.file, true));
+        const bpUrl = safeUrl(entry.file, true);
+        const bpRes = await fetchNoCache(bpUrl);
         if (!bpRes.ok) throw new Error(`blueprint HTTP ${bpRes.status}`);
         const raw = await bpRes.json();
-        const { model, warnings } = await jsonImporter.parseObjectAsync(raw, safeUrl(entry.file, true));
+        const { model, warnings } = await jsonImporter.parseObjectAsync(raw, bpUrl);
         if (!model.media.videoUrl && entry.videoUrl) model.media.videoUrl = entry.videoUrl;
         applyModel(model, warnings);
         return;
