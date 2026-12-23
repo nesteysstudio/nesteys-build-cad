@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,26 +7,28 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>CAD-мастерская — Nesteys Build CAD</title>
-  <meta name="description" content="Интерактивный поблочный CAD-просмотрщик 1:1 для Minecraft Java Edition: чертёж с осями и мебелью, блоки с текстурами, 3D-вид, калька низа, смета и экспорт PNG." />
+  <meta name="description" content="Пошаговый 2D CAD-гайд 1:1 для Minecraft Java Edition: шаги с инструкциями, фото и чек-листом, 2D-виды со всех сторон, смета блоков и выемки, экспорт PNG." />
+
+  <script src="js/theme.js?v=6"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=5" />
-  <link rel="stylesheet" href="css/cad.css?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/cad.css?v=6" />
 </head>
 <body class="cad-page">
 
-  <!-- Верхняя панель (48 px) -->
+  <!-- Верхняя панель -->
   <header class="cad-topbar">
     <div class="topbar-left">
       <a href="blueprints.html" id="topbarBack" class="topbar-back">← Чертежи</a>
-      <button type="button" class="tb-btn mobile-only" id="toggleLeftMobile">Слои</button>
-      <button type="button" class="tb-btn tb-btn--icon desktop-only is-active" id="toggleLeftDesktop" title="Показать/скрыть панель слоёв">◧</button>
+      <button type="button" class="tb-btn mobile-only" id="toggleLeftMobile">Шаги</button>
+      <button type="button" class="tb-btn tb-btn--icon desktop-only is-active" id="toggleLeftDesktop" title="Показать/скрыть панель шагов">◧</button>
 
       <div class="topbar-project">
-        <span class="topbar-title" id="projectTitle">Загрузка…</span>
+        <span class="topbar-title" id="projectTitle">Нет проекта</span>
         <span class="topbar-dims" id="projectDims">—</span>
       </div>
     </div>
@@ -35,39 +37,53 @@
       <div class="mode-switch" role="group" aria-label="Режим отображения">
         <button type="button" class="mode-btn is-active" data-view-mode="blueprint">Чертёж</button>
         <button type="button" class="mode-btn" data-view-mode="blocks">Блоки</button>
-        <button type="button" class="mode-btn" data-view-mode="3d">3D</button>
+        <button type="button" class="mode-btn" data-view-mode="views">Виды</button>
       </div>
     </div>
 
     <div class="topbar-right">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Включить тёмную тему">
+        <span class="theme-toggle__icon" aria-hidden="true">☾</span>
+      </button>
       <input type="file" id="fileInput" accept=".json,application/json" hidden />
       <button type="button" class="tb-btn" id="openFileBtn">Открыть JSON</button>
-      <button type="button" class="tb-btn tb-btn--primary" id="exportPngBtn">Экспорт PNG</button>
+      <button type="button" class="tb-btn tb-btn--primary" id="exportPngBtn">PNG</button>
       <button type="button" class="tb-btn mobile-only" id="toggleRightMobile">Смета</button>
       <button type="button" class="tb-btn tb-btn--icon desktop-only is-active" id="toggleRightDesktop" title="Показать/скрыть панель инспектора">◨</button>
     </div>
   </header>
 
-  <!-- Основная рабочая область -->
+  <!-- Рабочая область -->
   <div class="cad-workspace">
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
-    <!-- Левая панель: Слои и видимость -->
-    <aside class="cad-panel" id="leftPanel" aria-label="Слои и вид">
+    <!-- Левая панель: Шаги гайда и настройки сетки -->
+    <aside class="cad-panel" id="leftPanel" aria-label="Шаги и вид">
       <div class="panel-head">
-        <span>// Слои здания</span>
+        <span>// Шаги постройки</span>
         <button type="button" class="panel-close-btn" data-close-drawer aria-label="Закрыть панель">×</button>
       </div>
 
       <div class="panel-section">
-        <div class="layer-stack" id="layerStack"></div>
-        <p class="panel-hint">Стрелки ↑ / ↓ переключают этажи.</p>
+        <div class="progress-box">
+          <div class="progress-head">
+            <span>Прогресс гайда</span>
+            <strong id="progressSummary">0 / 0</strong>
+          </div>
+          <div class="progress-bar" aria-hidden="true">
+            <div class="progress-bar__fill" id="progressBarFill"></div>
+          </div>
+        </div>
+        <div class="layer-stack" id="layerStack">
+          <p class="panel-hint">Откройте JSON-файл гайда, чтобы увидеть шаги.</p>
+        </div>
+        <p class="panel-hint">Стрелки ↑ / ↓ переключают шаги. Галочки сохраняются в браузере.</p>
       </div>
 
       <div class="panel-section" id="sliceYSection">
-        <span class="panel-label">Срез этажа (высота Y)</span>
+        <span class="panel-label">Срез плана (высота Y)</span>
         <label class="toggle-row">
-          <span>Автоплан (пол + стены)</span>
+          <span>Автоплан (весь шаг)</span>
           <input type="checkbox" id="sliceYAutoToggle" checked />
         </label>
         <div class="range-row">
@@ -75,12 +91,12 @@
             <span>Уровень среза</span>
             <span id="sliceYVal">План</span>
           </div>
-          <input type="range" id="sliceYRange" min="0" max="6" value="1" disabled />
+          <input type="range" id="sliceYRange" min="0" max="0" value="0" disabled />
         </div>
       </div>
 
       <div class="panel-section">
-        <span class="panel-label">Калька низа (Onion Skin)</span>
+        <span class="panel-label">Подложка (предыдущие шаги)</span>
         <label class="toggle-row">
           <span>Показывать подложку</span>
           <input type="checkbox" id="onionToggle" checked />
@@ -93,7 +109,7 @@
           <input type="range" id="onionOpacity" min="5" max="80" value="30" />
         </div>
         <label class="range-row">
-          <span>Опорный слой</span>
+          <span>Опорный шаг</span>
           <select id="onionRefSelect" class="cad-select"></select>
         </label>
       </div>
@@ -113,7 +129,7 @@
           <input type="checkbox" id="showMajorToggle" checked />
         </label>
         <label class="toggle-row">
-          <span>Линейка X / Z</span>
+          <span>Линейка X / Z / Y</span>
           <input type="checkbox" id="showRulersToggle" checked />
         </label>
         <label class="toggle-row">
@@ -130,89 +146,175 @@
         <span class="panel-label">Текстуры Minecraft</span>
         <p class="panel-hint" id="texPackStatus">Источник: Ваниль (онлайн)</p>
         <input type="file" id="texPackInput" accept=".zip,application/zip,application/x-zip-compressed" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
-        <label for="texPackInput" class="tb-btn" id="loadTexPackBtn" style="width:100%;display:inline-flex;align-items:center;justify-content:center;">Загрузить пак .zip</label>
+        <label for="texPackInput" class="tb-btn" id="loadTexPackBtn" style="width:100%;">Загрузить пак .zip</label>
         <button type="button" class="clear-hl-btn" id="resetTexPackBtn" hidden>Вернуть ваниль</button>
       </div>
     </aside>
 
-    <!-- Центральный холст -->
-    <main class="cad-stage" id="cadStage">
-      <div class="canvas-tools" role="toolbar" aria-label="Инструменты холста">
-        <button type="button" class="ct-btn" id="zoomOutBtn" title="Отдалить">−</button>
-        <span class="ct-zoom" id="zoomPct">100%</span>
-        <button type="button" class="ct-btn" id="zoomInBtn" title="Приблизить">+</button>
-        <span class="ct-sep"></span>
-        <button type="button" class="ct-btn" id="fitBtn" title="Вписать в экран (F)">Вписать</button>
-        <button type="button" class="ct-btn" id="rulerBtn" title="Линейка (R)">Линейка (R)</button>
-      </div>
-
-      <canvas id="cadCanvas" class="cad-canvas"></canvas>
-      <div id="cad3dContainer" hidden></div>
-
-      <div class="cad-toast" id="cadToast" hidden></div>
-
-      <div class="drop-overlay" id="dropOverlay" hidden>
-        <strong>Отпустите JSON или ZIP</strong>
-        <span>.json откроет чертёж · .zip подключит ресурспак Minecraft</span>
-      </div>
-
-      <div class="canvas-hud">
-        <div class="hud-group">
-          <span class="hud-val" id="hudCoords">X:--  Z:--</span>
-          <span class="hud-block" id="hudBlock">—</span>
+    <!-- Центральная колонка: карточка активного шага + 2D-холст -->
+    <div class="cad-main-col">
+      <section class="step-guide-bar" id="stepGuideBar" hidden aria-label="Инструкция активного шага">
+        <div class="step-guide-head">
+          <div class="step-guide-title-wrap">
+            <span class="step-cat-badge" id="stepCatBadge">Шаг</span>
+            <h2 class="step-guide-title" id="stepGuideTitle">—</h2>
+            <span class="step-guide-y" id="stepGuideY"></span>
+          </div>
+          <div class="step-guide-nav">
+            <button type="button" class="ct-btn" id="prevStepBtn" title="Предыдущий шаг">←</button>
+            <button type="button" class="ct-btn" id="nextStepBtn" title="Следующий шаг">→</button>
+            <button type="button" class="ct-btn" id="toggleStepDoneBtn">✓ Готово</button>
+            <button type="button" class="ct-btn" id="collapseStepBarBtn" title="Свернуть/развернуть инструкцию">Скрыть</button>
+          </div>
         </div>
-        <div class="hud-group">
-          <span class="hud-hint">F — вписать · R — линейка · .json / .zip</span>
-          <span id="hudLayer">—</span>
-          <span class="hud-val" id="hudZoom">100%</span>
-        </div>
-      </div>
-    </main>
 
-    <!-- Правая панель: Смета и Инфо -->
-    <aside class="cad-panel cad-panel--right" id="rightPanel" aria-label="Инспектор чертежа">
+        <div class="step-guide-body" id="stepGuideBody">
+          <div class="step-guide-text">
+            <p class="step-guide-desc" id="stepGuideDesc"></p>
+            <div class="step-checklist" id="stepChecklist"></div>
+          </div>
+          <div class="step-images-strip" id="stepImagesStrip" hidden></div>
+        </div>
+
+        <div class="step-guide-foot">
+          <div class="step-scope-switch" role="group" aria-label="Показ шагов на холсте">
+            <button type="button" class="scope-pill" data-display-scope="step">Только шаг</button>
+            <button type="button" class="scope-pill is-active" data-display-scope="cumulative">До шага</button>
+            <button type="button" class="scope-pill" data-display-scope="all">Весь проект</button>
+          </div>
+          <span class="panel-hint" id="stepMetaHint"></span>
+        </div>
+      </section>
+
+      <main class="cad-stage" id="cadStage">
+        <div class="canvas-tools" role="toolbar" aria-label="Инструменты холста">
+          <button type="button" class="ct-btn" id="zoomOutBtn" title="Отдалить">−</button>
+          <span class="ct-zoom" id="zoomPct">100%</span>
+          <button type="button" class="ct-btn" id="zoomInBtn" title="Приблизить">+</button>
+          <span class="ct-sep"></span>
+          <button type="button" class="ct-btn" id="fitBtn" title="Вписать в экран (F)">Вписать</button>
+          <button type="button" class="ct-btn" id="rulerBtn" title="Линейка (R)">Линейка</button>
+        </div>
+
+        <!-- Переключатель ортогональных 2D-видов -->
+        <div class="views-bar" id="viewsBar" hidden role="toolbar" aria-label="2D-виды проекта">
+          <div class="view-dir-group" role="group" aria-label="Направление вида">
+            <button type="button" class="ct-btn is-active" data-ortho-dir="top">Сверху</button>
+            <button type="button" class="ct-btn" data-ortho-dir="front">Спереди</button>
+            <button type="button" class="ct-btn" data-ortho-dir="back">Сзади</button>
+            <button type="button" class="ct-btn" data-ortho-dir="left">Слева</button>
+            <button type="button" class="ct-btn" data-ortho-dir="right">Справа</button>
+          </div>
+          <span class="ct-sep"></span>
+          <div class="view-dir-group" role="group" aria-label="Стиль вида">
+            <button type="button" class="ct-btn is-active" data-ortho-style="blocks">Текстуры</button>
+            <button type="button" class="ct-btn" data-ortho-style="blueprint">Схема</button>
+          </div>
+          <span class="ct-sep"></span>
+          <label class="slice-cut-ctrl">
+            <input type="checkbox" id="orthoCutToggle" />
+            <span>Разрез</span>
+            <input type="range" id="orthoCutRange" min="0" max="0" value="0" disabled />
+            <span id="orthoCutVal">—</span>
+          </label>
+        </div>
+
+        <canvas id="cadCanvas" class="cad-canvas"></canvas>
+
+        <!-- Пустое состояние при чистом каталоге -->
+        <div class="stage-empty" id="stageEmpty" hidden>
+          <div class="stage-empty__card">
+            <div class="mono-label">// NESTEYS BUILD CAD · 2D GUIDE v3.0</div>
+            <h2>В каталоге пока нет проектов</h2>
+            <p>
+              Старые чертежи и 3D-движок удалены. Откройте свой JSON-файл гайда (или старый JSON со слоями),
+              либо перетащите <code>.json</code> / ресурспак <code>.zip</code> прямо сюда.
+            </p>
+            <div class="stage-empty__actions">
+              <button type="button" class="btn btn--small btn--primary" id="emptyOpenJsonBtn">Открыть JSON-файл</button>
+              <button type="button" class="btn btn--small btn--ghost" id="emptyLoadSampleBtn">Проверить формат (2 шага)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cad-toast" id="cadToast" hidden></div>
+
+        <div class="drop-overlay" id="dropOverlay" hidden>
+          <strong>Отпустите JSON или ZIP</strong>
+          <span>.json откроет пошаговый гайд · .zip подключит ресурспак Minecraft</span>
+        </div>
+
+        <div class="canvas-hud">
+          <div class="hud-group">
+            <span class="hud-val" id="hudCoords">X:--  Z:--</span>
+            <span class="hud-block" id="hudBlock">—</span>
+          </div>
+          <div class="hud-group">
+            <span class="hud-hint">F — вписать · R — линейка · .json / .zip</span>
+            <span id="hudLayer">—</span>
+            <span class="hud-val" id="hudZoom">100%</span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Правая панель: Инспектор («Блоки» и «Инфо») -->
+    <aside class="cad-panel cad-panel--right" id="rightPanel" aria-label="Инспектор проекта">
       <div class="panel-head">
         <span>// Инспектор</span>
         <button type="button" class="panel-close-btn" data-close-drawer aria-label="Закрыть панель">×</button>
       </div>
 
       <div class="inspector-tabs" role="tablist">
-        <button type="button" class="itab-btn is-active" data-itab="bom" role="tab">Смета</button>
+        <button type="button" class="itab-btn is-active" data-itab="bom" role="tab">Блоки</button>
         <button type="button" class="itab-btn" data-itab="info" role="tab">Инфо</button>
       </div>
 
-      <!-- Вкладка «Смета» -->
       <div class="itab-pane" id="bomPane">
         <div class="bom-scope" role="group" aria-label="Масштаб подсчёта">
-          <button type="button" class="bom-scope-btn" data-bom-scope="slice">Срез (1)</button>
-          <button type="button" class="bom-scope-btn is-active" data-bom-scope="floor">Этаж</button>
-          <button type="button" class="bom-scope-btn" data-bom-scope="building">Здание</button>
+          <button type="button" class="bom-scope-btn is-active" data-bom-scope="step">Этот шаг</button>
+          <button type="button" class="bom-scope-btn" data-bom-scope="cumulative">До шага</button>
+          <button type="button" class="bom-scope-btn" data-bom-scope="all">Весь проект</button>
         </div>
 
         <div class="bom-summary">
-          <span>Всего: <strong id="bomTotal">0 шт.</strong></span>
+          <span>Поставить: <strong id="bomTotal">0 шт.</strong></span>
           <span id="bomStacks">0 шт.</span>
         </div>
 
         <button type="button" class="clear-hl-btn" id="clearHighlightBtn" hidden>Сбросить подсветку</button>
 
+        <div id="bomDigSection" hidden>
+          <div class="panel-label" style="margin-bottom:6px;color:var(--accent-dig);">// Выкопать / убрать</div>
+          <button type="button" class="bom-dig-row" id="bomDigRow">
+            <span class="bom-dig-swatch"></span>
+            <span class="bom-info">
+              <span class="bom-name">Выемка грунта / расчистка</span>
+              <span class="bom-id">action: dig</span>
+            </span>
+            <span class="bom-qty" style="color:var(--accent-dig);">
+              <span id="bomDigQty">0</span>
+              <span class="bom-stacks" id="bomDigStacks">0 шт.</span>
+            </span>
+          </button>
+        </div>
+
         <div class="bom-list" id="bomList"></div>
 
         <button type="button" class="tb-btn" id="copyBomBtn" style="width:100%;">Копировать смету</button>
-        <p class="panel-hint">Нажмите на любой материал, чтобы подсветить его на чертеже.</p>
+        <p class="panel-hint">Нажмите на материал или выемку, чтобы подсветить их на чертеже.</p>
       </div>
 
-      <!-- Вкладка «Инфо и референсы» -->
       <div class="itab-pane" id="infoPane" hidden></div>
     </aside>
   </div>
 
-  <!-- Модальное окно экспорта PNG для YouTube -->
+  <!-- Модальное окно экспорта PNG -->
   <div class="cad-modal" id="exportModal" hidden role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
     <div class="cad-modal__backdrop" id="exportModalBackdrop"></div>
     <div class="cad-modal__dialog">
       <div class="cad-modal__header">
-        <h3 id="exportModalTitle">Экспорт PNG для YouTube</h3>
+        <h3 id="exportModalTitle">Экспорт PNG</h3>
         <button type="button" class="modal-close" id="exportModalClose" aria-label="Закрыть">×</button>
       </div>
       <div class="modal-body">
@@ -249,20 +351,20 @@
               <input type="checkbox" id="expLegend" checked />
             </label>
             <label class="toggle-row">
-              <span>Калька низа (Onion Skin)</span>
+              <span>Подложка (предыдущий шаг)</span>
               <input type="checkbox" id="expOnion" checked />
             </label>
           </div>
 
           <button type="button" class="btn btn--primary" id="exportDownloadBtn" style="width:100%;">Скачать PNG</button>
-          <p class="panel-hint">Рендерится текущий активный слой и выбранный режим («Чертёж» или «Блоки»).</p>
+          <p class="panel-hint">Экспортируется текущий шаг, активная тема (светлая/тёмная) и выбранный режим («Чертёж», «Блоки» или активный 2D-вид).</p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Лайтбокс референсов -->
-  <div class="ref-lightbox" id="refLightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр референса">
+  <!-- Лайтбокс для фото шагов и референсов -->
+  <div class="ref-lightbox" id="refLightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр фото">
     <div class="ref-lightbox__inner">
       <img src="" alt="" class="ref-lightbox__img" id="refLightboxImg" />
       <div class="ref-lightbox__bar">
@@ -275,10 +377,9 @@
     </div>
   </div>
 
-  <script src="js/textures.js?v=5"></script>
-  <script src="js/importers/json.js?v=5"></script>
-  <script src="js/furniture2d.js?v=5"></script>
-  <script src="js/cad.js?v=5"></script>
+  <script src="js/textures.js?v=6"></script>
+  <script src="js/importers/json.js?v=6"></script>
+  <script src="js/furniture2d.js?v=6"></script>
+  <script src="js/cad.js?v=6"></script>
 </body>
 </html>
-<!-- === КОНЕЦ ФАЙЛА cad.html === -->
