@@ -1,4 +1,20 @@
 {
   "schemaVersion": "3.0",
-  "blueprints": []
+  "blueprints": [
+    {
+      "id": "series-1-464-s1",
+      "title": "Серия 1-464 · 1 подъезд (Основание)",
+      "sections": ["chertoga", "general"],
+      "category": "Панельный дом",
+      "district": "Жилой квартал",
+      "date": "2026-12-23",
+      "dimensions": { "x": 28, "z": 21 },
+      "stepsCount": 2,
+      "preview": "",
+      "videoUrl": "",
+      "description": "Первый подъезд (секция 1-1-1-2) панельной пятиэтажки серии 1-464 в масштабе по окнам: разметка и цокольное основание 28×21 с выбором материала.",
+      "tags": ["1-464", "хрущёвка", "панелька", "подъезд"],
+      "file": "data/blueprints/series-1-464-s1.json"
+    }
+  ]
 }
