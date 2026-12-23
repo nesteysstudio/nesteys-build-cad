@@ -1,7 +1,7 @@
 /* ==========================================================================
    Nesteys Build CAD — Стили каталогов («Чертога» и «Чертежи»)
    ========================================================================== */
- 
+
 body.modal-open {
   overflow: hidden;
 }
@@ -37,7 +37,7 @@ body.modal-open {
 
 .catalog-lead {
   margin: 0;
-  color: var(--line-muted);
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -47,7 +47,7 @@ body.modal-open {
   padding: 14px 20px;
   background: var(--bg-panel);
   border: 1px solid var(--grid-major);
-  border-left: 4px solid var(--accent-yellow);
+  border-left: 4px solid var(--accent-yellow-fill);
 }
 
 .catalog-stats--crimson {
@@ -71,7 +71,7 @@ body.modal-open {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--line-muted);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -90,7 +90,7 @@ body.modal-open {
   padding: 8px 14px;
   background: transparent;
   border: 1px solid transparent;
-  color: var(--line-muted);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
@@ -101,14 +101,14 @@ body.modal-open {
 }
 
 .scope-tab:hover {
-  color: var(--line-white);
+  color: var(--text-main);
   border-color: var(--grid-major);
 }
 
 .scope-tab.is-active {
-  background: var(--accent-yellow);
-  color: #1A1D24;
-  border-color: var(--accent-yellow);
+  background: var(--accent-yellow-fill);
+  color: var(--accent-yellow-ink);
+  border-color: var(--accent-yellow-fill);
 }
 
 /* Панель поиска и фильтров */
@@ -136,7 +136,7 @@ body.modal-open {
   padding: 8px 12px;
   background: var(--bg-main);
   border: 1px solid var(--grid-major);
-  color: var(--line-white);
+  color: var(--text-main);
   font-family: var(--font-mono);
   font-size: 13px;
   outline: none;
@@ -144,7 +144,7 @@ body.modal-open {
 }
 
 .filter-input::placeholder {
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .filter-input:focus,
@@ -161,7 +161,7 @@ body.modal-open {
   background: var(--bg-main);
   border: 1px solid var(--grid-major);
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
@@ -177,7 +177,7 @@ body.modal-open {
 
 .filter-toggle:has(input:checked) {
   border-color: var(--accent-crimson);
-  color: var(--line-white);
+  color: var(--text-main);
 }
 
 .chips-row {
@@ -191,7 +191,7 @@ body.modal-open {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--line-muted);
+  color: var(--text-muted);
   margin-right: 4px;
 }
 
@@ -199,7 +199,7 @@ body.modal-open {
   padding: 6px 12px;
   background: var(--bg-main);
   border: 1px solid var(--grid-major);
-  color: var(--line-muted);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   cursor: pointer;
@@ -207,14 +207,14 @@ body.modal-open {
 }
 
 .chip-btn:hover {
-  border-color: var(--line-white);
-  color: var(--line-white);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .chip-btn.is-active {
-  background: rgba(255, 196, 0, 0.12);
+  background: var(--accent-yellow-soft);
   border-color: var(--accent-yellow);
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   font-weight: 700;
 }
 
@@ -227,22 +227,23 @@ body.modal-open {
   gap: 12px;
   margin-bottom: 18px;
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .reset-link {
   padding: 0;
   background: none;
   border: none;
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   font-family: var(--font-mono);
   font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
 }
 
 .reset-link:hover {
-  color: #ffd33d;
+  color: var(--text-main);
 }
 
 /* Дополнения к карточкам из style.css */
@@ -252,8 +253,9 @@ body.modal-open {
   border-left: none;
   border-right: none;
   width: 100%;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
   cursor: pointer;
-  display: block;
   text-align: left;
 }
 
@@ -267,17 +269,17 @@ body.modal-open {
 
 .bp-card__district {
   font-size: 11px;
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   letter-spacing: 0.04em;
 }
 
 .bp-card__desc {
   margin: 0;
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
-/* Пустой результат */
+/* Пустой результат / пустой раздел */
 .empty-state {
   padding: 40px 24px;
   text-align: center;
@@ -294,12 +296,20 @@ body.modal-open {
 }
 
 .empty-state p {
-  margin: 0 0 18px;
-  color: var(--line-muted);
+  margin: 0 auto 18px;
+  color: var(--text-muted);
+  max-width: 560px;
+}
+
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
 
 /* --------------------------------------------------------------------------
-   Модальное окно карточки чертежа (слои, видео, референсы)
+   Модальное окно карточки чертежа (шаги, видео, референсы)
    -------------------------------------------------------------------------- */
 .bp-modal[hidden],
 .ref-lightbox[hidden] {
@@ -319,7 +329,7 @@ body.modal-open {
 .bp-modal__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(10, 12, 16, 0.84);
+  background: var(--bg-backdrop);
   backdrop-filter: blur(4px);
 }
 
@@ -330,8 +340,8 @@ body.modal-open {
   max-height: 90vh;
   overflow-y: auto;
   background: var(--bg-main);
-  border: 2px solid var(--line-white);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow-modal);
 }
 
 .bp-modal__header {
@@ -364,7 +374,7 @@ body.modal-open {
   justify-content: center;
   background: var(--bg-main);
   border: 1px solid var(--grid-major);
-  color: var(--line-white);
+  color: var(--text-main);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
@@ -406,7 +416,7 @@ body.modal-open {
   display: block;
   font-size: 10px;
   text-transform: uppercase;
-  color: var(--line-muted);
+  color: var(--text-muted);
   margin-bottom: 2px;
 }
 
@@ -428,14 +438,14 @@ body.modal-open {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
 }
 
 .modal-note {
   margin: 0;
   padding: 10px 12px;
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
   background: var(--bg-panel);
   border-left: 3px solid var(--grid-major);
 }
@@ -458,7 +468,7 @@ body.modal-open {
 }
 
 .layer-row__meta {
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   white-space: nowrap;
 }
 
@@ -476,6 +486,8 @@ body.modal-open {
 }
 
 .ref-card__imgbtn {
+  display: block;
+  width: 100%;
   padding: 0;
   border: none;
   background: transparent;
@@ -499,7 +511,7 @@ body.modal-open {
 }
 
 .ref-card__src {
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   white-space: nowrap;
   font-size: 11px;
 }
@@ -513,7 +525,7 @@ body.modal-open {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(8, 10, 14, 0.94);
+  background: var(--bg-lightbox);
 }
 
 .ref-lightbox__inner {
@@ -530,7 +542,7 @@ body.modal-open {
   width: auto;
   max-width: 100%;
   margin: 0 auto;
-  border: 1px solid var(--grid-major);
+  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .ref-lightbox__bar {
@@ -539,7 +551,11 @@ body.modal-open {
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
-  color: var(--line-white);
+  color: #FFFFFF;
+}
+
+.ref-lightbox__bar .text-link {
+  color: #FFC400;
 }
 
 /* --------------------------------------------------------------------------
@@ -567,10 +583,7 @@ body.modal-open {
     padding: 12px 14px;
   }
 
-  .filter-row {
-    grid-template-columns: 1fr;
-  }
-
+  .filter-row,
   .refs-grid {
     grid-template-columns: 1fr;
   }
