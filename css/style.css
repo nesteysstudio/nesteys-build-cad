@@ -1,25 +1,102 @@
 /* ==========================================================================
-   Nesteys Build CAD — Фирменная система стилей
+   Nesteys Build CAD — Система стилей (Светлая тема по умолчанию + Тёмная)
    ========================================================================== */
 
-:root {
-  --bg-main: #1A1D24;
-  --bg-panel: #15181F;
-  --bg-card: #1F232C;
-  --grid-minor: #262B36;
-  --grid-major: #3A4252;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  --line-white: #FFFFFF;
-  --line-muted: #94A3B8;
-  --accent-yellow: #FFC400;
-  --accent-crimson: #EE225A;
+  --bg-main: #FFFFFF;
+  --bg-canvas: #F8FAFC;
+  --bg-panel: #F3F5F9;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #ECEFF5;
+  --bg-header: rgba(255, 255, 255, 0.94);
+  --bg-overlay: rgba(248, 250, 252, 0.94);
+  --bg-backdrop: rgba(15, 23, 42, 0.45);
+  --bg-lightbox: rgba(15, 23, 42, 0.9);
+  --checker-a: #E2E8F0;
+  --checker-b: #F1F5F9;
+
+  --grid-minor: #E5E9F0;
+  --grid-major: #C7D0DE;
+  --border-strong: #141820;
+
+  --text-main: #141820;
+  --text-muted: #526074;
+  --text-invert: #FFFFFF;
+
+  /* Для обратной совместимости с именами из прошлых версий */
+  --line-white: #141820;
+  --line-muted: #526074;
+
+  --accent-yellow: #E6A800;
+  --accent-yellow-fill: #FFC400;
+  --accent-yellow-hover: #F5B800;
+  --accent-yellow-soft: rgba(255, 196, 0, 0.16);
+  --accent-yellow-text: #8A6200;
+  --accent-yellow-ink: #141820;
+
+  --accent-crimson: #D41C4E;
+  --accent-crimson-soft: rgba(212, 28, 78, 0.1);
+  --accent-dig: #C2410C;
+  --accent-dig-soft: rgba(234, 88, 12, 0.12);
+  --accent-ok: #15803D;
+  --accent-ok-soft: rgba(22, 163, 74, 0.12);
+
+  --badge-bg: rgba(255, 255, 255, 0.94);
+  --shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.22);
 
   --font-display: 'Montserrat', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', Consolas, Monaco, monospace;
 
-  --cell-size: 20px;        /* 1 клетка сетки */
-  --major-step: 100px;      /* Направляющие каждые 5 клеток */
+  --cell-size: 20px;
+  --major-step: 100px;
   --container-w: 1200px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-main: #1A1D24;
+  --bg-canvas: #161920;
+  --bg-panel: #15181F;
+  --bg-card: #1F232C;
+  --bg-elevated: #232833;
+  --bg-header: rgba(26, 29, 36, 0.92);
+  --bg-overlay: rgba(21, 24, 31, 0.94);
+  --bg-backdrop: rgba(8, 10, 14, 0.78);
+  --bg-lightbox: rgba(8, 10, 14, 0.94);
+  --checker-a: #1B2029;
+  --checker-b: #12151B;
+
+  --grid-minor: #262B36;
+  --grid-major: #3A4252;
+  --border-strong: #FFFFFF;
+
+  --text-main: #FFFFFF;
+  --text-muted: #94A3B8;
+  --text-invert: #141820;
+
+  --line-white: #FFFFFF;
+  --line-muted: #94A3B8;
+
+  --accent-yellow: #FFC400;
+  --accent-yellow-fill: #FFC400;
+  --accent-yellow-hover: #FFD33D;
+  --accent-yellow-soft: rgba(255, 196, 0, 0.12);
+  --accent-yellow-text: #FFC400;
+  --accent-yellow-ink: #1A1D24;
+
+  --accent-crimson: #EE225A;
+  --accent-crimson-soft: rgba(238, 34, 90, 0.14);
+  --accent-dig: #FB923C;
+  --accent-dig-soft: rgba(251, 146, 60, 0.14);
+  --accent-ok: #4ADE80;
+  --accent-ok-soft: rgba(74, 222, 128, 0.14);
+
+  --badge-bg: rgba(21, 24, 31, 0.9);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.7);
 }
 
 *, *::before, *::after {
@@ -34,13 +111,13 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--bg-main);
-  color: var(--line-white);
+  color: var(--text-main);
   font-family: var(--font-mono);
   font-size: 14px;
   line-height: 1.55;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* Фирменный матовый графитовый фон с сеткой 1:1 и направляющими каждые 5 блоков */
 .cad-bg {
   background-color: var(--bg-main);
   background-image:
@@ -67,10 +144,11 @@ a {
 }
 
 code {
-  color: var(--accent-yellow);
-  background: rgba(255, 196, 0, 0.08);
-  padding: 2px 6px;
-  border: 1px solid rgba(255, 196, 0, 0.25);
+  color: var(--accent-yellow-text);
+  background: var(--accent-yellow-soft);
+  padding: 1px 6px;
+  border: 1px solid rgba(230, 168, 0, 0.35);
+  font-size: 0.92em;
 }
 
 .container {
@@ -80,17 +158,18 @@ code {
   padding: 0 20px;
 }
 
-.text-yellow { color: var(--accent-yellow); }
+.text-yellow { color: var(--accent-yellow-text); }
+[data-theme="dark"] .text-yellow { color: var(--accent-yellow); }
 .text-crimson { color: var(--accent-crimson); }
 
 /* --------------------------------------------------------------------------
-   Шапка и фирменная скошенная плашка «NESTEYS BUILD»
+   Шапка и плашка «NESTEYS BUILD»
    -------------------------------------------------------------------------- */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(26, 29, 36, 0.92);
+  background: var(--bg-header);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--grid-major);
 }
@@ -100,17 +179,16 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
-/* Скошенная плашка: наклон 3.5°, диагональный срез, контурный текст */
 .brand-badge {
   display: inline-flex;
   align-items: center;
   padding: 8px 20px 8px 18px;
   background: var(--bg-panel);
-  border: 2px solid var(--line-white);
-  border-left: 6px solid var(--accent-yellow);
+  border: 2px solid var(--border-strong);
+  border-left: 6px solid var(--accent-yellow-fill);
   transform: rotate(-3.5deg) skewX(-12deg);
   transition: transform 0.2s ease, border-color 0.2s ease;
   flex-shrink: 0;
@@ -118,7 +196,7 @@ code {
 
 .brand-badge:hover {
   transform: rotate(-3.5deg) skewX(-12deg) translateY(-2px);
-  border-color: var(--accent-yellow);
+  border-color: var(--accent-yellow-fill);
 }
 
 .brand-badge__text {
@@ -130,15 +208,20 @@ code {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: transparent;
-  -webkit-text-stroke: 1.4px var(--line-white);
+  -webkit-text-stroke: 1.4px var(--border-strong);
   white-space: nowrap;
 }
 
-/* Фоллбэк для браузеров без поддержки text-stroke */
-@supports not (-webkit-text-stroke: 1px #fff) {
+@supports not (-webkit-text-stroke: 1px #000) {
   .brand-badge__text {
-    color: var(--line-white);
+    color: var(--border-strong);
   }
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .main-nav {
@@ -153,41 +236,73 @@ code {
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--line-muted);
+  color: var(--text-muted);
   border: 1px solid transparent;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
 }
 
 .nav-link:hover {
-  color: var(--line-white);
+  color: var(--text-main);
   border-color: var(--grid-major);
 }
 
 .nav-link.is-active {
-  color: var(--line-white);
-  border-color: var(--line-white);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  border-color: var(--border-strong);
+  background: var(--bg-panel);
+  font-weight: 700;
 }
 
 .nav-link--accent {
-  color: #1A1D24;
-  background: var(--accent-yellow);
-  border-color: var(--accent-yellow);
+  color: var(--accent-yellow-ink);
+  background: var(--accent-yellow-fill);
+  border-color: var(--accent-yellow-fill);
   font-weight: 700;
 }
 
 .nav-link--accent:hover {
-  color: #1A1D24;
-  background: #ffd33d;
-  border-color: #ffd33d;
+  color: var(--accent-yellow-ink);
+  background: var(--accent-yellow-hover);
+  border-color: var(--accent-yellow-hover);
+}
+
+/* Кнопка переключения темы */
+.theme-toggle {
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--grid-major);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--border-strong);
+}
+
+.theme-toggle__icon {
+  font-size: 14px;
+  line-height: 1;
 }
 
 .burger-btn {
   display: none;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   padding: 10px;
-  background: transparent;
+  background: var(--bg-panel);
   border: 1px solid var(--grid-major);
   cursor: pointer;
   flex-direction: column;
@@ -198,7 +313,7 @@ code {
   display: block;
   width: 100%;
   height: 2px;
-  background: var(--line-white);
+  background: var(--text-main);
 }
 
 /* --------------------------------------------------------------------------
@@ -208,6 +323,7 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 12px 20px;
   font-family: var(--font-mono);
   font-size: 13px;
@@ -224,25 +340,25 @@ code {
 }
 
 .btn--primary {
-  background: var(--accent-yellow);
-  color: #1A1D24;
-  border-color: var(--accent-yellow);
+  background: var(--accent-yellow-fill);
+  color: var(--accent-yellow-ink);
+  border-color: var(--accent-yellow-fill);
 }
 
 .btn--primary:hover {
-  background: #ffd33d;
-  border-color: #ffd33d;
+  background: var(--accent-yellow-hover);
+  border-color: var(--accent-yellow-hover);
 }
 
 .btn--ghost {
   background: var(--bg-panel);
-  color: var(--line-white);
-  border-color: var(--line-white);
+  color: var(--text-main);
+  border-color: var(--border-strong);
 }
 
 .btn--ghost:hover {
   border-color: var(--accent-yellow);
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
 }
 
 .btn--small {
@@ -258,11 +374,11 @@ code {
 
 .btn--crimson:hover {
   background: var(--accent-crimson);
-  color: var(--line-white);
+  color: #FFFFFF;
 }
 
 /* --------------------------------------------------------------------------
-   Hero-блок
+   Hero-блок и чертёжная заглушка вместо hero-chertoga.jpg
    -------------------------------------------------------------------------- */
 .hero {
   padding: 56px 0 40px;
@@ -283,7 +399,7 @@ code {
   padding: 6px 12px;
   font-size: 11px;
   letter-spacing: 0.08em;
-  color: var(--line-muted);
+  color: var(--text-muted);
   background: var(--bg-panel);
   border: 1px solid var(--grid-major);
 }
@@ -294,21 +410,21 @@ code {
   border-radius: 50%;
 }
 
-.dot--yellow { background: var(--accent-yellow); }
+.dot--yellow { background: var(--accent-yellow-fill); }
 
 .hero-title {
   margin: 0 0 18px;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(32px, 4.4vw, 52px);
-  line-height: 1.05;
+  font-size: clamp(30px, 4.2vw, 50px);
+  line-height: 1.06;
   letter-spacing: -0.02em;
   text-transform: uppercase;
 }
 
 .hero-lead {
   margin: 0 0 28px;
-  color: var(--line-muted);
+  color: var(--text-muted);
   max-width: 560px;
   font-size: 14px;
 }
@@ -345,10 +461,9 @@ code {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
-/* Чертёжная рамка превью */
 .blueprint-frame {
   position: relative;
   padding: 12px;
@@ -360,7 +475,7 @@ code {
   position: absolute;
   width: 14px;
   height: 14px;
-  border-color: var(--line-white);
+  border-color: var(--border-strong);
   border-style: solid;
   pointer-events: none;
 }
@@ -375,7 +490,7 @@ code {
   justify-content: space-between;
   font-size: 11px;
   letter-spacing: 0.08em;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .frame-meta--top { margin-bottom: 8px; }
@@ -386,6 +501,50 @@ code {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border: 1px solid var(--grid-major);
+}
+
+.hero-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+  border: 1px dashed var(--grid-major);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-placeholder__svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  color: var(--text-muted);
+}
+
+.hero-placeholder__title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
+.hero-placeholder__sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 340px;
 }
 
 /* --------------------------------------------------------------------------
@@ -408,7 +567,7 @@ code {
 .mono-label {
   font-size: 11px;
   letter-spacing: 0.1em;
-  color: var(--line-muted);
+  color: var(--text-muted);
   margin-bottom: 4px;
 }
 
@@ -423,7 +582,8 @@ code {
 
 .text-link {
   font-size: 13px;
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -431,7 +591,6 @@ code {
   text-decoration: underline;
 }
 
-/* Карточки двух разделов («Чертога» и «Чертежи») */
 .split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -445,7 +604,7 @@ code {
   padding: 26px;
   background: var(--bg-panel);
   border: 1px solid var(--grid-major);
-  border-top: 4px solid var(--line-white);
+  border-top: 4px solid var(--border-strong);
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
@@ -453,12 +612,12 @@ code {
   transform: translateY(-3px);
 }
 
-.portal-card--yellow { border-top-color: var(--accent-yellow); }
+.portal-card--yellow { border-top-color: var(--accent-yellow-fill); }
 .portal-card--crimson { border-top-color: var(--accent-crimson); }
 
 .portal-card__code {
   font-size: 11px;
-  color: var(--line-muted);
+  color: var(--text-muted);
   letter-spacing: 0.1em;
 }
 
@@ -472,33 +631,52 @@ code {
 
 .portal-card__desc {
   margin: 0 0 8px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .portal-card__action {
   margin-top: auto;
   font-size: 13px;
   font-weight: 700;
-  color: var(--line-white);
+  color: var(--text-main);
 }
 
-.portal-card--yellow:hover .portal-card__action { color: var(--accent-yellow); }
+.portal-card--yellow:hover .portal-card__action { color: var(--accent-yellow-text); }
 .portal-card--crimson:hover .portal-card__action { color: var(--accent-crimson); }
 
-/* Уведомление при локальном открытии без сервера */
 .demo-notice {
   margin: 0 0 18px;
   padding: 10px 14px;
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
   background: var(--bg-panel);
-  border-left: 3px solid var(--accent-yellow);
-  border-top: 1px solid var(--grid-major);
-  border-right: 1px solid var(--grid-major);
-  border-bottom: 1px solid var(--grid-major);
+  border: 1px solid var(--grid-major);
+  border-left: 3px solid var(--accent-yellow-fill);
 }
 
-/* Сетка карточек чертежей */
+.empty-catalog-box {
+  padding: 36px 24px;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px dashed var(--grid-major);
+}
+
+.empty-catalog-box h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+
+.empty-catalog-box p {
+  margin: 0 auto 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+  max-width: 520px;
+}
+
+/* Сетка карточек */
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -514,7 +692,7 @@ code {
 }
 
 .bp-card:hover {
-  border-color: var(--line-white);
+  border-color: var(--border-strong);
   transform: translateY(-2px);
 }
 
@@ -524,12 +702,22 @@ code {
   background: var(--bg-panel);
   border-bottom: 1px solid var(--grid-major);
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .bp-card__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.bp-card__placeholder {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .bp-card__badges {
@@ -547,19 +735,24 @@ code {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  background: rgba(21, 24, 31, 0.9);
-  border: 1px solid var(--line-white);
-  color: var(--line-white);
+  background: var(--badge-bg);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
 }
 
 .badge--chertoga {
   border-color: var(--accent-yellow);
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
 }
 
 .badge--general {
-  border-color: var(--line-muted);
-  color: var(--line-muted);
+  border-color: var(--grid-major);
+  color: var(--text-muted);
+}
+
+.badge--progress {
+  border-color: var(--accent-ok);
+  color: var(--accent-ok);
 }
 
 .bp-card__body {
@@ -574,7 +767,7 @@ code {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .bp-card__title {
@@ -590,7 +783,7 @@ code {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 11px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .bp-card__tags span {
@@ -623,7 +816,7 @@ code {
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 28px;
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
   margin-bottom: 8px;
 }
 
@@ -637,13 +830,11 @@ code {
 
 .step-card p {
   margin: 0;
-  color: var(--line-muted);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
-/* --------------------------------------------------------------------------
-   Подвал
-   -------------------------------------------------------------------------- */
+/* Подвал */
 .site-footer {
   margin-top: 48px;
   border-top: 1px solid var(--grid-major);
@@ -673,7 +864,7 @@ code {
 
 .footer-sub {
   font-size: 12px;
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .footer-links {
@@ -683,16 +874,14 @@ code {
 }
 
 .footer-links a {
-  color: var(--line-muted);
+  color: var(--text-muted);
 }
 
 .footer-links a:hover {
-  color: var(--accent-yellow);
+  color: var(--accent-yellow-text);
 }
 
-/* --------------------------------------------------------------------------
-   Адаптив
-   -------------------------------------------------------------------------- */
+/* Адаптив */
 @media (max-width: 960px) {
   .hero-grid {
     grid-template-columns: 1fr;
@@ -704,9 +893,13 @@ code {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 780px) {
   .burger-btn {
     display: flex;
+  }
+
+  .theme-toggle__label {
+    display: none;
   }
 
   .main-nav {
