@@ -1,0 +1,180 @@
+{
+  "schemaVersion": "3.0",
+  "id": "series-1-464-s1",
+  "title": "Серия 1-464 · 1 подъезд (Основание)",
+  "sections": ["chertoga", "general"],
+  "category": "Панельный дом",
+  "district": "Жилой квартал",
+  "description": "Первый подъезд (секция 1-1-1-2) панельной пятиэтажки серии 1-464 в масштабе по окнам (28×21 бл.). Сейчас добавлены разметка и цокольное основание высотой 2 блока с двумя продухами и выбором материала.",
+  "tags": ["1-464", "хрущёвка", "панелька", "подъезд", "основание"],
+  "dimensions": { "x": 28, "z": 21 },
+  "axes": {
+    "x": [
+      { "pos": 0, "label": "1" },
+      { "pos": 6, "label": "2" },
+      { "pos": 11, "label": "3" },
+      { "pos": 16, "label": "4" },
+      { "pos": 21, "label": "5" },
+      { "pos": 27, "label": "6" }
+    ],
+    "z": [
+      { "pos": 0, "label": "В" },
+      { "pos": 10, "label": "Б" },
+      { "pos": 20, "label": "А" }
+    ]
+  },
+  "media": {
+    "videoUrl": "",
+    "references": []
+  },
+  "materials": [
+    {
+      "id": "foundation",
+      "label": "Основание и цоколь",
+      "default": "stone",
+      "options": [
+        {
+          "id": "stone",
+          "label": "Камень (оригинал)",
+          "preview": "minecraft:stone",
+          "palette": {
+            "F": { "block": "minecraft:stone", "label": "Камень (основание)" },
+            "FS": { "block": "minecraft:stone_slab", "label": "Каменная плита (продух)" }
+          }
+        },
+        {
+          "id": "stone_bricks",
+          "label": "Каменный кирпич",
+          "preview": "minecraft:stone_bricks",
+          "palette": {
+            "F": { "block": "minecraft:stone_bricks", "label": "Каменный кирпич (основание)" },
+            "FS": { "block": "minecraft:stone_brick_slab", "label": "Плита из кам. кирпича (продух)" }
+          }
+        },
+        {
+          "id": "cobblestone",
+          "label": "Булыжник",
+          "preview": "minecraft:cobblestone",
+          "palette": {
+            "F": { "block": "minecraft:cobblestone", "label": "Булыжник (основание)" },
+            "FS": { "block": "minecraft:cobblestone_slab", "label": "Булыжная плита (продух)" }
+          }
+        },
+        {
+          "id": "andesite",
+          "label": "Андезит",
+          "preview": "minecraft:andesite",
+          "palette": {
+            "F": { "block": "minecraft:andesite", "label": "Андезит (основание)" },
+            "FS": { "block": "minecraft:andesite_slab", "label": "Андезитовая плита (продух)" }
+          }
+        },
+        {
+          "id": "polished_andesite",
+          "label": "Полир. андезит",
+          "preview": "minecraft:polished_andesite",
+          "palette": {
+            "F": { "block": "minecraft:polished_andesite", "label": "Полир. андезит (основание)" },
+            "FS": { "block": "minecraft:polished_andesite_slab", "label": "Плита из полир. андезита (продух)" }
+          }
+        },
+        {
+          "id": "smooth_stone",
+          "label": "Гладкий камень",
+          "preview": "minecraft:smooth_stone",
+          "palette": {
+            "F": { "block": "minecraft:smooth_stone", "label": "Гладкий камень (основание)" },
+            "FS": { "block": "minecraft:smooth_stone_slab", "label": "Плита из гладк. камня (продух)" }
+          }
+        },
+        {
+          "id": "deepslate_bricks",
+          "label": "Глубинный кирпич",
+          "preview": "minecraft:deepslate_bricks",
+          "palette": {
+            "F": { "block": "minecraft:deepslate_bricks", "label": "Глубинный кирпич (основание)" },
+            "FS": { "block": "minecraft:deepslate_brick_slab", "label": "Плита из глубин. кирпича (продух)" }
+          }
+        },
+        {
+          "id": "gray_concrete",
+          "label": "Серый бетон",
+          "preview": "minecraft:gray_concrete",
+          "palette": {
+            "F": { "block": "minecraft:gray_concrete", "label": "Серый бетон (основание)" },
+            "FS": { "block": "minecraft:stone_slab", "label": "Каменная плита (продух)" }
+          }
+        }
+      ]
+    }
+  ],
+  "palette": {
+    "W": { "block": "minecraft:white_wool", "role": "markup", "label": "Белая шерсть (разметка)" },
+    "R": { "block": "minecraft:red_wool", "role": "markup", "label": "Красная шерсть (разметка)" },
+    "F": { "block": "minecraft:stone", "role": "wall", "label": "Камень (основание)" },
+    "FS": { "block": "minecraft:stone_slab", "role": "wall", "shape": "slab", "half": "top", "label": "Каменная плита (продух)" },
+    ".": { "block": "minecraft:air", "role": "air", "label": "Воздух" }
+  },
+  "steps": [
+    {
+      "id": "step-01-markup",
+      "title": "Разметка периметра 28×21",
+      "category": "markup",
+      "yRange": [0, 0],
+      "description": "Выложите внешний контур одного подъезда 28×21 блок чередующейся белой и красной шерстью для удобного счёта клеток.",
+      "checklist": [
+        "Подготовьте ровную площадку 28×21 блок.",
+        "Отметьте длинные стороны по 28 блоков и торцы по 21 блоку.",
+        "Проверьте оси пролётов: 5–4–4–4–5 блоков."
+      ],
+      "images": [],
+      "commands": [
+        { "note": "Контур разметки 28×21", "op": "alt_rect", "x1": 0, "z1": 0, "x2": 27, "z2": 20, "blocks": ["W", "R"], "step": 1, "y": 0 }
+      ]
+    },
+    {
+      "id": "step-02-foundation",
+      "title": "Цоколь и перегородки основания",
+      "category": "general",
+      "yRange": [0, 1],
+      "description": "Возведите основание (цоколь и несущие стены под 4 квартиры, лестничную клетку и 4 санузла) высотой 2 блока. На северном фасаде (Z=0) в нижнем ряду оставьте 2 продуха верхними плитами на X=3 и X=24. Материал цоколя можно поменять во вкладке «Дизайн» справа.",
+      "checklist": [
+        "Поднимите внешний периметр 28×21 высотой в 2 блока (Y: 0..+1).",
+        "Проведите центральную стену по оси Б (Z=10) с двумя проходами на X=12 и X=15.",
+        "Выложите 4 блока санузлов 4×4 и межкомнатные перегородки по осям X=6, 11, 16, 21.",
+        "В нижнем ряду северного фасада (Z=0) на X=3 и X=24 поставьте верхние плиты под продухи."
+      ],
+      "images": [],
+      "commands": [
+        { "note": "Внешний периметр основания 28×21", "op": "rect", "x1": 0, "z1": 0, "x2": 27, "z2": 20, "y1": 0, "y2": 1, "block": "F", "fill": false },
+        { "note": "Продольная стена по центру (ось Б, z=10)", "op": "wall", "x1": 1, "z1": 10, "x2": 26, "z2": 10, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Проёмы в центральной стене (z=10)", "op": "column", "points": [[12, 10], [15, 10]], "y1": 0, "y2": 1, "block": "." },
+        { "note": "Левая межкомнатная стена (верх, x=6)", "op": "wall", "x1": 6, "z1": 1, "x2": 6, "z2": 3, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Отрезок стены x=6 у оси Б (верх)", "op": "wall", "x1": 6, "z1": 8, "x2": 6, "z2": 9, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Стена лестничной клетки слева (x=11, верх)", "op": "wall", "x1": 11, "z1": 1, "x2": 11, "z2": 3, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Отрезок стены x=11 у оси Б", "op": "point", "x": 11, "z": 9, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Стена лестничной клетки справа (x=16, верх)", "op": "wall", "x1": 16, "z1": 1, "x2": 16, "z2": 3, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Отрезок стены x=16 у оси Б", "op": "point", "x": 16, "z": 9, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Правая межкомнатная стена (верх, x=21)", "op": "wall", "x1": 21, "z1": 1, "x2": 21, "z2": 2, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Отрезок стены x=21 у оси Б (верх)", "op": "wall", "x1": 21, "z1": 8, "x2": 21, "z2": 9, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Левый верхний санузел (x=8..11, z=4..7)", "op": "rect", "x1": 8, "z1": 4, "x2": 11, "z2": 7, "y1": 0, "y2": 1, "block": "F", "fill": false },
+        { "note": "Проём в левый верхний санузел", "op": "point", "x": 9, "z": 7, "y1": 0, "y2": 1, "block": "." },
+        { "note": "Правый верхний санузел (x=16..19, z=4..7)", "op": "rect", "x1": 16, "z1": 4, "x2": 19, "z2": 7, "y1": 0, "y2": 1, "block": "F", "fill": false },
+        { "note": "Проём в правый верхний санузел", "op": "point", "x": 17, "z": 7, "y1": 0, "y2": 1, "block": "." },
+        { "note": "Левая межкомнатная стена (низ, x=6)", "op": "wall", "x1": 6, "z1": 11, "x2": 6, "z2": 12, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Нижний отрезок стены x=6 (низ)", "op": "wall", "x1": 6, "z1": 17, "x2": 6, "z2": 19, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Центральная перегородка x=11 (низ)", "op": "wall", "x1": 11, "z1": 17, "x2": 11, "z2": 19, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Центральная перегородка x=16 (низ)", "op": "wall", "x1": 16, "z1": 17, "x2": 16, "z2": 19, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Правая межкомнатная стена (низ, x=21)", "op": "wall", "x1": 21, "z1": 11, "x2": 21, "z2": 12, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Нижний отрезок стены x=21 (низ)", "op": "wall", "x1": 21, "z1": 17, "x2": 21, "z2": 19, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Перегородка коридора (x=14, z=11..13)", "op": "wall", "x1": 14, "z1": 11, "x2": 14, "z2": 13, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Перемычка коридора (x=13..15, z=13)", "op": "wall", "x1": 13, "z1": 13, "x2": 15, "z2": 13, "y1": 0, "y2": 1, "block": "F" },
+        { "note": "Левый нижний санузел (x=8..11, z=13..16)", "op": "rect", "x1": 8, "z1": 13, "x2": 11, "z2": 16, "y1": 0, "y2": 1, "block": "F", "fill": false },
+        { "note": "Проём в левый нижний санузел", "op": "point", "x": 10, "z": 13, "y1": 0, "y2": 1, "block": "." },
+        { "note": "Правый нижний санузел (x=16..19, z=13..16)", "op": "rect", "x1": 16, "z1": 13, "x2": 19, "z2": 16, "y1": 0, "y2": 1, "block": "F", "fill": false },
+        { "note": "Проём в правый нижний санузел", "op": "point", "x": 17, "z": 13, "y1": 0, "y2": 1, "block": "." },
+        { "note": "Два продуха цоколя (верхние плиты на y=0)", "op": "column", "points": [[3, 0], [24, 0]], "y": 0, "block": "FS", "shape": "slab", "half": "top" }
+      ]
+    }
+  ]
+}
