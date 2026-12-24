@@ -1,11 +1,7 @@
 /* ==========================================================================
-   Nesteys Build CAD — Встроенный 3D WebGL воксельный движок (js/cad-3d.js) v3.3
+   Nesteys Build CAD — Встроенный 3D WebGL воксельный движок (js/cad-3d.js) v4.0
    Нулевые внешние зависимости (чистый WebGL 1.0).
-   Поддерживает: текстурный атлас из js/textures.js (ваниль + .zip паки +
-   вкладка «Дизайн»), кубы с отсечением скрытых граней и вершинным AO,
-   верхние/нижние плиты (продухи), ступеньки с поворотом, двери, соединённые
-   трубы/громоотводы, полупрозрачную выемку грунта, сетку земли Y=0,
-   послойный срез по Y, 3D-рейкаст при наведении и экспорт в PNG.
+   Фирменная тёмно-красная палитра (#0B0C10 + #E5192B / #FE0000).
    ========================================================================== */
 
 (function () {
@@ -158,13 +154,6 @@
     return fn ? fn(byte) : { shape: "auto", facing: "auto", half: "bottom" };
   }
 
-  function hexToRgb01(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
-    if (!m) return [0.55, 0.58, 0.63];
-    const n = parseInt(m[1], 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  }
-
   function isTranslucentBlock(entry) {
     if (!entry) return false;
     const id = String(entry.block || "").toLowerCase();
@@ -192,7 +181,7 @@
 
     let currentModel = null;
     let currentBuf = null;
-    let currentOpts = { maxYCut: null, showGround: true, showDig: true, highlightKey: null, isDark: false };
+    let currentOpts = { maxYCut: null, showGround: true, showDig: true, highlightKey: null, isDark: true };
     let atlasMap = new Map();
     let hoverHit = null;
     let callbacks = {};
@@ -355,7 +344,6 @@
     function pushQuad(arr, p0, p1, p2, p3, uv, s0, s1, s2, s3, tint) {
       const [tr, tg, tb, ta] = tint;
       const { u0, v0, u1, v1 } = uv;
-      // Переворот диагонали при асимметричном AO убирает артефакты затенения
       if (s0 + s2 > s1 + s3) {
         arr.push(
           p0[0], p0[1], p0[2], u0, v1, s0, tr, tg, tb, ta,
@@ -378,7 +366,6 @@
     }
 
     function pushBox(arr, x0, y0, z0, x1, y1, z1, uvTop, uvSide, uvBot, tint, mask = 63) {
-      // bit 0:+Y, 1:-Y, 2:+Z, 3:-Z, 4:+X, 5:-X (CCW снаружи!)
       const uTop = uvTop, uSide = uvSide, uBot = uvBot;
       if (mask & 1)  pushQuad(arr, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], uTop,  1.00, 1.00, 1.00, 1.00, tint);
       if (mask & 2)  pushQuad(arr, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], uBot,  0.58, 0.58, 0.58, 0.58, tint);
@@ -406,7 +393,6 @@
       const maxBy = Math.max(-1, Math.min(H - 1, maxCut - minY));
       const hlKey = currentOpts.highlightKey || null;
 
-      // Кэш непрозрачных полных кубов для мгновенного face culling + AO
       const solidCube = new Uint8Array(sliceLen * H);
       const isRodOrPipe = new Uint8Array(sliceLen * H);
       for (let by = 0; by <= maxBy; by++) {
@@ -456,7 +442,6 @@
             const vIdx = row + x;
             const kIdx = buf.voxels[vIdx];
 
-            // Полупрозрачная выемка грунта (Шаг 3)
             if (kIdx === 0) {
               if (currentOpts.showDig && buf.digFlags && buf.digFlags[vIdx] === 1) {
                 let dMask = 0;
@@ -486,8 +471,8 @@
 
             let tint = isTrans ? [1, 1, 1, 0.58] : [1, 1, 1, 1];
             if (hlKey) {
-              if (hlKey === pKey) tint = [1.18, 1.05, 0.42, isTrans ? 0.85 : 1];
-              else tint = [0.42, 0.44, 0.48, isTrans ? 0.22 : 1];
+              if (hlKey === pKey) tint = [1.32, 0.46, 0.50, isTrans ? 0.88 : 1];
+              else tint = [0.38, 0.40, 0.44, isTrans ? 0.22 : 1];
             }
 
             const { shape, facing, half } = resolveShape(entry, buf.meta[vIdx]);
@@ -507,7 +492,6 @@
                 if (!isSolidAt(x - 1, by, z) && !sameT(x - 1, by, z)) mask |= 32;
                 if (mask) pushBox(targetArr, x, wy, z, x + 1, wy + 1, z + 1, uvTop, uvSide, uvBot, tint, mask);
               } else {
-                // +Y (верх) с вершинным AO
                 if (!isSolidAt(x, by + 1, z)) {
                   const s0 = aoFactor(isSolidAt(x - 1, by + 1, z), isSolidAt(x, by + 1, z + 1), isSolidAt(x - 1, by + 1, z + 1));
                   const s1 = aoFactor(isSolidAt(x + 1, by + 1, z), isSolidAt(x, by + 1, z + 1), isSolidAt(x + 1, by + 1, z + 1));
@@ -515,11 +499,9 @@
                   const s3 = aoFactor(isSolidAt(x - 1, by + 1, z), isSolidAt(x, by + 1, z - 1), isSolidAt(x - 1, by + 1, z - 1));
                   pushQuad(targetArr, [x, wy + 1, z + 1], [x + 1, wy + 1, z + 1], [x + 1, wy + 1, z], [x, wy + 1, z], uvTop, s0, s1, s2, s3, tint);
                 }
-                // -Y (низ)
                 if (!isSolidAt(x, by - 1, z)) {
                   pushQuad(targetArr, [x, wy, z], [x + 1, wy, z], [x + 1, wy, z + 1], [x, wy, z + 1], uvBot, 0.56, 0.56, 0.56, 0.56, tint);
                 }
-                // +Z (юг) с вершинным AO
                 if (!isSolidAt(x, by, z + 1)) {
                   const b = 0.86;
                   const s0 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x, by - 1, z + 1), isSolidAt(x - 1, by - 1, z + 1));
@@ -528,7 +510,6 @@
                   const s3 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x, by + 1, z + 1), isSolidAt(x - 1, by + 1, z + 1));
                   pushQuad(targetArr, [x, wy, z + 1], [x + 1, wy, z + 1], [x + 1, wy + 1, z + 1], [x, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
                 }
-                // -Z (север) с вершинным AO
                 if (!isSolidAt(x, by, z - 1)) {
                   const b = 0.82;
                   const s0 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x, by - 1, z - 1), isSolidAt(x + 1, by - 1, z - 1));
@@ -537,7 +518,6 @@
                   const s3 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x, by + 1, z - 1), isSolidAt(x + 1, by + 1, z - 1));
                   pushQuad(targetArr, [x + 1, wy, z], [x, wy, z], [x, wy + 1, z], [x + 1, wy + 1, z], uvSide, s0, s1, s2, s3, tint);
                 }
-                // +X (восток) с вершинным AO
                 if (!isSolidAt(x + 1, by, z)) {
                   const b = 0.72;
                   const s0 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x + 1, by - 1, z), isSolidAt(x + 1, by - 1, z + 1));
@@ -546,7 +526,6 @@
                   const s3 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x + 1, by + 1, z), isSolidAt(x + 1, by + 1, z + 1));
                   pushQuad(targetArr, [x + 1, wy, z + 1], [x + 1, wy, z], [x + 1, wy + 1, z], [x + 1, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
                 }
-                // -X (запад) с вершинным AO
                 if (!isSolidAt(x - 1, by, z)) {
                   const b = 0.76;
                   const s0 = b * aoFactor(isSolidAt(x - 1, by, z - 1), isSolidAt(x - 1, by - 1, z), isSolidAt(x - 1, by - 1, z - 1));
@@ -572,17 +551,16 @@
               if (facing === "north") sz1 = z + 0.5;
               else if (facing === "east") sx0 = x + 0.5;
               else if (facing === "west") sx1 = x + 0.5;
-              else sz0 = z + 0.5; // south (default)
+              else sz0 = z + 0.5;
               pushBox(targetArr, sx0, stepY0, sz0, sx1, stepY1, sz1, uvTop, sUv, uvBot, tint, 63);
             } else if (shape === "door") {
               let dx0 = x, dx1 = x + 1, dz0 = z, dz1 = z + 1;
               if (facing === "north") dz0 = z + 0.82;
               else if (facing === "east") dx1 = x + 0.18;
               else if (facing === "west") dx0 = x + 0.82;
-              else dz1 = z + 0.18; // south
+              else dz1 = z + 0.18;
               pushBox(targetArr, dx0, wy, dz0, dx1, wy + 1, dz1, uvSide, uvSide, uvSide, tint, 63);
             } else if (shape === "rod") {
-              // Умное соединение труб / громоотводов по X, Z и Y!
               const rxN = isRodAt(x - 1, by, z), rxP = isRodAt(x + 1, by, z);
               const rzN = isRodAt(x, by, z - 1), rzP = isRodAt(x, by, z + 1);
               const ryN = isRodAt(x, by - 1, z), ryP = isRodAt(x, by + 1, z);
@@ -592,11 +570,9 @@
 
               const hasX = rxN || rxP, hasZ = rzN || rzP, hasY = ryN || ryP;
               const r = 0.11, hub = 0.16;
-              // Центральный фитинг / муфта
               pushBox(targetArr, x + 0.5 - hub, wy + 0.5 - hub, z + 0.5 - hub, x + 0.5 + hub, wy + 0.5 + hub, z + 0.5 + hub, uvTop, uvSide, uvBot, tint, 63);
 
               if (!hasX && !hasZ && !hasY) {
-                // Одиночный вертикальный стояк
                 pushBox(targetArr, x + 0.5 - r, wy, z + 0.5 - r, x + 0.5 + r, wy + 1, z + 0.5 + r, uvTop, uvSide, uvBot, tint, 63);
               } else {
                 if (rxN || (hasX && wxN)) pushBox(targetArr, x, wy + 0.5 - r, z + 0.5 - r, x + 0.5, wy + 0.5 + r, z + 0.5 + r, uvTop, uvSide, uvBot, tint, 63);
@@ -647,11 +623,11 @@
       const lines = [];
 
       if (currentOpts.showGround) {
-        const y0 = 0.005; // плоскость уровня земли Y=0 (верхний край Y=-1)
+        const y0 = 0.005;
         const pad = 4;
-        const cMin = dark ? [0.22, 0.26, 0.34, 0.55] : [0.72, 0.77, 0.84, 0.70];
-        const cMaj = dark ? [0.34, 0.40, 0.52, 0.80] : [0.52, 0.59, 0.69, 0.85];
-        const cRim = dark ? [0.93, 0.14, 0.35, 0.90] : [0.83, 0.11, 0.31, 0.90];
+        const cMin = dark ? [0.16, 0.19, 0.25, 0.55] : [0.72, 0.77, 0.84, 0.70];
+        const cMaj = dark ? [0.28, 0.33, 0.43, 0.82] : [0.52, 0.59, 0.69, 0.85];
+        const cRim = dark ? [0.96, 0.12, 0.20, 0.92] : [0.85, 0.09, 0.15, 0.92];
 
         for (let x = -pad; x <= W + pad; x++) {
           const isMaj = x >= 0 && x <= W && x % 5 === 0;
@@ -665,11 +641,10 @@
         }
       }
 
-      // Оси начала координат (X — красная, Z — синяя, Y — жёлтая)
       const ay = Math.max(0.02, (currentModel.minY || 0) + 0.02);
-      pushLine(lines, 0, ay, 0, Math.min(6, W), ay, 0, 0.92, 0.22, 0.28, 1);
+      pushLine(lines, 0, ay, 0, Math.min(6, W), ay, 0, 0.96, 0.12, 0.20, 1);
       pushLine(lines, 0, ay, 0, 0, ay, Math.min(6, D), 0.20, 0.56, 0.96, 1);
-      pushLine(lines, 0, currentModel.minY, 0, 0, currentModel.maxY + 2, 0, 0.98, 0.76, 0.05, 1);
+      pushLine(lines, 0, currentModel.minY, 0, 0, currentModel.maxY + 2, 0, 0.92, 0.94, 0.98, 0.85);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, vboLines);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
@@ -682,7 +657,7 @@
       const e = 0.015;
       const x0 = x - e, y0 = y - e, z0 = z - e;
       const x1 = x + 1 + e, y1 = y + 1 + e, z1 = z + 1 + e;
-      const c = currentOpts.isDark ? [1.0, 0.80, 0.05, 1.0] : [0.08, 0.10, 0.14, 1.0];
+      const c = currentOpts.isDark ? [1.0, 0.22, 0.30, 1.0] : [0.85, 0.09, 0.15, 1.0];
       const l = [];
       pushLine(l, x0, y0, z0, x1, y0, z0, c[0], c[1], c[2], c[3]);
       pushLine(l, x1, y0, z0, x1, y0, z1, c[0], c[1], c[2], c[3]);
@@ -701,7 +676,7 @@
       countHover = l.length / 7;
     }
 
-    // ---- 3D Raycast (Amanatides & Woo DDA) для подсветки блока под курсором ----
+    // ---- 3D Raycast (Amanatides & Woo DDA) ----
     function pickVoxelAt(clientX, clientY) {
       if (!canvas || !currentModel || !currentBuf || !lastInvMvp) return null;
       const rect = canvas.getBoundingClientRect();
@@ -720,7 +695,6 @@
       const maxY = Math.min(m.maxY, maxCut);
       if (maxY < minY) return null;
 
-      // Пересечение луча с AABB здания [0..W, minY..maxY+1, 0..D]
       let tMin = 0.0, tMax = 400.0;
       const slab = (o, d, b0, b1) => {
         if (Math.abs(d) < 1e-8) return o >= b0 && o <= b1;
@@ -796,8 +770,8 @@
       if (!gl || !canvas || canvas.hidden) return;
       resize();
       const dark = Boolean(currentOpts.isDark);
-      if (dark) gl.clearColor(0.086, 0.098, 0.125, 1.0);
-      else gl.clearColor(0.955, 0.968, 0.985, 1.0);
+      if (dark) gl.clearColor(0.043, 0.047, 0.063, 1.0);
+      else gl.clearColor(0.961, 0.965, 0.973, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       const aspect = Math.max(0.1, canvas.width / Math.max(1, canvas.height));
@@ -807,7 +781,6 @@
       lastMvp = mat4Multiply(proj, view);
       lastInvMvp = mat4Invert(lastMvp);
 
-      // 1. Линии (земля Y=0 и оси)
       if (countLines > 0) {
         gl.useProgram(progLine);
         gl.uniformMatrix4fv(progLine.loc.uMvp, false, lastMvp);
@@ -821,7 +794,6 @@
         gl.drawArrays(gl.LINES, 0, countLines);
       }
 
-      // 2. Непрозрачные воксели
       const drawVoxelBuf = (vbo, count, blend) => {
         if (count <= 0) return;
         gl.useProgram(progVoxel);
@@ -857,7 +829,6 @@
       drawVoxelBuf(vboOpaque, countOpaque, false);
       drawVoxelBuf(vboTrans, countTrans, true);
 
-      // 3. Рамка выбранного блока при наведении
       if (countHover > 0) {
         gl.useProgram(progLine);
         gl.uniformMatrix4fv(progLine.loc.uMvp, false, lastMvp);
@@ -889,7 +860,7 @@
       cam.baseDist = Math.max(12, radius / Math.sin(cam.fov / 2));
       cam.distance = cam.baseDist;
       if (!keepAngle) {
-        cam.yaw = 2.54; // смотрим спереди-слева прямо на вход подъезда Z=0!
+        cam.yaw = 2.54;
         cam.pitch = 0.58;
       }
       if (callbacks.onZoom) callbacks.onZoom(getZoomPct());
@@ -899,8 +870,8 @@
     function setPreset(name) {
       if (!currentModel) return;
       if (name === "iso") { cam.yaw = 2.54; cam.pitch = 0.58; }
-      else if (name === "front") { cam.yaw = Math.PI; cam.pitch = 0.16; } // Z=0 вход!
-      else if (name === "back") { cam.yaw = 0; cam.pitch = 0.16; }        // Z=20 тыл!
+      else if (name === "front") { cam.yaw = Math.PI; cam.pitch = 0.16; }
+      else if (name === "back") { cam.yaw = 0; cam.pitch = 0.16; }
       else if (name === "left") { cam.yaw = -Math.PI / 2; cam.pitch = 0.16; }
       else if (name === "right") { cam.yaw = Math.PI / 2; cam.pitch = 0.16; }
       else if (name === "top") { cam.yaw = Math.PI; cam.pitch = 1.48; }
@@ -917,9 +888,8 @@
       schedule();
     }
 
-    // ---- Управление мышью и тачем ----
     function bindPointerEvents() {
-      let mode = null, lx = 0, ly = 0, pinchDist = 0, moved = false;
+      let mode = null, lx = 0, ly = 0, pinchDist = 0;
 
       const panBy = (dx, dy) => {
         const sp = cam.distance * 0.0014;
@@ -935,7 +905,7 @@
 
       canvas.addEventListener("mousedown", (e) => {
         if (canvas.hidden) return;
-        lx = e.clientX; ly = e.clientY; moved = false;
+        lx = e.clientX; ly = e.clientY;
         mode = (e.button === 2 || e.button === 1 || e.shiftKey) ? "pan" : "orbit";
         canvas.classList.add("is-panning");
       });
@@ -945,7 +915,6 @@
         if (mode) {
           const dx = e.clientX - lx, dy = e.clientY - ly;
           lx = e.clientX; ly = e.clientY;
-          if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
           if (mode === "orbit") {
             cam.yaw -= dx * 0.0075;
             cam.pitch = Math.max(-1.48, Math.min(1.52, cam.pitch + dy * 0.0075));
@@ -955,7 +924,6 @@
           schedule();
           return;
         }
-        // Наведение в 3D — 3D raycast
         const rect = canvas.getBoundingClientRect();
         if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
           const hit = pickVoxelAt(e.clientX, e.clientY);
