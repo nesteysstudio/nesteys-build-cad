@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Nesteys Build CAD — Пошаговая 2D CAD-мастерская (/cad.html) v3.1
-   Раскладка: шаги и чек-лист в левой панели, чистый холст с нижними HUD,
-   вкладка «Дизайн» с выбором блоков в правой панели.
+   Nesteys Build CAD — Пошаговая 2D CAD-мастерская (/cad.html) v3.2
+   Левая панель: шаги + закреплённая кнопка завершения шага снизу.
+   Правая панель: Блоки / Дизайн / Срез и Вид / Инфо.
    ========================================================================== */
 
 body.cad-page {
@@ -224,18 +224,63 @@ body.modal-open {
   flex-direction: column;
   background: var(--bg-panel);
   border-right: 1px solid var(--grid-major);
-  overflow-y: auto;
+  overflow: hidden;
   z-index: 20;
 }
 
 .cad-panel--right {
-  width: 320px;
+  width: 332px;
   border-right: none;
   border-left: 1px solid var(--grid-major);
 }
 
 .cad-panel.is-collapsed {
   display: none;
+}
+
+.panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-footer {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--grid-major);
+}
+
+.panel-footer[hidden] {
+  display: none;
+}
+
+.step-finish-btn {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  background: var(--accent-ok);
+  border: 1px solid var(--accent-ok);
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+
+.step-finish-btn:hover {
+  filter: brightness(1.07);
+}
+
+.step-finish-btn.is-done {
+  background: var(--bg-main);
+  border-color: var(--accent-ok);
+  color: var(--accent-ok);
 }
 
 .panel-head {
@@ -274,7 +319,6 @@ body.modal-open {
 
 .panel-section {
   padding: 12px;
-  border-bottom: 1px solid var(--grid-major);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -585,46 +629,18 @@ body.modal-open {
   opacity: 0.72;
 }
 
-/* Сворачиваемые настройки в левой панели */
-.panel-details {
-  border-bottom: 1px solid var(--grid-major);
-}
-
-.panel-details > summary {
-  padding: 10px 12px;
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.panel-details > summary::after {
-  content: "+";
-  font-size: 13px;
-  color: var(--accent-yellow-text);
-}
-
-.panel-details[open] > summary::after {
-  content: "−";
-}
-
-.panel-details[open] > summary {
-  color: var(--text-main);
-  border-bottom: 1px dashed var(--grid-minor);
-}
-
-.panel-details__body {
-  padding: 10px 12px 12px;
+/* Разделы вкладки «Срез / Вид» в правой панели */
+.view-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--grid-major);
+}
+
+.view-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 /* Переключатели и ползунки */
@@ -781,7 +797,7 @@ body.modal-open {
   flex-shrink: 0;
 }
 
-/* Плавающие нижние плашки HUD (как на референсе) */
+/* Плавающие нижние плашки HUD */
 .hud-card {
   position: absolute;
   bottom: 12px;
@@ -970,27 +986,29 @@ body.modal-open {
 }
 
 /* --------------------------------------------------------------------------
-   Правая панель: Инспектор («Блоки», «Дизайн», «Инфо»)
+   Правая панель: Инспектор («Блоки», «Дизайн», «Срез / Вид», «Инфо»)
    -------------------------------------------------------------------------- */
 .inspector-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid var(--grid-major);
   flex-shrink: 0;
 }
 
 .itab-btn {
   height: 36px;
+  padding: 0 4px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .itab-btn:hover { color: var(--text-main); }
@@ -1007,6 +1025,7 @@ body.modal-open {
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -1559,7 +1578,7 @@ body.modal-open {
     position: fixed;
     top: 52px;
     bottom: 0;
-    width: min(320px, 88vw);
+    width: min(332px, 88vw);
     z-index: 35;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
