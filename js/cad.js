@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build CAD — Пошаговый 2D + 3D CAD-движок v4.0
+   Nesteys Build CAD — Пошаговый 2D + 3D CAD-движок v4.1
    Режимы: «Чертёж», «Блоки», «Виды» (Сверху/Спереди/Сзади/Слева/Справа +
    контрастные продухи/плиты + разрез + Y=0) и «3D». Фирменная красная
    палитра Nesteys Build (#0B0C10 + #E5192B / #FE0000).
@@ -9,7 +9,7 @@
   const THEMES = {
     light: {
       isLight: true, bg: "#F5F6F8", canvasBg: "#FFFFFF", panel: "#FFFFFF",
-      gridMinor: "#E5E8EF", gridMajor: "#CBD2DF", gridOverBlocks: "rgba(17, 19, 24, 0.16)",
+      gridMinor: "#E5E8EF", gridMajor: "#CBD2DF", gridMinorOverBlocks: "rgba(17, 19, 24, 0.24)", gridOverBlocks: "rgba(17, 19, 24, 0.52)",
       bgGridLine: "rgba(203, 210, 223, 0.52)", border: "#111318", text: "#111318", muted: "#5F697A",
       yellow: "#D91627", yellowFill: "#E5192B", crimson: "#FE0000", dig: "#EA580C",
       digFill: "rgba(234, 88, 12, 0.14)", axisLine: "rgba(95, 105, 122, 0.42)", axisDim: "rgba(95, 105, 122, 0.7)",
@@ -21,7 +21,7 @@
     },
     dark: {
       isLight: false, bg: "#0B0C10", canvasBg: "#12141A", panel: "#14161C",
-      gridMinor: "#1D202A", gridMajor: "#2D3342", gridOverBlocks: "rgba(255, 255, 255, 0.12)",
+      gridMinor: "#1D202A", gridMajor: "#2D3342", gridMinorOverBlocks: "rgba(11, 12, 16, 0.34)", gridOverBlocks: "rgba(255, 255, 255, 0.42)",
       bgGridLine: "rgba(45, 51, 66, 0.36)", border: "#FFFFFF", text: "#FFFFFF", muted: "#8A92A3",
       yellow: "#FF3347", yellowFill: "#E5192B", crimson: "#FE0000", dig: "#FB923C",
       digFill: "rgba(251, 146, 60, 0.16)", axisLine: "rgba(138, 146, 163, 0.32)", axisDim: "rgba(138, 146, 163, 0.56)",
@@ -98,6 +98,7 @@
 
   const layerBitmapCache = new Map();
   const swatchDataUrlCache = new Map();
+  const groundTileCache = new Map();
   let hatchPatternCache = { themeKey: "", pattern: null };
   let digPatternCache = { themeKey: "", pattern: null };
   let cachedBuf = null, cachedBufKey = "";
@@ -157,6 +158,107 @@
   function getTileCanvas(blockId, role, face = "top") {
     const te = texEngine();
     return te?.getTileCanvas ? te.getTileCanvas(blockId, role, face) : null;
+  }
+
+  function terrainPixelHash(x, y, seed) {
+    let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) % 100;
+  }
+
+  function makeProceduralGroundTile(kind) {
+    const c = document.createElement("canvas");
+    c.width = 16; c.height = 16;
+    const g = c.getContext("2d");
+    const pal = kind === "dirt"
+      ? ["#866043", "#79553A", "#966C4A", "#6D4B32", "#5D3E29", "#8E6648"]
+      : ["#6EAE45", "#79BC4D", "#639F3C", "#83C556", "#5B9436", "#74B549"];
+    const seed = kind === "dirt" ? 11 : 29;
+    for (let py = 0; py < 16; py++) {
+      for (let px = 0; px < 16; px++) {
+        const h = terrainPixelHash(px, py, seed);
+        g.fillStyle = (kind === "dirt" && (h === 0 || h === 1)) ? "#8A8A8A" : pal[h % pal.length];
+        g.fillRect(px, py, 1, 1);
+      }
+    }
+    return c;
+  }
+
+  function getGroundTileCanvas(kind = "grass") {
+    const te = texEngine();
+    const ver = te ? te.getVersion() : 0;
+    const cacheKey = `${kind}|v${ver}`;
+    if (groundTileCache.has(cacheKey)) return groundTileCache.get(cacheKey);
+    const blockId = kind === "dirt" ? "minecraft:dirt" : "minecraft:grass_block";
+    const role = kind === "dirt" ? "floor" : "park";
+    const rawTile = getTileCanvas(blockId, role, "top");
+    let out = null;
+    if (rawTile) {
+      if (kind === "grass") {
+        // Если ванильный grass_block_top серый (до биомной покраски), красим в зелёный дёрн
+        const c = document.createElement("canvas");
+        c.width = rawTile.width || 16; c.height = rawTile.height || 16;
+        const g = c.getContext("2d");
+        g.imageSmoothingEnabled = false;
+        g.drawImage(rawTile, 0, 0, c.width, c.height);
+        try {
+          const img = g.getImageData(0, 0, c.width, c.height);
+          const d = img.data;
+          let diffSum = 0, samples = 0;
+          for (let i = 0; i < d.length; i += 16) {
+            if (d[i + 3] < 200) continue;
+            diffSum += Math.abs(d[i] - d[i + 1]) + Math.abs(d[i + 1] - d[i + 2]);
+            samples++;
+          }
+          if (samples > 0 && diffSum / samples < 10) {
+            for (let i = 0; i < d.length; i += 4) {
+              d[i]     = Math.min(255, Math.round(d[i]     * 0.55));
+              d[i + 1] = Math.min(255, Math.round(d[i + 1] * 0.84));
+              d[i + 2] = Math.min(255, Math.round(d[i + 2] * 0.36));
+            }
+            g.putImageData(img, 0, 0);
+          }
+        } catch (_) {}
+        out = c;
+      } else {
+        out = rawTile;
+      }
+    } else {
+      out = makeProceduralGroundTile(kind);
+    }
+    if (groundTileCache.size > 16) groundTileCache.clear();
+    groundTileCache.set(cacheKey, out);
+    return out;
+  }
+
+  function drawDugPitCell2D(targetCtx, x, z, w, h, digGrid, grid, px, py, cell, highlightKey) {
+    const th = T();
+    const dirtTile = getGroundTileCanvas("dirt");
+    targetCtx.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.35 : 1;
+    if (dirtTile) targetCtx.drawImage(dirtTile, px, py, cell, cell);
+    else { targetCtx.fillStyle = "#79553A"; targetCtx.fillRect(px, py, cell, cell); }
+    // Затемнение глубины котлована, чтобы яма визуально уходила вниз под уровень дёрна
+    targetCtx.fillStyle = "rgba(10, 12, 18, 0.36)";
+    targetCtx.fillRect(px, py, cell, cell);
+
+    // Внутренняя тень по краям ямы от соседней травы или стен
+    const isPit = (nx, nz) => {
+      if (nx < 0 || nz < 0 || nx >= w || nz >= h) return false;
+      const ni = nz * w + nx;
+      return digGrid[ni] === 1 && (!grid || !grid[ni] || grid[ni] === ".");
+    };
+    const sh = Math.max(2, Math.min(6, cell * 0.2));
+    if (!isPit(x, z - 1)) { targetCtx.fillStyle = "rgba(0, 0, 0, 0.42)"; targetCtx.fillRect(px, py, cell, sh); }
+    if (!isPit(x - 1, z)) { targetCtx.fillStyle = "rgba(0, 0, 0, 0.34)"; targetCtx.fillRect(px, py, sh, cell); }
+    if (!isPit(x, z + 1)) { targetCtx.fillStyle = "rgba(0, 0, 0, 0.18)"; targetCtx.fillRect(px, py + cell - sh * 0.65, cell, sh * 0.65); }
+    if (!isPit(x + 1, z)) { targetCtx.fillStyle = "rgba(0, 0, 0, 0.18)"; targetCtx.fillRect(px + cell - sh * 0.65, py, sh * 0.65, cell); }
+
+    if (highlightKey === "__DIG__") {
+      targetCtx.fillStyle = "rgba(249, 115, 22, 0.34)";
+      targetCtx.fillRect(px, py, cell, cell);
+      targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
+    }
   }
 
   function isPipeEntry(entry) {
@@ -441,6 +543,7 @@
 
   function clearRenderCaches() {
     layerBitmapCache.clear();
+    groundTileCache.clear();
     hatchPatternCache = { themeKey: "", pattern: null };
     digPatternCache = { themeKey: "", pattern: null };
     cachedTopKey = ""; cachedOrthoKey = "";
@@ -579,14 +682,33 @@
     off.width = w * scale; off.height = h * scale;
     const g = off.getContext("2d"); g.imageSmoothingEnabled = false;
     const th = T();
+    const groundKind = (!state.sliceYAuto && state.sliceY <= -2) ? "dirt" : "grass";
+    const bmpGround = mode === "blocks" && !isOnion ? getGroundTileCanvas(groundKind) : null;
+    const bmpDirt = mode === "blocks" && !isOnion ? getGroundTileCanvas("dirt") : null;
     for (let z = 0; z < h; z++) {
       for (let x = 0; x < w; x++) {
         const ci = z * w + x, pKey = grid[ci];
-        if (!isOnion && digGrid?.[ci] === 1) {
-          g.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.25 : 0.72;
-          g.fillStyle = th.dig; g.fillRect(x * scale, z * scale, scale, scale); continue;
+        if (!isOnion && digGrid?.[ci] === 1 && (!pKey || pKey === ".")) {
+          if (mode === "blocks") {
+            g.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.35 : 1;
+            if (bmpDirt && scale >= 3) g.drawImage(bmpDirt, x * scale, z * scale, scale, scale);
+            else { g.fillStyle = "#5b402c"; g.fillRect(x * scale, z * scale, scale, scale); }
+            g.fillStyle = highlightKey === "__DIG__" ? "rgba(249, 115, 22, 0.5)" : "rgba(10, 12, 18, 0.38)";
+            g.fillRect(x * scale, z * scale, scale, scale);
+          } else {
+            g.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.25 : 0.72;
+            g.fillStyle = th.dig; g.fillRect(x * scale, z * scale, scale, scale);
+          }
+          continue;
         }
-        if (!pKey || pKey === ".") continue;
+        if (!pKey || pKey === ".") {
+          if (mode === "blocks" && !isOnion) {
+            g.globalAlpha = highlightKey ? 0.35 : 1;
+            if (bmpGround && scale >= 3) g.drawImage(bmpGround, x * scale, z * scale, scale, scale);
+            else { g.fillStyle = groundKind === "dirt" ? "#79553A" : "#6EAE45"; g.fillRect(x * scale, z * scale, scale, scale); }
+          }
+          continue;
+        }
         const entry = palette[pKey];
         if (!entry || entry.role === "air") continue;
         if (isOnion) {
@@ -765,16 +887,31 @@
       const hatch = mode === "blueprint" && !isOnion ? getWallHatchPattern(targetCtx) : null;
       const digPat = !isOnion ? getDigHatchPattern(targetCtx) : null;
 
+      const groundKind = (!state.sliceYAuto && state.sliceY <= -2) ? "dirt" : "grass";
+      const groundTile = mode === "blocks" && !isOnion ? getGroundTileCanvas(groundKind) : null;
+
       for (let z = sz; z <= ez; z++) {
         for (let x = sx; x <= ex; x++) {
           const ci = z * w + x, key = grid[ci], px = ox + x * cell, py = oy + z * cell;
           if (!isOnion && digGrid?.[ci] === 1 && (!key || key === ".")) {
-            targetCtx.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.2 : 0.9;
-            targetCtx.fillStyle = digPat || th.digFill; targetCtx.fillRect(px, py, cell, cell);
-            targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = highlightKey === "__DIG__" ? 2 : 1;
-            targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1); continue;
+            if (mode === "blocks") {
+              drawDugPitCell2D(targetCtx, x, z, w, h, digGrid, grid, px, py, cell, highlightKey);
+            } else {
+              targetCtx.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.2 : 0.9;
+              targetCtx.fillStyle = digPat || th.digFill; targetCtx.fillRect(px, py, cell, cell);
+              targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = highlightKey === "__DIG__" ? 2 : 1;
+              targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+            }
+            continue;
           }
-          if (!key || key === ".") continue;
+          if (!key || key === ".") {
+            if (mode === "blocks" && !isOnion) {
+              targetCtx.globalAlpha = highlightKey ? 0.35 : opacity;
+              if (groundTile) targetCtx.drawImage(groundTile, px, py, cell, cell);
+              else { targetCtx.fillStyle = groundKind === "dirt" ? "#79553A" : "#6EAE45"; targetCtx.fillRect(px, py, cell, cell); }
+            }
+            continue;
+          }
           const entry = palette[key];
           if (!entry || entry.role === "air") continue;
           if (isOnion) {
@@ -808,7 +945,7 @@
             const tile = getTileCanvas(entry.block, entry.role, "top");
             if (tile) targetCtx.drawImage(tile, px, py, cell, cell);
             else { targetCtx.fillStyle = getBlockColorPair(entry.block, entry.role).base; targetCtx.fillRect(px, py, cell, cell); }
-            if (cell >= 14) { targetCtx.strokeStyle = th.cellBorder; targetCtx.lineWidth = 1; targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1); }
+            if (!state.showGrid && cell >= 14) { targetCtx.strokeStyle = th.cellBorder; targetCtx.lineWidth = 1; targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1); }
           } else {
             const lw = Math.max(1, Math.min(2.2, cell * 0.08));
             const isDoor = entry.role === "door" || String(entry.block || "").includes("door");
@@ -891,7 +1028,7 @@
     const th = T(), totalW = w * cell, totalH = h * cell;
     targetCtx.save();
     if (opts.showMinor && cell >= 6) {
-      targetCtx.strokeStyle = th.gridMinor; targetCtx.lineWidth = 1; targetCtx.beginPath();
+      targetCtx.strokeStyle = opts.overBlocks ? (th.gridMinorOverBlocks || th.gridMinor) : th.gridMinor; targetCtx.lineWidth = 1; targetCtx.beginPath();
       for (let x = 0; x <= w; x++) { const px = Math.round(ox + x * cell) + 0.5; targetCtx.moveTo(px, oy); targetCtx.lineTo(px, oy + totalH); }
       for (let z = 0; z <= h; z++) { const py = Math.round(oy + z * cell) + 0.5; targetCtx.moveTo(ox, py); targetCtx.lineTo(ox + totalW, py); }
       targetCtx.stroke();
@@ -959,16 +1096,31 @@
     targetCtx.fillStyle = th.canvasBg; targetCtx.fillRect(ox, oy, projW * cell, projH * cell);
     if (state.showGrid) drawGrid(targetCtx, projW, projH, ox, oy, cell, { showMinor: true, showMajor: state.showMajorGrid, overBlocks: false });
 
+    const orthoTopBlocks = dir === "top" && style === "blocks";
+    const orthoGroundKind = (state.orthoCutEnabled && state.orthoCutValue <= -2) ? "dirt" : "grass";
+    const orthoGroundTile = orthoTopBlocks ? getGroundTileCanvas(orthoGroundKind) : null;
+
     for (let v = 0; v < projH; v++) {
       for (let u = 0; u < projW; u++) {
         const i = v * projW + u, pKey = keys[i], px = ox + u * cell, py = oy + v * cell;
         if ((!pKey || pKey === ".") && digMask[i]) {
-          targetCtx.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.25 : 0.85;
-          targetCtx.fillStyle = digPat || th.digFill; targetCtx.fillRect(px, py, cell, cell);
-          if (cell >= 6) { targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = 1; targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1); }
+          if (orthoTopBlocks) {
+            drawDugPitCell2D(targetCtx, u, v, projW, projH, digMask, keys, px, py, cell, highlightKey);
+          } else {
+            targetCtx.globalAlpha = highlightKey && highlightKey !== "__DIG__" ? 0.25 : 0.85;
+            targetCtx.fillStyle = digPat || th.digFill; targetCtx.fillRect(px, py, cell, cell);
+            if (cell >= 6) { targetCtx.strokeStyle = th.dig; targetCtx.lineWidth = 1; targetCtx.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1); }
+          }
           continue;
         }
-        if (!pKey || pKey === ".") continue;
+        if (!pKey || pKey === ".") {
+          if (orthoTopBlocks) {
+            targetCtx.globalAlpha = highlightKey ? 0.35 : 1;
+            if (orthoGroundTile) targetCtx.drawImage(orthoGroundTile, px, py, cell, cell);
+            else { targetCtx.fillStyle = orthoGroundKind === "dirt" ? "#79553A" : "#6EAE45"; targetCtx.fillRect(px, py, cell, cell); }
+          }
+          continue;
+        }
         const entry = palette[pKey];
         if (!entry || entry.role === "air") continue;
 
@@ -1030,8 +1182,12 @@
     }
 
     targetCtx.globalAlpha = 1;
-    if (state.showMajorGrid) drawGrid(targetCtx, projW, projH, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
-    else { targetCtx.strokeStyle = th.border; targetCtx.lineWidth = 1.5; targetCtx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, projW * cell, projH * cell); }
+    const drawMinorOverOrtho = style === "blocks" && state.showGrid;
+    if (drawMinorOverOrtho || state.showMajorGrid) {
+      drawGrid(targetCtx, projW, projH, ox, oy, cell, { showMinor: drawMinorOverOrtho, showMajor: state.showMajorGrid, overBlocks: true });
+    } else {
+      targetCtx.strokeStyle = th.border; targetCtx.lineWidth = 1.5; targetCtx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, projW * cell, projH * cell);
+    }
 
     if (dir !== "top" && minY <= 0 && maxY >= 0) {
       const gy = Math.round(oy + (maxY + 1) * cell) + 0.5;
@@ -1073,7 +1229,8 @@
     targetCtx.fillText(text, px + tw / 2, py + 11.5);
     targetCtx.restore();
   }
-   function renderCanvas() {
+
+  function renderCanvas() {
     if (!els.canvas || !ctx) return;
     const th = T(), rect = els.canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const tW = Math.max(1, Math.round(rect.width * dpr)), tH = Math.max(1, Math.round(rect.height * dpr));
@@ -1116,8 +1273,12 @@
         showShaftLabels: state.showShaftLabels, showFurniture: state.showFurniture, viewBounds,
         cacheTag: `main-${state.displayScope}-${state.activeStepIdx}-${state.sliceYAuto ? "auto" : state.sliceY}`
       });
-      if (state.showMajorGrid) drawGrid(ctx, dims.x, dims.z, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
-      else { ctx.strokeStyle = th.border; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, dims.x * cell, dims.z * cell); }
+      const drawMinorOver = state.viewMode === "blocks" && state.showGrid;
+      if (drawMinorOver || state.showMajorGrid) {
+        drawGrid(ctx, dims.x, dims.z, ox, oy, cell, { showMinor: drawMinorOver, showMajor: state.showMajorGrid, overBlocks: true });
+      } else {
+        ctx.strokeStyle = th.border; ctx.lineWidth = 1.5; ctx.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, dims.x * cell, dims.z * cell);
+      }
 
       const showAxesHere = state.viewMode === "blueprint" && state.showAxes && state.model.axes;
       if (showAxesHere) drawBuildingAxes(ctx, state.model.axes, dims, ox, oy, cell, 1);
@@ -1551,7 +1712,7 @@
   function preloadAllModelTextures(model) {
     const te = texEngine();
     if (!te?.preloadPalette) return;
-    const combined = { ...model.palette }; let idx = 0;
+    const combined = { ...model.palette, __gGrass: { block: "minecraft:grass_block", role: "park" }, __gDirt: { block: "minecraft:dirt", role: "floor" } }; let idx = 0;
     (model.materials || []).forEach((g) => g.options.forEach((opt) => {
       if (opt.preview) combined[`__m${idx++}`] = { block: opt.preview, role: "wall" };
       Object.values(opt.palette || {}).forEach((p) => { if (p?.block) combined[`__m${idx++}`] = { block: p.block, role: p.role || "wall" }; });
@@ -1664,7 +1825,7 @@
         if (onion) { const og = getPlanGrids("step", onion.idx); drawLayerCells(g, onion, og.grid, null, m.palette, m.dimensions, ox, oy, cell, { mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, showFurniture: false, uiScale, cacheTag: `eo-${onion.idx}` }); }
       }
       drawLayerCells(g, step, grid, digGrid, m.palette, m.dimensions, ox, oy, cell, { mode: state.viewMode, isOnion: false, opacity: 1, showShaftLabels: true, showFurniture: state.showFurniture, uiScale, cacheTag: `ex-${state.activeStepIdx}` });
-      drawGrid(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
+      drawGrid(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, { showMinor: state.viewMode === "blocks" && state.showGrid, showMajor: state.showMajorGrid, overBlocks: true });
       if (showAxes) drawBuildingAxes(g, m.axes, m.dimensions, ox, oy, cell, uiScale);
       if (opts.showFrame) drawRulers(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, uiScale, { skipTopLeft: showAxes });
     }
@@ -2016,7 +2177,7 @@
 
     const te = texEngine();
     if (te?.subscribe) te.subscribe(() => {
-      layerBitmapCache.clear(); swatchDataUrlCache.clear(); updateTexPackUi(); renderBomPanel(); renderDesignPanel();
+      layerBitmapCache.clear(); swatchDataUrlCache.clear(); groundTileCache.clear(); updateTexPackUi(); renderBomPanel(); renderDesignPanel();
       if (state.viewMode === "blocks" || (state.viewMode === "views" && state.orthoStyle === "blocks")) scheduleRender();
       if (state.viewMode === "3d") viewer3d?.refreshTextures();
       if (!els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
