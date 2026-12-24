@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,22 +8,26 @@
   <meta http-equiv="Expires" content="0" />
   <title>CAD-мастерская — Nesteys Build CAD</title>
   <meta name="description" content="Пошаговый 2D/3D CAD-гайд 1:1 для Minecraft Java Edition: шаги с инструкциями, выбор дизайна материалов, 2D-виды, встроенный 3D-движок и смета." />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=10"></script>
+  <script src="js/theme.js?v=11"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=10" />
-  <link rel="stylesheet" href="css/cad.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
+  <link rel="stylesheet" href="css/cad.css?v=11" />
 </head>
 <body class="cad-page">
 
   <!-- Верхняя панель -->
   <header class="cad-topbar">
     <div class="topbar-left">
-      <a href="index.html" class="topbar-brand" title="На главную Nesteys Build CAD">NESTEYS BUILD</a>
+      <a href="index.html" class="topbar-brand" title="На главную Nesteys Build CAD">
+        <img src="img/logo.jpg" alt="Nesteys Build" class="topbar-brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS BUILD</span>
+      </a>
       <button type="button" class="tb-btn mobile-only" id="toggleLeftMobile">Шаги</button>
       <button type="button" class="tb-btn tb-btn--icon desktop-only is-active" id="toggleLeftDesktop" title="Показать/скрыть панель шагов">◧</button>
 
@@ -47,9 +51,9 @@
     </div>
 
     <div class="topbar-right">
-      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Включить тёмную тему">
-        <span class="theme-toggle__icon" aria-hidden="true">☾</span>
-        <span class="theme-toggle__label">Тёмная</span>
+      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Включить светлую тему">
+        <span class="theme-toggle__icon" aria-hidden="true">☀</span>
+        <span class="theme-toggle__label">Светлая</span>
       </button>
       <input type="file" id="fileInput" accept=".json,application/json" hidden />
       <button type="button" class="tb-btn" id="openFileBtn">Открыть JSON</button>
@@ -179,7 +183,7 @@
 
       <div class="stage-empty" id="stageEmpty" hidden>
         <div class="stage-empty__card">
-          <div class="mono-label">// NESTEYS BUILD CAD · 2D + 3D v3.3</div>
+          <div class="mono-label">// NESTEYS BUILD CAD · 2D + 3D v4.0</div>
           <h2>В каталоге пока нет проектов</h2>
           <p>
             Откройте JSON-файл гайда или перетащите <code>.json</code> / ресурспак <code>.zip</code> прямо на холст.
@@ -434,10 +438,10 @@
     </div>
   </div>
 
-  <script src="js/textures.js?v=10"></script>
-  <script src="js/importers/json.js?v=10"></script>
-  <script src="js/furniture2d.js?v=10"></script>
-  <script src="js/cad-3d.js?v=10"></script>
-  <script src="js/cad.js?v=10"></script>
+  <script src="js/textures.js?v=11"></script>
+  <script src="js/importers/json.js?v=11"></script>
+  <script src="js/furniture2d.js?v=11"></script>
+  <script src="js/cad-3d.js?v=11"></script>
+  <script src="js/cad.js?v=11"></script>
 </body>
 </html>
