@@ -1,188 +1,497 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Город «Чертога» — Nesteys Build CAD</title>
-  <meta name="description" content="Каталог пошаговых 2D CAD-гайдов для города «Чертога» (Minecraft Java Edition, ванильные блоки 1:1)." />
+  <title>Город Чертога — Nesteys Build CAD</title>
+  <meta name="description" content="Город Чертога в Minecraft Java Edition (масштаб 1:1): вантовый мост, жилые серии, дороги, развязки и пошаговые чертежи." />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=6"></script>
+  <script src="js/theme.js?v=11"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=6" />
-  <link rel="stylesheet" href="css/catalog.css?v=6" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
+  <style>
+    /* Интерактивный блок локаций города (в стиле карты Region RP) */
+    .city-places {
+      display: grid;
+      grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    .places-sidebar {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .places-sidebar__head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 2px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .places-sidebar__head svg { color: var(--accent-red); flex-shrink: 0; }
+    .places-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .place-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .place-item:hover {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+    }
+    .place-item.is-active {
+      background: var(--bg-elevated);
+      border-color: rgba(229, 25, 43, 0.35);
+      color: var(--text-main);
+    }
+    .place-item__num {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .place-item.is-active .place-item__num {
+      background: var(--accent-red);
+      border-color: var(--accent-red);
+      color: #ffffff;
+      box-shadow: 0 4px 14px var(--accent-red-glow);
+    }
+    .places-sidebar__hint {
+      margin: auto 0 0;
+      padding-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .place-viewer {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background: #0e1016;
+      min-height: 440px;
+      display: flex;
+      align-items: flex-end;
+    }
+    .place-viewer__img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.45s ease;
+    }
+    .place-viewer:hover .place-viewer__img { transform: scale(1.03); }
+    .place-viewer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(11, 12, 16, 0.15) 0%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.92) 100%);
+    }
+    .place-viewer__card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      padding: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      color: #ffffff;
+    }
+    .place-viewer__info { max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
+    .place-viewer__tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--accent-red);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+    .place-viewer__title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(22px, 2.6vw, 32px);
+      line-height: 1.1;
+      text-transform: uppercase;
+    }
+    .place-viewer__desc {
+      margin: 0;
+      font-size: 14px;
+      color: rgba(235, 240, 248, 0.82);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 960px) {
+      .city-places { grid-template-columns: 1fr; }
+      .place-viewer { min-height: 340px; }
+    }
+  </style>
 </head>
-<body class="cad-bg" data-section="chertoga">
+<body>
 
+  <!-- Прозрачная шапка -->
   <header class="site-header">
     <div class="container header-inner">
-      <a href="index.html" class="brand-badge" aria-label="Nesteys Build CAD — На главную">
-        <span class="brand-badge__text">NESTEYS BUILD</span>
+      <a href="index.html" class="brand">
+        <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS <span class="text-accent">BUILD</span></span>
       </a>
 
-      <nav class="main-nav" id="mainNav" aria-label="Основная навигация">
-        <a href="index.html" class="nav-link">Главная</a>
-        <a href="chertoga.html" class="nav-link is-active">Чертога</a>
-        <a href="blueprints.html" class="nav-link">Чертежи</a>
-        <a href="cad.html" class="nav-link nav-link--accent">CAD-мастерская</a>
+      <nav class="header-nav" id="headerNav" aria-label="Основная навигация">
+        <a href="index.html" class="header-nav__link">Главная</a>
+        <a href="blueprints.html" class="header-nav__link">Чертежи</a>
+        <a href="chertoga.html" class="header-nav__link is-active">Чертога</a>
+        <a href="index.html#faq" class="header-nav__link">FAQ</a>
       </nav>
 
-      <div class="header-right">
-        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" title="Включить тёмную тему">
-          <span class="theme-toggle__icon" aria-hidden="true">☾</span>
-          <span class="theme-toggle__label">Тёмная</span>
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Включить светлую тему">
+          <span class="theme-toggle__icon" aria-hidden="true">☀</span>
+          <span class="theme-toggle__label">Светлая</span>
         </button>
-
-        <button class="burger-btn" id="burgerBtn" type="button" aria-label="Открыть меню" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
+        <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="header-yt-btn" title="YouTube-канал Nesteys Build">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
+        <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
       </div>
     </div>
   </header>
 
-  <main>
-    <section class="catalog-hero">
-      <div class="container catalog-hero__grid">
-        <div class="catalog-hero__main">
-          <div class="mono-tag">
-            <span class="dot dot--yellow"></span>
-            DIR // 01 · ОБЪЕКТЫ ГОРОДА
+  <!-- Обложка города Чертога -->
+  <section class="hero hero--compact">
+    <div class="hero__bg" style="background-image: url('img/chertoga-cover.jpg');"></div>
+    <div class="container">
+      <div class="hero__content">
+        <div class="hero__pill">
+          <span class="hero__pill-dot"></span>
+          <span>АВТОРСКИЙ ПРОЕКТ · РОССИЙСКИЙ ГОРОД 1:1</span>
+        </div>
+
+        <h1 class="hero__title">ГОРОД <span class="text-accent">ЧЕРТОГА</span></h1>
+
+        <p class="hero__subtitle">
+          Строящийся с нуля российский город в Minecraft Java Edition: загородные трассы через поля и леса, вантовый мост через реку, жилые микрорайоны из панельных домов и детальная инфраструктура.
+        </p>
+
+        <div class="hero__actions">
+          <a href="#city-blueprints" class="btn btn--primary">Чертежи города →</a>
+          <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="btn btn--ghost">Смотреть выпуски на YouTube</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Интерактивный обзор локаций города -->
+  <section class="section" id="gallery">
+    <div class="container">
+      <div class="section-head section-head--left">
+        <span class="mono-label">// Локации и архитектура</span>
+        <h2 class="section-title"><span class="text-accent">МЕСТА</span> И РАЙОНЫ ЧЕРТОГИ</h2>
+        <p class="section-sub">Выбирай точку в списке, чтобы посмотреть ключевые объекты, трассы и застройку города.</p>
+      </div>
+
+      <div class="city-places">
+        <aside class="places-sidebar" aria-label="Список локаций Чертоги">
+          <div class="places-sidebar__head">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+            <span>Значимые места Чертоги</span>
           </div>
-          <h1 class="catalog-title">
-            ГОРОД <span class="text-yellow">«ЧЕРТОГА»</span>
-          </h1>
-          <p class="catalog-lead">
-            Пошаговые 2D-гайды построек города: разметка, котлован, этажи, 2D-виды со всех сторон и смета материалов.
+
+          <div class="places-list" id="placesList">
+            <button type="button" class="place-item is-active" data-place="0">
+              <span class="place-item__num">01</span>
+              <span>Вантовый мост и стела</span>
+            </button>
+            <button type="button" class="place-item" data-place="1">
+              <span class="place-item__num">02</span>
+              <span>Жилой квартал · 1-464</span>
+            </button>
+            <button type="button" class="place-item" data-place="2">
+              <span class="place-item__num">03</span>
+              <span>Придорожная АЗС</span>
+            </button>
+            <button type="button" class="place-item" data-place="3">
+              <span class="place-item__num">04</span>
+              <span>Лесная развязка</span>
+            </button>
+            <button type="button" class="place-item" data-place="4">
+              <span class="place-item__num">05</span>
+              <span>Загородная магистраль</span>
+            </button>
+          </div>
+
+          <p class="places-sidebar__hint">
+            По мере выхода новых роликов на YouTube-канале список районов и чертежей Чертоги будет пополняться.
+          </p>
+        </aside>
+
+        <div class="place-viewer">
+          <img src="img/hero-bridge.jpg" alt="Вантовый мост и стела Чертога" class="place-viewer__img" id="placeImg" />
+          <div class="place-viewer__card">
+            <div class="place-viewer__info">
+              <span class="place-viewer__tag" id="placeTag">ТОЧКА 01 · ВЪЕЗД В ГОРОД</span>
+              <h3 class="place-viewer__title" id="placeTitle">Вантовый мост и стела «Чертога»</h3>
+              <p class="place-viewer__desc" id="placeDesc">
+                Главные ворота города через широкую реку: два бетонных пилона, ванты в цветах триколора, четырёхполосная проезжая часть и белая въездная стела на берегу.
+              </p>
+            </div>
+            <a href="cad.html" class="btn btn--small btn--primary" id="placeCta">Открыть CAD →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Чертежи, относящиеся к Чертоге -->
+  <section class="section section--alt" id="city-blueprints">
+    <div class="container">
+      <div class="section-head section-head--left">
+        <span class="mono-label">// Построй как в городе</span>
+        <h2 class="section-title">ЧЕРТЕЖИ <span class="text-accent">ЧЕРТОГИ</span></h2>
+        <p class="section-sub">Постройки из города, которые уже перенесены в пошаговый 2D/3D CAD-формат.</p>
+      </div>
+
+      <div class="bp-grid" id="chertogaGrid">
+        <p class="section-sub">Загрузка проектов города…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Подвал -->
+  <footer class="site-footer">
+    <div class="container">
+      <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="yt-banner-card">
+        <div class="yt-banner-card__left">
+          <span class="yt-banner-card__icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          </span>
+          <div>
+            <h3 class="yt-banner-card__title">YOUTUBE · NESTEYS BUILD</h3>
+            <p class="yt-banner-card__sub">Следи за развитием города Чертога в новых сериях</p>
+          </div>
+        </div>
+        <span class="btn btn--small btn--primary">Смотреть канал →</span>
+      </a>
+
+      <div class="footer-grid">
+        <div>
+          <a href="index.html" class="brand" style="color:var(--text-main);">
+            <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+            <span>NESTEYS <span class="text-accent">BUILD</span></span>
+          </a>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--text-muted);max-width:280px;">
+            Архитектура, градостроительство и 2D/3D чертежи 1:1 для Minecraft Java Edition.
           </p>
         </div>
 
-        <div class="catalog-stats">
-          <div class="catalog-stat">
-            <span class="catalog-stat__val text-yellow" id="catalogTotal">0</span>
-            <span class="catalog-stat__lbl">всего объектов</span>
-          </div>
-          <div class="catalog-stat">
-            <span class="catalog-stat__val" id="catalogCategoriesCount">0</span>
-            <span class="catalog-stat__lbl">категорий</span>
-          </div>
-          <div class="catalog-stat">
-            <span class="catalog-stat__val text-crimson" id="catalogShown">0</span>
-            <span class="catalog-stat__lbl">найдено</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" style="padding-top: 8px;">
-      <div class="container">
-        <div class="filter-panel">
-          <div class="filter-row">
-            <input
-              type="search"
-              id="catalogSearch"
-              class="filter-input"
-              placeholder="Поиск по названию, тегу или району…"
-              aria-label="Поиск чертежей"
-            />
-
-            <select id="catalogSize" class="filter-select" aria-label="Фильтр по площади">
-              <option value="all">Все размеры</option>
-              <option value="small">Компактные (≤ 400 бл²)</option>
-              <option value="medium">Средние (401–1500 бл²)</option>
-              <option value="large">Крупные (&gt; 1500 бл²)</option>
-            </select>
-
-            <select id="catalogSort" class="filter-select" aria-label="Сортировка">
-              <option value="default">По порядку</option>
-              <option value="newest">Сначала новые</option>
-              <option value="area-desc">Сначала больше</option>
-              <option value="area-asc">Сначала компактнее</option>
-              <option value="layers-desc">Больше шагов</option>
-              <option value="title-asc">По названию (А–Я)</option>
-            </select>
-
-            <label class="filter-toggle">
-              <input type="checkbox" id="catalogVideoOnly" />
-              <span>Только с видео</span>
-            </label>
-          </div>
-
-          <div class="chips-row">
-            <span class="chips-label">Категория:</span>
-            <div class="chips-row" id="catalogCategories"></div>
-          </div>
-
-          <div class="chips-row" id="catalogDistrictsWrap" hidden>
-            <span class="chips-label">Район:</span>
-            <div class="chips-row" id="catalogDistricts"></div>
-          </div>
+        <div>
+          <h4 class="footer-col__title">Навигация</h4>
+          <ul class="footer-links">
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="blueprints.html">Чертежи</a></li>
+            <li><a href="chertoga.html">Город Чертога</a></li>
+            <li><a href="cad.html">CAD-мастерская</a></li>
+          </ul>
         </div>
 
-        <p class="demo-notice" id="demoNotice" hidden>
-          Не удалось загрузить <code>data/index.json</code> (локальное открытие без сервера). На GitHub Pages данные подтянутся автоматически.
-        </p>
-
-        <div class="catalog-meta-bar">
-          <span id="catalogCountText">Загрузка…</span>
-          <button type="button" class="reset-link" data-reset-filters>Сбросить фильтры</button>
+        <div>
+          <h4 class="footer-col__title">Город</h4>
+          <ul class="footer-links">
+            <li><a href="#gallery">Значимые места</a></li>
+            <li><a href="#city-blueprints">Чертежи Чертоги</a></li>
+            <li><a href="index.html#faq">FAQ</a></li>
+          </ul>
         </div>
 
-        <div class="cards-grid" id="catalogCards"></div>
+        <div>
+          <h4 class="footer-col__title">Канал</h4>
+          <ul class="footer-links">
+            <li><a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          </ul>
+        </div>
 
-        <div class="empty-state" id="catalogEmpty" hidden>
-          <h3 id="catalogEmptyTitle">Раздел пока пуст</h3>
-          <p id="catalogEmptyDesc">Старые чертежи удалены. Новые пошаговые гайды появятся здесь после добавления в <code>data/index.json</code>.</p>
-          <div class="empty-state__actions">
-            <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD-мастерскую</a>
-            <button type="button" class="btn btn--small btn--ghost" id="catalogEmptyReset" data-reset-filters hidden>Сбросить фильтры</button>
+        <div class="footer-meta">
+          <div class="gemini-badge" title="Сайт и CAD-движок разработаны при помощи Gemini">
+            <svg class="gemini-badge__icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="geminiGradCh" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4285F4"/>
+                  <stop offset="50%" stop-color="#9B72CB"/>
+                  <stop offset="100%" stop-color="#D96570"/>
+                </linearGradient>
+              </defs>
+              <path d="M14 1C14 8.2 19.8 14 27 14C19.8 14 14 19.8 14 27C14 19.8 8.2 14 1 14C8.2 14 14 8.2 14 1Z" fill="url(#geminiGradCh)"/>
+            </svg>
+            <span>Создано с помощью Gemini</span>
           </div>
+          <span>© 2026 Nesteys Build</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> CAD v3.3 активен</span>
         </div>
-      </div>
-    </section>
-  </main>
-
-  <div class="bp-modal" id="bpModal" hidden role="dialog" aria-modal="true" aria-labelledby="bpModalTitle">
-    <div class="bp-modal__backdrop" id="bpModalBackdrop"></div>
-    <div class="bp-modal__dialog">
-      <div class="bp-modal__header">
-        <h3 class="bp-modal__title" id="bpModalTitle">Гайд</h3>
-        <button type="button" class="modal-close" id="bpModalClose" aria-label="Закрыть окно">×</button>
-      </div>
-      <div class="bp-modal__body" id="bpModalContent"></div>
-    </div>
-  </div>
-
-  <div class="ref-lightbox" id="refLightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр фото">
-    <div class="ref-lightbox__inner">
-      <img src="" alt="" class="ref-lightbox__img" id="refLightboxImg" />
-      <div class="ref-lightbox__bar">
-        <span id="refLightboxCaption"></span>
-        <div style="display:flex;gap:12px;align-items:center;">
-          <a href="#" target="_blank" rel="noopener noreferrer" class="text-link" id="refLightboxSource" hidden>Источник ↗</a>
-          <button type="button" class="modal-close" id="refLightboxClose" aria-label="Закрыть просмотр">×</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <span class="footer-title">NESTEYS BUILD CAD</span>
-        <span class="footer-sub">Пошаговые 2D-гайды · Minecraft Java Edition</span>
-      </div>
-
-      <div class="footer-links">
-        <a href="https://t.me/nesteys_studio" target="_blank" rel="noopener noreferrer">Telegram</a>
-        <a href="blueprints.html">Чертежи</a>
-        <a href="cad.html">CAD-мастерская</a>
       </div>
     </div>
   </footer>
 
-  <script src="js/catalog.js?v=6"></script>
+  <script>
+    (function () {
+      const PLACES = [
+        {
+          img: "img/hero-bridge.jpg",
+          tag: "ТОЧКА 01 · ВЪЕЗД В ГОРОД",
+          title: "Вантовый мост и стела «Чертога»",
+          desc: "Главные ворота города через широкую реку: два бетонных пилона, ванты в цветах триколора, четырёхполосная проезжая часть и белая въездная стела на берегу.",
+          href: "cad.html",
+          cta: "Открыть CAD →"
+        },
+        {
+          img: "img/series-1-464.jpg",
+          tag: "ТОЧКА 02 · ЖИЛОЙ КВАРТАЛ",
+          title: "Типовая застройка · Серия 1-464",
+          desc: "Первый панельный жилой квартал города в точном масштабе 1:1. Подвал с коммуникациями, продухами и входной группой уже разобран по шагам в CAD.",
+          href: "cad.html?id=series-1-464-s1",
+          cta: "Открыть чертёж 1-464 →"
+        },
+        {
+          img: "img/infra-gas.jpg",
+          tag: "ТОЧКА 03 · ПРИДОРОЖНЫЙ СЕРВИС",
+          title: "Трасса и придорожная АЗС",
+          desc: "Магистраль с разделительной зелёной полосой, съездом на автозаправку, рекламным щитом, столбами освещения и грузовым транспортом.",
+          href: "blueprints.html",
+          cta: "Все чертежи →"
+        },
+        {
+          img: "img/roads-forest.jpg",
+          tag: "ТОЧКА 04 · ПРИГОРОД",
+          title: "Лесная развязка и поворот",
+          desc: "Участок загородного шоссе среди хвойного массива с расширением проезжей части, карманами для поворота и реалистичной разметкой.",
+          href: "blueprints.html",
+          cta: "Все чертежи →"
+        },
+        {
+          img: "img/roads-field.jpg",
+          tag: "ТОЧКА 05 · ПОДЪЕЗД К ГОРОДУ",
+          title: "Загородная магистраль в полях",
+          desc: "Четырёхполосная дорога, проходящая через бескрайние поля подсолнухов и пшеницы на подъезде к реке и городским кварталам.",
+          href: "https://www.youtube.com/@nesteysbuild",
+          cta: "Смотреть на YouTube →"
+        }
+      ];
+
+      const imgEl = document.getElementById("placeImg");
+      const tagEl = document.getElementById("placeTag");
+      const titleEl = document.getElementById("placeTitle");
+      const descEl = document.getElementById("placeDesc");
+      const ctaEl = document.getElementById("placeCta");
+      const btns = document.querySelectorAll("[data-place]");
+
+      btns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = PLACES[Number(btn.dataset.place)] || PLACES[0];
+          btns.forEach((b) => b.classList.toggle("is-active", b === btn));
+          imgEl.src = p.img;
+          imgEl.alt = p.title;
+          tagEl.textContent = p.tag;
+          titleEl.textContent = p.title;
+          descEl.textContent = p.desc;
+          ctaEl.href = p.href;
+          ctaEl.textContent = p.cta;
+          ctaEl.target = p.href.startsWith("http") ? "_blank" : "";
+          ctaEl.rel = p.href.startsWith("http") ? "noopener noreferrer" : "";
+        });
+      });
+
+      const grid = document.getElementById("chertogaGrid");
+      const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+      fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" })
+        .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+        .then((data) => {
+          const items = (data?.blueprints || []).filter((bp) => !Array.isArray(bp.sections) || bp.sections.includes("chertoga"));
+          if (!items.length) {
+            grid.innerHTML = `<p class="section-sub">Чертежи для Чертоги скоро появятся в каталоге.</p>`;
+            return;
+          }
+          grid.innerHTML = items.map((bp) => {
+            const preview = bp.preview || (String(bp.id || "").includes("1-464") ? "img/series-1-464.jpg" : "img/chertoga-cover.jpg");
+            const dims = bp.dimensions ? `${bp.dimensions.x}×${bp.dimensions.z} бл.` : "1:1";
+            const steps = bp.stepsCount ? ` · ${bp.stepsCount} шаг.` : "";
+            const tags = (bp.tags || []).slice(0, 4).map((t) => `<span>#${esc(t)}</span>`).join("");
+            return `
+              <article class="bp-card">
+                <div class="bp-card__media">
+                  <span class="bp-card__cat">${esc(bp.district || bp.category || "Чертога")}</span>
+                  <img src="${esc(preview)}" alt="${esc(bp.title)}" loading="lazy" />
+                  <span class="bp-card__dims">${esc(dims + steps)}</span>
+                </div>
+                <div class="bp-card__body">
+                  <h3 class="bp-card__title">${esc(bp.title)}</h3>
+                  <p class="bp-card__desc">${esc(bp.description || "")}</p>
+                  ${tags ? `<div class="bp-card__tags">${tags}</div>` : ""}
+                  <a href="cad.html?id=${encodeURIComponent(bp.id)}" class="btn btn--small btn--primary btn--full">Открыть в CAD →</a>
+                </div>
+              </article>`;
+          }).join("");
+        })
+        .catch(() => {
+          grid.innerHTML = `<p class="section-sub">Не удалось загрузить список чертежей из <code>data/index.json</code>.</p>`;
+        });
+    })();
+  </script>
 </body>
 </html>
