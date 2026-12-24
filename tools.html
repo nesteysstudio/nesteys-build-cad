@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Инструменты строителя — Nesteys Build</title>
+  <meta name="description" content="Бесплатные веб-инструменты для строителей Minecraft: подбор палитр и градиентов, 2D/3D CAD, генераторы геометрии, дорог и вывесок." />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
+
+  <script src="js/theme.js?v=12"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/tools.css?v=12" />
+</head>
+<body>
+
+  <!-- Шапка -->
+  <header class="site-header site-header--solid">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS <span class="text-accent">BUILD</span></span>
+      </a>
+
+      <nav class="header-nav" id="headerNav" aria-label="Основная навигация">
+        <a href="index.html" class="header-nav__link">Главная</a>
+        <a href="blueprints.html" class="header-nav__link">Чертежи</a>
+        <a href="chertoga.html" class="header-nav__link">Чертога</a>
+        <a href="tools.html" class="header-nav__link is-active">Инструменты</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Включить светлую тему">
+          <span class="theme-toggle__icon" aria-hidden="true">☀</span>
+          <span class="theme-toggle__label">Светлая</span>
+        </button>
+        <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="header-yt-btn" title="YouTube-канал Nesteys Build">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
+        <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Заголовок хаба -->
+  <section class="tools-hero">
+    <div class="container tools-hero__inner">
+      <div class="tools-hero__text">
+        <span class="mono-label">// NESTEYS BUILD · TOOLKIT</span>
+        <h1 class="tools-hero__title">ИНСТРУМЕНТЫ <span class="text-accent">СТРОИТЕЛЯ</span></h1>
+        <p class="tools-hero__sub">
+          Всё нужное для стройки в Minecraft в одном месте: подбор палитр, градиенты с командами WorldEdit, 2D/3D CAD и генераторы для городов. Работают в браузере с ванильными и твоими <code>.zip</code> текстурами.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Сетка инструментов -->
+  <main class="tool-main">
+    <div class="container">
+      <div class="tools-hub-grid">
+
+        <!-- 1. Палитры и градиенты (LIVE) -->
+        <article class="tool-hub-card is-live">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>
+            </span>
+            <span class="tool-hub-card__badge tool-hub-card__badge--live">Готов</span>
+          </div>
+          <h2 class="tool-hub-card__title">Палитры и градиенты</h2>
+          <p class="tool-hub-card__desc">
+            Подбор сочетаемых блоков, 2- и 3-точечные градиенты в CIELAB, микс «Анти-коробка» с живым превью стены 16×16, команда WorldEdit и пипетка цвета по фото.
+          </p>
+          <a href="palette.html" class="btn btn--small btn--primary btn--full">Открыть инструмент →</a>
+        </article>
+
+        <!-- 2. 2D + 3D CAD (LIVE) -->
+        <article class="tool-hub-card is-live">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            </span>
+            <span class="tool-hub-card__badge tool-hub-card__badge--live">Готов</span>
+          </div>
+          <h2 class="tool-hub-card__title">2D + 3D CAD-мастерская</h2>
+          <p class="tool-hub-card__desc">
+            Пошаговые чертежи 1:1 с осями, линейкой, 2D-разрезами, встроенным 3D-движком, сменой материалов во вкладке «Дизайн» и сметой в стаках.
+          </p>
+          <a href="cad.html" class="btn btn--small btn--primary btn--full">Открыть CAD →</a>
+        </article>
+
+        <!-- 3. Круги, овалы и арки -->
+        <article class="tool-hub-card">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+            </span>
+            <span class="tool-hub-card__badge">Следующий</span>
+          </div>
+          <h2 class="tool-hub-card__title">Круги, овалы и арки</h2>
+          <p class="tool-hub-card__desc">
+            Точная раскладка кругов, сфер, куполов и арок для мостов с подсчётом длин сегментов, чётным/нечётным центром и сглаживанием ступенями.
+          </p>
+          <button type="button" class="btn btn--small btn--ghost btn--full" disabled style="opacity:0.55;cursor:default;">В разработке</button>
+        </article>
+
+        <!-- 4. Кривые дороги и развязки -->
+        <article class="tool-hub-card">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19c4-1 5-14 16-14"/><path d="M4 13c4-1 5-8 16-8" stroke-dasharray="3 3"/></svg>
+            </span>
+            <span class="tool-hub-card__badge">В плане</span>
+          </div>
+          <h2 class="tool-hub-card__title">Кривые дороги и трассы</h2>
+          <p class="tool-hub-card__desc">
+            Генератор плавных поворотов, полос разгона и дорожной разметки по кривым Безье прямо на воксельной сетке 1:1.
+          </p>
+          <button type="button" class="btn btn--small btn--ghost btn--full" disabled style="opacity:0.55;cursor:default;">Скоро</button>
+        </article>
+
+        <!-- 5. Вывески и стелы на кириллице -->
+        <article class="tool-hub-card">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+            </span>
+            <span class="tool-hub-card__badge">В плане</span>
+          </div>
+          <h2 class="tool-hub-card__title">Вывески и стелы (А–Я)</h2>
+          <p class="tool-hub-card__desc">
+            Пиксельный генератор русских и латинских надписей 3×5, 5×7 и 7×9 для въездных стел городов, названий ЖК и вывесок магазинов.
+          </p>
+          <button type="button" class="btn btn--small btn--ghost btn--full" disabled style="opacity:0.55;cursor:default;">Скоро</button>
+        </article>
+
+        <!-- 6. Калькулятор стаков и сырья -->
+        <article class="tool-hub-card">
+          <div class="tool-hub-card__top">
+            <span class="tool-hub-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h8"/></svg>
+            </span>
+            <span class="tool-hub-card__badge">В плане</span>
+          </div>
+          <h2 class="tool-hub-card__title">Калькулятор ресурсов</h2>
+          <p class="tool-hub-card__desc">
+            Быстрый перевод количества блоков в стаки, шалкеры, двойные сундуки и пересчёт в исходное сырьё для выживания (брёвна, уголь, песок).
+          </p>
+          <button type="button" class="btn btn--small btn--ghost btn--full" disabled style="opacity:0.55;cursor:default;">Скоро</button>
+        </article>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Подвал -->
+  <footer class="site-footer">
+    <div class="container">
+      <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="yt-banner-card">
+        <div class="yt-banner-card__left">
+          <span class="yt-banner-card__icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          </span>
+          <div>
+            <h3 class="yt-banner-card__title">YOUTUBE · NESTEYS BUILD</h3>
+            <p class="yt-banner-card__sub">Стройка города Чертога, пошаговые гайды и таймлапсы</p>
+          </div>
+        </div>
+        <span class="btn btn--small btn--primary">Перейти на канал →</span>
+      </a>
+
+      <div class="footer-grid">
+        <div>
+          <a href="index.html" class="brand" style="color:var(--text-main);">
+            <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+            <span>NESTEYS <span class="text-accent">BUILD</span></span>
+          </a>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--text-muted);max-width:280px;">
+            Архитектура, градостроительство, чертежи 1:1 и инструменты для строителей Minecraft.
+          </p>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Навигация</h4>
+          <ul class="footer-links">
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="blueprints.html">Чертежи</a></li>
+            <li><a href="chertoga.html">Город Чертога</a></li>
+            <li><a href="cad.html">CAD-мастерская</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Инструменты</h4>
+          <ul class="footer-links">
+            <li><a href="tools.html">Все инструменты</a></li>
+            <li><a href="palette.html">Палитры и градиенты</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Канал</h4>
+          <ul class="footer-links">
+            <li><a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-meta">
+          <div class="gemini-badge" title="Сайт и инструменты разработаны при помощи Gemini">
+            <svg class="gemini-badge__icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="geminiGradTools" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4285F4"/>
+                  <stop offset="50%" stop-color="#9B72CB"/>
+                  <stop offset="100%" stop-color="#D96570"/>
+                </linearGradient>
+              </defs>
+              <path d="M14 1C14 8.2 19.8 14 27 14C19.8 14 14 19.8 14 27C14 19.8 8.2 14 1 14C8.2 14 14 8.2 14 1Z" fill="url(#geminiGradTools)"/>
+            </svg>
+            <span>Создано с помощью Gemini</span>
+          </div>
+          <span>© 2026 Nesteys Build</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> Tools v1.0 активен</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
