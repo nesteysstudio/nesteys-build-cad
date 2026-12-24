@@ -9,14 +9,14 @@
   <title>CAD-мастерская — Nesteys Build CAD</title>
   <meta name="description" content="Пошаговый 2D CAD-гайд 1:1 для Minecraft Java Edition: шаги с инструкциями, фото, выбором дизайна материалов, 2D-видами со всех сторон и сметой." />
 
-  <script src="js/theme.js?v=7"></script>
+  <script src="js/theme.js?v=8"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=7" />
-  <link rel="stylesheet" href="css/cad.css?v=7" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/cad.css?v=8" />
 </head>
 <body class="cad-page">
 
@@ -54,7 +54,7 @@
       <button type="button" class="tb-btn" id="openFileBtn">Открыть JSON</button>
       <button type="button" class="tb-btn tb-btn--primary" id="exportPngBtn">PNG</button>
       <button type="button" class="tb-btn mobile-only" id="toggleRightMobile">Смета</button>
-      <button type="button" class="tb-btn desktop-only is-active" id="toggleRightDesktop" title="Показать/скрыть инспектор">Смета</button>
+      <button type="button" class="tb-btn desktop-only is-active" id="toggleRightDesktop" title="Показать/скрыть инспектор">Инспектор</button>
     </div>
   </header>
 
@@ -62,133 +62,68 @@
   <div class="cad-workspace">
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
-    <!-- Левая панель: Шаги, активная инструкция и настройки -->
+    <!-- Левая панель: прогресс, активный шаг, список шагов и нижняя кнопка завершения -->
     <aside class="cad-panel" id="leftPanel" aria-label="Шаги постройки">
       <div class="panel-head">
         <span>Шаги постройки</span>
         <button type="button" class="panel-close-btn" id="closeLeftBtn" data-close-drawer aria-label="Скрыть панель">×</button>
       </div>
 
-      <div class="panel-section">
-        <div class="progress-box">
-          <div class="progress-head">
-            <span>Прогресс гайда</span>
-            <strong id="progressSummary">0 / 0</strong>
-          </div>
-          <div class="progress-bar" aria-hidden="true">
-            <div class="progress-bar__fill" id="progressBarFill"></div>
-          </div>
-        </div>
-
-        <!-- Карточка активного шага прямо внутри левой панели -->
-        <div class="step-card" id="stepGuideCard" hidden>
-          <div class="step-card__top">
-            <span class="step-cat-badge" id="stepCatBadge">Шаг 1</span>
-            <div class="step-card__nav">
-              <button type="button" class="ct-btn" id="prevStepBtn" title="Предыдущий шаг">←</button>
-              <button type="button" class="ct-btn" id="nextStepBtn" title="Следующий шаг">→</button>
-              <button type="button" class="ct-btn" id="toggleStepDoneBtn" title="Отметить шаг выполненным">✓</button>
+      <div class="panel-scroll">
+        <div class="panel-section">
+          <div class="progress-box">
+            <div class="progress-head">
+              <span>Прогресс гайда</span>
+              <strong id="progressSummary">0 / 0</strong>
+            </div>
+            <div class="progress-bar" aria-hidden="true">
+              <div class="progress-bar__fill" id="progressBarFill"></div>
             </div>
           </div>
 
-          <div>
-            <h2 class="step-card__title" id="stepGuideTitle">—</h2>
-            <div class="step-card__y" id="stepGuideY"></div>
+          <!-- Карточка активного шага -->
+          <div class="step-card" id="stepGuideCard" hidden>
+            <div class="step-card__top">
+              <span class="step-cat-badge" id="stepCatBadge">Шаг 1</span>
+              <div class="step-card__nav">
+                <button type="button" class="ct-btn" id="prevStepBtn" title="Предыдущий шаг">←</button>
+                <button type="button" class="ct-btn" id="nextStepBtn" title="Следующий шаг">→</button>
+                <button type="button" class="ct-btn" id="toggleStepDoneBtn" title="Отметить шаг выполненным">✓</button>
+              </div>
+            </div>
+
+            <div>
+              <h2 class="step-card__title" id="stepGuideTitle">—</h2>
+              <div class="step-card__y" id="stepGuideY"></div>
+            </div>
+
+            <p class="step-card__desc" id="stepGuideDesc"></p>
+            <div class="step-checklist" id="stepChecklist" hidden></div>
+            <div class="step-images-strip" id="stepImagesStrip" hidden></div>
+
+            <div class="step-scope-switch" role="group" aria-label="Показ шагов на холсте">
+              <button type="button" class="scope-pill" data-display-scope="step">Шаг</button>
+              <button type="button" class="scope-pill is-active" data-display-scope="cumulative">До шага</button>
+              <button type="button" class="scope-pill" data-display-scope="all">Весь дом</button>
+            </div>
+            <span class="panel-hint" id="stepMetaHint"></span>
           </div>
 
-          <p class="step-card__desc" id="stepGuideDesc"></p>
-          <div class="step-checklist" id="stepChecklist" hidden></div>
-          <div class="step-images-strip" id="stepImagesStrip" hidden></div>
-
-          <div class="step-scope-switch" role="group" aria-label="Показ шагов на холсте">
-            <button type="button" class="scope-pill" data-display-scope="step">Шаг</button>
-            <button type="button" class="scope-pill is-active" data-display-scope="cumulative">До шага</button>
-            <button type="button" class="scope-pill" data-display-scope="all">Весь дом</button>
+          <!-- Список всех шагов -->
+          <div class="layer-stack" id="layerStack">
+            <p class="panel-hint">Откройте JSON-файл гайда, чтобы увидеть шаги.</p>
           </div>
-          <span class="panel-hint" id="stepMetaHint"></span>
-        </div>
-
-        <!-- Список всех шагов -->
-        <div class="layer-stack" id="layerStack">
-          <p class="panel-hint">Откройте JSON-файл гайда, чтобы увидеть шаги.</p>
         </div>
       </div>
 
-      <details class="panel-details">
-        <summary>Срез плана и подложка</summary>
-        <div class="panel-details__body">
-          <span class="panel-label">Срез плана (высота Y)</span>
-          <label class="toggle-row">
-            <span>Автоплан (весь шаг)</span>
-            <input type="checkbox" id="sliceYAutoToggle" checked />
-          </label>
-          <div class="range-row">
-            <div class="range-head">
-              <span>Уровень среза</span>
-              <span id="sliceYVal">Автоплан</span>
-            </div>
-            <input type="range" id="sliceYRange" min="0" max="0" value="0" disabled />
-          </div>
-
-          <span class="panel-label" style="margin-top:4px;">Подложка (предыдущий шаг)</span>
-          <label class="toggle-row">
-            <span>Показывать подложку</span>
-            <input type="checkbox" id="onionToggle" checked />
-          </label>
-          <div class="range-row">
-            <div class="range-head">
-              <span>Прозрачность</span>
-              <span id="onionOpacityVal">30%</span>
-            </div>
-            <input type="range" id="onionOpacity" min="5" max="80" value="30" />
-          </div>
-          <label class="range-row">
-            <span>Опорный шаг</span>
-            <select id="onionRefSelect" class="cad-select"></select>
-          </label>
-        </div>
-      </details>
-
-      <details class="panel-details">
-        <summary>Сетка, оси и текстуры</summary>
-        <div class="panel-details__body">
-          <label class="toggle-row">
-            <span>Оси (1.. · А..)</span>
-            <input type="checkbox" id="showAxesToggle" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Сетка 1:1</span>
-            <input type="checkbox" id="showGridToggle" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Направляющие 5×5</span>
-            <input type="checkbox" id="showMajorToggle" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Линейка X / Z / Y</span>
-            <input type="checkbox" id="showRulersToggle" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Подписи и зоны</span>
-            <input type="checkbox" id="showShaftLabelsToggle" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Мебель (план)</span>
-            <input type="checkbox" id="showFurnitureToggle" checked />
-          </label>
-
-          <span class="panel-label" style="margin-top:6px;">Текстуры Minecraft</span>
-          <p class="panel-hint" id="texPackStatus">Источник: Ваниль (онлайн)</p>
-          <input type="file" id="texPackInput" accept=".zip,application/zip,application/x-zip-compressed" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
-          <label for="texPackInput" class="tb-btn" id="loadTexPackBtn" style="width:100%;">Загрузить пак .zip</label>
-          <button type="button" class="clear-hl-btn" id="resetTexPackBtn" hidden>Вернуть ваниль</button>
-        </div>
-      </details>
+      <!-- Закреплённая нижняя кнопка завершения шага -->
+      <div class="panel-footer" id="stepFooterWrap" hidden>
+        <button type="button" class="step-finish-btn" id="completeStepFooterBtn">✓ Завершить шаг и дальше →</button>
+      </div>
     </aside>
 
     <!-- Центральная зона: чистый холст + плавающие нижние HUD -->
     <main class="cad-stage" id="cadStage">
-      <!-- Панель ортогональных 2D-видов (видна только в режиме «Виды») -->
       <div class="views-bar" id="viewsBar" hidden role="toolbar" aria-label="2D-виды проекта">
         <div class="view-dir-group" role="group" aria-label="Направление вида">
           <button type="button" class="ct-btn is-active" data-ortho-dir="top">Сверху</button>
@@ -213,10 +148,9 @@
 
       <canvas id="cadCanvas" class="cad-canvas"></canvas>
 
-      <!-- Пустое состояние -->
       <div class="stage-empty" id="stageEmpty" hidden>
         <div class="stage-empty__card">
-          <div class="mono-label">// NESTEYS BUILD CAD · 2D GUIDE v3.1</div>
+          <div class="mono-label">// NESTEYS BUILD CAD · 2D GUIDE v3.2</div>
           <h2>В каталоге пока нет проектов</h2>
           <p>
             Откройте JSON-файл гайда или перетащите <code>.json</code> / ресурспак <code>.zip</code> прямо на холст.
@@ -235,7 +169,7 @@
         <span>.json откроет пошаговый гайд · .zip подключит ресурспак Minecraft</span>
       </div>
 
-      <!-- Плавающий HUD внизу слева: координаты и блок -->
+      <!-- Плавающий HUD внизу слева -->
       <div class="hud-card hud-card--left">
         <div class="hud-card__row">
           <span class="hud-val" id="hudCoords">X:--  Z:--</span>
@@ -244,7 +178,7 @@
         <span class="hud-block" id="hudBlock">Наведите на чертёж</span>
       </div>
 
-      <!-- Плавающая панель инструментов внизу справа: зум + вписать/линейка -->
+      <!-- Плавающая панель инструментов внизу справа -->
       <div class="hud-card hud-card--right" role="toolbar" aria-label="Инструменты холста">
         <div class="hud-zoom-row">
           <button type="button" class="ct-btn" id="zoomOutBtn" title="Отдалить">−</button>
@@ -258,7 +192,7 @@
       </div>
     </main>
 
-    <!-- Правая панель: Инспектор («Блоки», «Дизайн», «Инфо») -->
+    <!-- Правая панель: Инспектор («Блоки», «Дизайн», «Срез / Вид», «Инфо») -->
     <aside class="cad-panel cad-panel--right" id="rightPanel" aria-label="Инспектор проекта">
       <div class="panel-head">
         <span>Инспектор</span>
@@ -268,6 +202,7 @@
       <div class="inspector-tabs" role="tablist">
         <button type="button" class="itab-btn is-active" data-itab="bom" role="tab">Блоки</button>
         <button type="button" class="itab-btn" data-itab="design" role="tab">Дизайн</button>
+        <button type="button" class="itab-btn" data-itab="view" role="tab">Срез / Вид</button>
         <button type="button" class="itab-btn" data-itab="info" role="tab">Инфо</button>
       </div>
 
@@ -324,7 +259,80 @@
         <button type="button" class="clear-hl-btn" id="resetDesignBtn" hidden>Сбросить дизайн к оригиналу</button>
       </div>
 
-      <!-- Вкладка 3: Информация и референсы -->
+      <!-- Вкладка 3: Срез плана, подложка, сетка и текстуры -->
+      <div class="itab-pane" id="viewPane" hidden>
+        <div class="view-section">
+          <span class="panel-label">Срез плана (высота Y)</span>
+          <label class="toggle-row">
+            <span>Автоплан (весь шаг)</span>
+            <input type="checkbox" id="sliceYAutoToggle" checked />
+          </label>
+          <div class="range-row">
+            <div class="range-head">
+              <span>Уровень среза</span>
+              <span id="sliceYVal">Автоплан</span>
+            </div>
+            <input type="range" id="sliceYRange" min="0" max="0" value="0" disabled />
+          </div>
+        </div>
+
+        <div class="view-section">
+          <span class="panel-label">Подложка (предыдущий шаг)</span>
+          <label class="toggle-row">
+            <span>Показывать подложку</span>
+            <input type="checkbox" id="onionToggle" checked />
+          </label>
+          <div class="range-row">
+            <div class="range-head">
+              <span>Прозрачность</span>
+              <span id="onionOpacityVal">30%</span>
+            </div>
+            <input type="range" id="onionOpacity" min="5" max="80" value="30" />
+          </div>
+          <label class="range-row">
+            <span>Опорный шаг</span>
+            <select id="onionRefSelect" class="cad-select"></select>
+          </label>
+        </div>
+
+        <div class="view-section">
+          <span class="panel-label">Сетка и чертёж</span>
+          <label class="toggle-row">
+            <span>Оси (1.. · А..)</span>
+            <input type="checkbox" id="showAxesToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Сетка 1:1</span>
+            <input type="checkbox" id="showGridToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Направляющие 5×5</span>
+            <input type="checkbox" id="showMajorToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Линейка X / Z / Y</span>
+            <input type="checkbox" id="showRulersToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Подписи и зоны</span>
+            <input type="checkbox" id="showShaftLabelsToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Мебель (план)</span>
+            <input type="checkbox" id="showFurnitureToggle" checked />
+          </label>
+        </div>
+
+        <div class="view-section">
+          <span class="panel-label">Текстуры Minecraft</span>
+          <p class="panel-hint" id="texPackStatus">Источник: Ваниль (онлайн)</p>
+          <input type="file" id="texPackInput" accept=".zip,application/zip,application/x-zip-compressed" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
+          <label for="texPackInput" class="tb-btn" id="loadTexPackBtn" style="width:100%;">Загрузить пак .zip</label>
+          <button type="button" class="clear-hl-btn" id="resetTexPackBtn" hidden>Вернуть ваниль</button>
+        </div>
+      </div>
+
+      <!-- Вкладка 4: Информация и референсы -->
       <div class="itab-pane" id="infoPane" hidden></div>
     </aside>
   </div>
@@ -397,9 +405,9 @@
     </div>
   </div>
 
-  <script src="js/textures.js?v=7"></script>
-  <script src="js/importers/json.js?v=7"></script>
-  <script src="js/furniture2d.js?v=7"></script>
-  <script src="js/cad.js?v=7"></script>
+  <script src="js/textures.js?v=8"></script>
+  <script src="js/importers/json.js?v=8"></script>
+  <script src="js/furniture2d.js?v=8"></script>
+  <script src="js/cad.js?v=8"></script>
 </body>
 </html>
