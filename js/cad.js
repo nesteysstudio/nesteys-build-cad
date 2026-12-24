@@ -1,40 +1,40 @@
 /* ==========================================================================
-   Nesteys Build CAD — Пошаговый 2D + 3D CAD-движок v3.3
+   Nesteys Build CAD — Пошаговый 2D + 3D CAD-движок v4.0
    Режимы: «Чертёж», «Блоки», «Виды» (Сверху/Спереди/Сзади/Слева/Справа +
-   контрастные продухи/плиты + разрез + Y=0). Вкладки Инспектора: Блоки,
-   Дизайн, Срез/Вид, Инфо. Кнопка завершения шага внизу левой панели.
+   контрастные продухи/плиты + разрез + Y=0) и «3D». Фирменная красная
+   палитра Nesteys Build (#0B0C10 + #E5192B / #FE0000).
    ========================================================================== */
 
 (function () {
   const THEMES = {
     light: {
-      isLight: true, bg: "#FFFFFF", canvasBg: "#F8FAFC", panel: "#F3F5F9",
-      gridMinor: "#E5E9F0", gridMajor: "#C7D0DE", gridOverBlocks: "rgba(20, 24, 32, 0.16)",
-      bgGridLine: "rgba(199, 208, 222, 0.55)", border: "#141820", text: "#141820", muted: "#526074",
-      yellow: "#D99A00", yellowFill: "#FFC400", crimson: "#D41C4E", dig: "#EA580C",
-      digFill: "rgba(234, 88, 12, 0.14)", axisLine: "rgba(82, 96, 116, 0.42)", axisDim: "rgba(82, 96, 116, 0.68)",
-      overlayBg: "rgba(255, 255, 255, 0.92)", wallBg: "#CBD5E1", wallHatch: "rgba(20, 24, 32, 0.24)",
+      isLight: true, bg: "#F5F6F8", canvasBg: "#FFFFFF", panel: "#FFFFFF",
+      gridMinor: "#E5E8EF", gridMajor: "#CBD2DF", gridOverBlocks: "rgba(17, 19, 24, 0.16)",
+      bgGridLine: "rgba(203, 210, 223, 0.52)", border: "#111318", text: "#111318", muted: "#5F697A",
+      yellow: "#D91627", yellowFill: "#E5192B", crimson: "#FE0000", dig: "#EA580C",
+      digFill: "rgba(234, 88, 12, 0.14)", axisLine: "rgba(95, 105, 122, 0.42)", axisDim: "rgba(95, 105, 122, 0.7)",
+      overlayBg: "rgba(255, 255, 255, 0.94)", wallBg: "#CBD5E1", wallHatch: "rgba(17, 19, 24, 0.24)",
       partitionBg: "#E2E8F0", floorBg: "#F1F5F9", doorBg: "#FFFFFF", glassBg: "rgba(14, 165, 233, 0.18)",
-      shaftBg: "rgba(212, 28, 78, 0.14)", furnBg: "rgba(100, 116, 139, 0.12)", furnBorder: "rgba(71, 85, 105, 0.55)",
-      hoverStroke: "#141820", groundLine: "#D41C4E", cellBorder: "rgba(0, 0, 0, 0.18)",
-      columnFill: "#141820", columnX: "#FFFFFF", stepLine: "rgba(20, 24, 32, 0.36)", ventHole: "#1E293B"
+      shaftBg: "rgba(229, 25, 43, 0.15)", furnBg: "rgba(100, 116, 139, 0.12)", furnBorder: "rgba(71, 85, 105, 0.55)",
+      hoverStroke: "#E5192B", groundLine: "#E5192B", cellBorder: "rgba(0, 0, 0, 0.18)",
+      columnFill: "#111318", columnX: "#FFFFFF", stepLine: "rgba(17, 19, 24, 0.36)", ventHole: "#1E293B"
     },
     dark: {
-      isLight: false, bg: "#1A1D24", canvasBg: "#161920", panel: "#15181F",
-      gridMinor: "#262B36", gridMajor: "#3A4252", gridOverBlocks: "rgba(255, 255, 255, 0.12)",
-      bgGridLine: "rgba(38, 43, 54, 0.45)", border: "#FFFFFF", text: "#FFFFFF", muted: "#94A3B8",
-      yellow: "#FFC400", yellowFill: "#FFC400", crimson: "#EE225A", dig: "#FB923C",
-      digFill: "rgba(251, 146, 60, 0.16)", axisLine: "rgba(148, 163, 184, 0.32)", axisDim: "rgba(148, 163, 184, 0.55)",
-      overlayBg: "rgba(21, 24, 31, 0.92)", wallBg: "#2b3342", wallHatch: "rgba(226, 232, 240, 0.24)",
-      partitionBg: "#222834", floorBg: "#222733", doorBg: "#1d222d", glassBg: "rgba(56, 189, 248, 0.16)",
-      shaftBg: "rgba(238, 34, 90, 0.22)", furnBg: "rgba(148, 163, 184, 0.16)", furnBorder: "rgba(226, 232, 240, 0.5)",
-      hoverStroke: "rgba(255, 255, 255, 0.8)", groundLine: "#EE225A", cellBorder: "rgba(0, 0, 0, 0.24)",
-      columnFill: "#FFFFFF", columnX: "#1A1D24", stepLine: "rgba(255, 255, 255, 0.42)", ventHole: "#090B10"
+      isLight: false, bg: "#0B0C10", canvasBg: "#12141A", panel: "#14161C",
+      gridMinor: "#1D202A", gridMajor: "#2D3342", gridOverBlocks: "rgba(255, 255, 255, 0.12)",
+      bgGridLine: "rgba(45, 51, 66, 0.36)", border: "#FFFFFF", text: "#FFFFFF", muted: "#8A92A3",
+      yellow: "#FF3347", yellowFill: "#E5192B", crimson: "#FE0000", dig: "#FB923C",
+      digFill: "rgba(251, 146, 60, 0.16)", axisLine: "rgba(138, 146, 163, 0.32)", axisDim: "rgba(138, 146, 163, 0.56)",
+      overlayBg: "rgba(14, 16, 22, 0.92)", wallBg: "#252A36", wallHatch: "rgba(226, 232, 240, 0.22)",
+      partitionBg: "#1C202B", floorBg: "#171A22", doorBg: "#161922", glassBg: "rgba(56, 189, 248, 0.16)",
+      shaftBg: "rgba(229, 25, 43, 0.24)", furnBg: "rgba(148, 163, 184, 0.16)", furnBorder: "rgba(226, 232, 240, 0.48)",
+      hoverStroke: "#FF3347", groundLine: "#FE0000", cellBorder: "rgba(0, 0, 0, 0.26)",
+      columnFill: "#FFFFFF", columnX: "#0B0C10", stepLine: "rgba(255, 255, 255, 0.42)", ventHole: "#06070A"
     }
   };
 
   function T() {
-    return (window.NesteysTheme ? window.NesteysTheme.get() : "light") === "dark" ? THEMES.dark : THEMES.light;
+    return (window.NesteysTheme ? window.NesteysTheme.get() : "dark") === "dark" ? THEMES.dark : THEMES.light;
   }
 
   const BLOCK_NAMES_RU = {
@@ -744,7 +744,8 @@
     }
     targetCtx.restore();
   }
-function drawLayerCells(targetCtx, step, grid, digGrid, palette, dims, ox, oy, cell, opts) {
+
+  function drawLayerCells(targetCtx, step, grid, digGrid, palette, dims, ox, oy, cell, opts) {
     const th = T(), { mode, isOnion = false, opacity = 1, highlightKey = null, showShaftLabels = true, showFurniture = false, viewBounds = null, uiScale = 1, cacheTag = "" } = opts;
     const w = dims.x, h = dims.z;
     const isSolidAt = (x, z) => {
@@ -1072,8 +1073,7 @@ function drawLayerCells(targetCtx, step, grid, digGrid, palette, dims, ox, oy, c
     targetCtx.fillText(text, px + tw / 2, py + 11.5);
     targetCtx.restore();
   }
-
-  function renderCanvas() {
+   function renderCanvas() {
     if (!els.canvas || !ctx) return;
     const th = T(), rect = els.canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const tW = Math.max(1, Math.round(rect.width * dpr)), tH = Math.max(1, Math.round(rect.height * dpr));
@@ -1419,7 +1419,8 @@ function drawLayerCells(targetCtx, step, grid, digGrid, palette, dims, ox, oy, c
       else els.completeStepFooterBtn.textContent = hasNext ? "Шаг выполнен · Дальше →" : "↺ Снять отметку выполнения";
     }
   }
-function renderBomPanel() {
+
+  function renderBomPanel() {
     const { items, total, digTotal } = computeBom(state.bomScope);
     els.bomTotal.textContent = `${total} шт.`;
     els.bomStacks.textContent = formatStacks(total);
