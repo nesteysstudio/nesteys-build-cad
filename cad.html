@@ -7,16 +7,16 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>CAD-мастерская — Nesteys Build CAD</title>
-  <meta name="description" content="Пошаговый 2D CAD-гайд 1:1 для Minecraft Java Edition: шаги с инструкциями, фото, выбором дизайна материалов, 2D-видами со всех сторон и сметой." />
+  <meta name="description" content="Пошаговый 2D/3D CAD-гайд 1:1 для Minecraft Java Edition: шаги с инструкциями, выбор дизайна материалов, 2D-виды, встроенный 3D-движок и смета." />
 
-  <script src="js/theme.js?v=8"></script>
+  <script src="js/theme.js?v=10"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=8" />
-  <link rel="stylesheet" href="css/cad.css?v=8" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/cad.css?v=10" />
 </head>
 <body class="cad-page">
 
@@ -42,6 +42,7 @@
         <button type="button" class="mode-btn is-active" data-view-mode="blueprint">Чертёж</button>
         <button type="button" class="mode-btn" data-view-mode="blocks">Блоки</button>
         <button type="button" class="mode-btn" data-view-mode="views">Виды</button>
+        <button type="button" class="mode-btn" data-view-mode="3d">3D</button>
       </div>
     </div>
 
@@ -122,8 +123,9 @@
       </div>
     </aside>
 
-    <!-- Центральная зона: чистый холст + плавающие нижние HUD -->
+    <!-- Центральная зона: 2D-холст, 3D WebGL-холст и плавающие HUD -->
     <main class="cad-stage" id="cadStage">
+      <!-- Панель ортогональных 2D-видов -->
       <div class="views-bar" id="viewsBar" hidden role="toolbar" aria-label="2D-виды проекта">
         <div class="view-dir-group" role="group" aria-label="Направление вида">
           <button type="button" class="ct-btn is-active" data-ortho-dir="top">Сверху</button>
@@ -146,11 +148,38 @@
         </label>
       </div>
 
+      <!-- Панель управления 3D-движком -->
+      <div class="views-bar toolbar-3d" id="toolbar3d" hidden role="toolbar" aria-label="Управление 3D-видом">
+        <div class="view-dir-group" role="group" aria-label="Ракурс 3D">
+          <button type="button" class="ct-btn is-active" data-3d-preset="iso">Изо</button>
+          <button type="button" class="ct-btn" data-3d-preset="front">Вход</button>
+          <button type="button" class="ct-btn" data-3d-preset="back">Тыл</button>
+          <button type="button" class="ct-btn" data-3d-preset="left">Слева</button>
+          <button type="button" class="ct-btn" data-3d-preset="right">Справа</button>
+          <button type="button" class="ct-btn" data-3d-preset="top">Сверху</button>
+        </div>
+        <span class="ct-sep"></span>
+        <label class="slice-cut-ctrl" title="Срезать верхние слои по высоте Y">
+          <input type="checkbox" id="cut3dToggle" />
+          <span>Срез Y</span>
+          <input type="range" id="cut3dRange" min="0" max="0" value="0" disabled />
+          <span id="cut3dVal">Всё</span>
+        </label>
+        <span class="ct-sep"></span>
+        <label class="slice-cut-ctrl" title="Показать сетку уровня земли Y=0">
+          <input type="checkbox" id="ground3dToggle" checked />
+          <span>Земля Y=0</span>
+        </label>
+      </div>
+
       <canvas id="cadCanvas" class="cad-canvas"></canvas>
+      <canvas id="cad3dCanvas" class="cad-canvas cad-canvas--3d" hidden></canvas>
+
+      <div class="hint-3d" id="hint3d" hidden>ЛКМ — вращать · ПКМ / Shift — сдвиг · Колесо — зум</div>
 
       <div class="stage-empty" id="stageEmpty" hidden>
         <div class="stage-empty__card">
-          <div class="mono-label">// NESTEYS BUILD CAD · 2D GUIDE v3.2</div>
+          <div class="mono-label">// NESTEYS BUILD CAD · 2D + 3D v3.3</div>
           <h2>В каталоге пока нет проектов</h2>
           <p>
             Откройте JSON-файл гайда или перетащите <code>.json</code> / ресурспак <code>.zip</code> прямо на холст.
@@ -249,12 +278,12 @@
         <div class="bom-list" id="bomList"></div>
 
         <button type="button" class="tb-btn" id="copyBomBtn" style="width:100%;">Копировать смету</button>
-        <p class="panel-hint">Нажмите на материал, чтобы подсветить его на чертеже.</p>
+        <p class="panel-hint">Нажмите на материал, чтобы подсветить его на чертеже и в 3D.</p>
       </div>
 
       <!-- Вкладка 2: Выбор дизайна / материалов блоков -->
       <div class="itab-pane" id="designPane" hidden>
-        <p class="panel-hint">Выберите материал для каждой части здания — текстуры, 2D-виды и смета обновятся автоматически.</p>
+        <p class="panel-hint">Выберите материал для каждой части здания — текстуры, 2D-виды, 3D-модель и смета обновятся автоматически.</p>
         <div class="design-groups" id="designGroupsList"></div>
         <button type="button" class="clear-hl-btn" id="resetDesignBtn" hidden>Сбросить дизайн к оригиналу</button>
       </div>
@@ -385,7 +414,7 @@
           </div>
 
           <button type="button" class="btn btn--primary" id="exportDownloadBtn" style="width:100%;">Скачать PNG</button>
-          <p class="panel-hint">Экспортируется текущий шаг, выбранный дизайн материалов, активная тема и текущий 2D-вид.</p>
+          <p class="panel-hint">Экспортируется текущий шаг, выбранный дизайн материалов, активная тема и текущий 2D или 3D-вид.</p>
         </div>
       </div>
     </div>
@@ -405,9 +434,10 @@
     </div>
   </div>
 
-  <script src="js/textures.js?v=8"></script>
-  <script src="js/importers/json.js?v=8"></script>
-  <script src="js/furniture2d.js?v=8"></script>
-  <script src="js/cad.js?v=8"></script>
+  <script src="js/textures.js?v=10"></script>
+  <script src="js/importers/json.js?v=10"></script>
+  <script src="js/furniture2d.js?v=10"></script>
+  <script src="js/cad-3d.js?v=10"></script>
+  <script src="js/cad.js?v=10"></script>
 </body>
 </html>
