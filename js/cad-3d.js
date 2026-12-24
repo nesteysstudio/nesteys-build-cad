@@ -1,7 +1,9 @@
 /* ==========================================================================
-   Nesteys Build CAD — Встроенный 3D WebGL воксельный движок (js/cad-3d.js) v4.0
+   Nesteys Build CAD — Встроенный 3D WebGL воксельный движок (js/cad-3d.js) v4.1
    Нулевые внешние зависимости (чистый WebGL 1.0).
    Фирменная тёмно-красная палитра (#0B0C10 + #E5192B / #FE0000).
+   Подложка в виде реальной земли Minecraft (дёрн Y=-1 + земля глубже) с сеткой
+   поверх и реальным вырезанием котлованов при выемке грунта (dig).
    ========================================================================== */
 
 (function () {
@@ -147,7 +149,7 @@
     return [x / w, y / w, z / w];
   }
 
-  // ---- Помощники текстур и цветов ----
+  // ---- Помощники текстур и процедурный дёрн / земля в стиле Minecraft ----
   function getTexEngine() { return window.NesteysCAD?.textures || null; }
   function unpackMeta(byte) {
     const fn = window.NesteysCAD?.VOXEL_META?.unpackVoxelMeta;
@@ -169,6 +171,73 @@
     return { shape, facing, half };
   }
 
+  function pixelHash(x, y, seed) {
+    let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) % 100;
+  }
+
+  function drawProceduralDirt(g, dx, dy, tileSize) {
+    const cell = tileSize / 16;
+    const palette = ["#866043", "#79553A", "#966C4A", "#6D4B32", "#5D3E29", "#8E6648"];
+    for (let py = 0; py < 16; py++) {
+      for (let px = 0; px < 16; px++) {
+        const h = pixelHash(px, py, 11);
+        g.fillStyle = h === 0 || h === 1 ? "#8A8A8A" : palette[h % palette.length];
+        g.fillRect(dx + px * cell, dy + py * cell, cell, cell);
+      }
+    }
+  }
+
+  function drawProceduralGrassTop(g, dx, dy, tileSize) {
+    const cell = tileSize / 16;
+    const palette = ["#6EAE45", "#79BC4D", "#639F3C", "#83C556", "#5B9436", "#74B549"];
+    for (let py = 0; py < 16; py++) {
+      for (let px = 0; px < 16; px++) {
+        const h = pixelHash(px, py, 29);
+        g.fillStyle = palette[h % palette.length];
+        g.fillRect(dx + px * cell, dy + py * cell, cell, cell);
+      }
+    }
+  }
+
+  function drawProceduralGrassSide(g, dx, dy, tileSize) {
+    drawProceduralDirt(g, dx, dy, tileSize);
+    const cell = tileSize / 16;
+    const grass = ["#6EAE45", "#79BC4D", "#5E9A38", "#82C455"];
+    const depths = [3, 4, 3, 2, 4, 5, 3, 2, 3, 4, 3, 2, 4, 3, 4, 3];
+    for (let px = 0; px < 16; px++) {
+      const d = depths[px];
+      for (let py = 0; py < d; py++) {
+        const h = pixelHash(px, py, 47);
+        g.fillStyle = py === d - 1 ? "#538A30" : grass[h % grass.length];
+        g.fillRect(dx + px * cell, dy + py * cell, cell, cell);
+      }
+    }
+  }
+
+  // Если ванильная текстура grass_block_top пришла в оттенках серого, аккуратно подкрашиваем в зелёный
+  function ensureGrassTopGreen(g, dx, dy, tileSize) {
+    try {
+      const img = g.getImageData(dx, dy, tileSize, tileSize);
+      const d = img.data;
+      let diffSum = 0, samples = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        if (d[i + 3] < 200) continue;
+        diffSum += Math.abs(d[i] - d[i + 1]) + Math.abs(d[i + 1] - d[i + 2]);
+        samples++;
+      }
+      if (samples > 0 && diffSum / samples < 10) {
+        for (let i = 0; i < d.length; i += 4) {
+          d[i]     = Math.min(255, Math.round(d[i]     * 0.55));
+          d[i + 1] = Math.min(255, Math.round(d[i + 1] * 0.84));
+          d[i + 2] = Math.min(255, Math.round(d[i + 2] * 0.36));
+        }
+        g.putImageData(img, dx, dy);
+      }
+    } catch (_) {}
+  }
+
   // ---- Класс 3D просмотрщика ----
   function createViewer3D() {
     let canvas = null, gl = null;
@@ -183,11 +252,14 @@
     let currentBuf = null;
     let currentOpts = { maxYCut: null, showGround: true, showDig: true, highlightKey: null, isDark: true };
     let atlasMap = new Map();
+    let terrainPreloaded = false;
     let hoverHit = null;
     let callbacks = {};
     let rafId = 0;
     let needsRender = false;
     let lastMvp = null, lastInvMvp = null;
+
+    const GROUND_PAD = 4;
 
     const cam = {
       target: [14, 0, 10.5],
@@ -269,6 +341,14 @@
     function buildTextureAtlas(model) {
       if (!gl || !model) return;
       const te = getTexEngine();
+      if (!terrainPreloaded && te?.preloadPalette) {
+        terrainPreloaded = true;
+        te.preloadPalette({
+          __terrain_grass: { block: "minecraft:grass_block", role: "park" },
+          __terrain_dirt: { block: "minecraft:dirt", role: "floor" }
+        });
+      }
+
       const TILE = 32, COLS = 16, SIZE = TILE * COLS;
       const off = document.createElement("canvas");
       off.width = SIZE; off.height = SIZE;
@@ -276,6 +356,31 @@
       g.imageSmoothingEnabled = false;
       atlasMap.clear();
       let slot = 0;
+
+      const reserveUv = (sig, col, row) => {
+        const eps = 0.0008;
+        atlasMap.set(sig, {
+          u0: col / COLS + eps,
+          v0: row / COLS + eps,
+          u1: (col + 1) / COLS - eps,
+          v1: (row + 1) / COLS - eps
+        });
+      };
+
+      const addTerrainTile = (sig, blockId, role, face, fallbackFn, checkGreen = false) => {
+        if (atlasMap.has(sig) || slot >= COLS * COLS) return;
+        const col = slot % COLS, row = Math.floor(slot / COLS);
+        const dx = col * TILE, dy = row * TILE;
+        const tile = te?.getTileCanvas ? te.getTileCanvas(blockId, role, face) : null;
+        if (tile) {
+          g.drawImage(tile, dx, dy, TILE, TILE);
+          if (checkGreen) ensureGrassTopGreen(g, dx, dy, TILE);
+        } else {
+          fallbackFn(g, dx, dy, TILE);
+        }
+        reserveUv(sig, col, row);
+        slot++;
+      };
 
       const addTile = (sig, blockId, role, face) => {
         if (atlasMap.has(sig) || slot >= COLS * COLS) return;
@@ -286,16 +391,22 @@
         const tile = (!isRodSprite && te?.getTileCanvas) ? te.getTileCanvas(blockId, role, face) : null;
         if (tile) {
           g.drawImage(tile, dx, dy, TILE, TILE);
+          if (bidLow === "minecraft:grass_block" && face === "top") ensureGrassTopGreen(g, dx, dy, TILE);
+        } else if (bidLow === "minecraft:grass_block") {
+          if (face === "top") drawProceduralGrassTop(g, dx, dy, TILE);
+          else if (face === "bottom") drawProceduralDirt(g, dx, dy, TILE);
+          else drawProceduralGrassSide(g, dx, dy, TILE);
+        } else if (bidLow === "minecraft:dirt") {
+          drawProceduralDirt(g, dx, dy, TILE);
         } else {
           let pair = te?.getBlockColorPair ? te.getBlockColorPair(blockId, role) : { base: "#8b929e", alt: "#6f7682" };
-          const bid = String(blockId || "").toLowerCase();
-          if (bid.includes("oxidized") && bid.includes("lightning_rod")) pair = { base: "#14b8a6", alt: "#0d9488" };
-          else if (bid.includes("lightning_rod")) pair = { base: "#f97316", alt: "#ea580c" };
-          else if (bid.includes("iron_block")) pair = { base: "#e2e6ec", alt: "#cfd6df" };
-          else if (bid.includes("gray_concrete_powder")) pair = { base: "#585d63", alt: "#464b51" };
-          else if (bid.includes("iron_door")) pair = { base: "#d8dee6", alt: "#aeb7c2" };
-          else if (bid.includes("chain")) pair = { base: "#475569", alt: "#334155" };
-          else if (bid.includes("end_rod")) pair = { base: "#f8fafc", alt: "#e2e8f0" };
+          if (bidLow.includes("oxidized") && bidLow.includes("lightning_rod")) pair = { base: "#14b8a6", alt: "#0d9488" };
+          else if (bidLow.includes("lightning_rod")) pair = { base: "#f97316", alt: "#ea580c" };
+          else if (bidLow.includes("iron_block")) pair = { base: "#e2e6ec", alt: "#cfd6df" };
+          else if (bidLow.includes("gray_concrete_powder")) pair = { base: "#585d63", alt: "#464b51" };
+          else if (bidLow.includes("iron_door")) pair = { base: "#d8dee6", alt: "#aeb7c2" };
+          else if (bidLow.includes("chain")) pair = { base: "#475569", alt: "#334155" };
+          else if (bidLow.includes("end_rod")) pair = { base: "#f8fafc", alt: "#e2e8f0" };
           g.fillStyle = pair.base;
           g.fillRect(dx, dy, TILE, TILE);
           g.fillStyle = pair.alt;
@@ -307,21 +418,20 @@
           g.strokeStyle = "rgba(0,0,0,0.16)";
           g.strokeRect(dx + 0.5, dy + 0.5, TILE - 1, TILE - 1);
         }
-        const eps = 0.0008;
-        atlasMap.set(sig, {
-          u0: col / COLS + eps,
-          v0: row / COLS + eps,
-          u1: (col + 1) / COLS - eps,
-          v1: (row + 1) / COLS - eps
-        });
+        reserveUv(sig, col, row);
         slot++;
       };
 
-      // Слот 0: чистый белый (для полупрозрачной выемки и фоллбэков)
+      // Слот 0: чистый белый (для полупрозрачной подсветки и фоллбэков)
       g.fillStyle = "#FFFFFF";
       g.fillRect(0, 0, TILE, TILE);
       atlasMap.set("__WHITE__", { u0: 0.002, v0: 0.002, u1: 1 / COLS - 0.002, v1: 1 / COLS - 0.002 });
       slot = 1;
+
+      // Слоты 1–3: подложка земли (дёрн сверху, бок дёрна, земля)
+      addTerrainTile("__GRASS_TOP__", "minecraft:grass_block", "park", "top", drawProceduralGrassTop, true);
+      addTerrainTile("__GRASS_SIDE__", "minecraft:grass_block", "park", "side", drawProceduralGrassSide, false);
+      addTerrainTile("__DIRT__", "minecraft:dirt", "floor", "top", drawProceduralDirt, false);
 
       Object.keys(model.palette).forEach((k) => {
         const e = model.palette[k];
@@ -340,7 +450,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
 
-    // ---- Генерация 3D-меша (кубы, плиты, ступени, двери, трубы, выемка) ----
+    // ---- Генерация 3D-меша (земля + котлован + кубы, плиты, ступени, двери, трубы) ----
     function pushQuad(arr, p0, p1, p2, p3, uv, s0, s1, s2, s3, tint) {
       const [tr, tg, tb, ta] = tint;
       const { u0, v0, u1, v1 } = uv;
@@ -392,25 +502,70 @@
       const maxCut = currentOpts.maxYCut !== null && currentOpts.maxYCut !== undefined ? currentOpts.maxYCut : m.maxY;
       const maxBy = Math.max(-1, Math.min(H - 1, maxCut - minY));
       const hlKey = currentOpts.highlightKey || null;
+      const showGround = Boolean(currentOpts.showGround);
 
       const solidCube = new Uint8Array(sliceLen * H);
       const isRodOrPipe = new Uint8Array(sliceLen * H);
+      let hasAnyDig = false;
+      let minDigY = null;
+      let hasSubsurfaceVoxels = false;
+      let minSubsurfaceY = 0;
+
       for (let by = 0; by <= maxBy; by++) {
+        const wy = minY + by;
         const off = by * sliceLen;
         for (let i = 0; i < sliceLen; i++) {
+          if (buf.digFlags && buf.digFlags[off + i] === 1) {
+            hasAnyDig = true;
+            if (minDigY === null || wy < minDigY) minDigY = wy;
+          }
           const kIdx = buf.voxels[off + i];
           if (kIdx === 0) continue;
           const e = palette[pk[kIdx]];
           if (!e || e.role === "air") continue;
+          if (wy <= -2) {
+            hasSubsurfaceVoxels = true;
+            if (wy < minSubsurfaceY) minSubsurfaceY = wy;
+          }
           const sh = resolveShape(e, buf.meta[off + i]).shape;
           if (sh === "cube" && !isTranslucentBlock(e)) solidCube[off + i] = 1;
           if (sh === "rod") isRodOrPipe[off + i] = 1;
         }
       }
 
+      // Параметры подложки земли (дёрн на Y=-1 + земля ниже до дна котлована/подвала)
+      const groundMinY = m.minY < 0
+        ? Math.min(m.minY, minDigY !== null ? minDigY - 1 : m.minY)
+        : -2;
+      const groundMaxY = Math.min(-1, maxCut);
+      const pad = GROUND_PAD;
+
       const isSolidAt = (x, by, z) => {
         if (x < 0 || z < 0 || by < 0 || x >= W || z >= D || by > maxBy) return 0;
         return solidCube[by * sliceLen + z * W + x];
+      };
+
+      const isTerrainAt = (x, wy, z) => {
+        if (!showGround || wy < groundMinY || wy > groundMaxY) return 0;
+        if (x < -pad || x >= W + pad || z < -pad || z >= D + pad) return 0;
+        if (x >= 0 && x < W && z >= 0 && z < D) {
+          const by = wy - minY;
+          if (by >= 0 && by < H) {
+            const vIdx = by * sliceLen + z * W + x;
+            if (buf.voxels[vIdx] > 0) return 0;
+            if (buf.digFlags && buf.digFlags[vIdx] === 1) return 0;
+          }
+          // В режиме «Только шаг» для подземных шагов (стены/трубы без флагов dig) оставляем внутренность подвала открытой
+          if (!hasAnyDig && hasSubsurfaceVoxels && x >= 1 && x <= W - 2 && z >= 1 && z <= D - 2 && wy >= Math.max(groundMinY + 1, minSubsurfaceY)) {
+            return 0;
+          }
+        }
+        return 1;
+      };
+
+      const isSolidWorld = (x, wy, z) => {
+        if (isSolidAt(x, wy - minY, z)) return 1;
+        return isTerrainAt(x, wy, z);
       };
 
       const isRodAt = (x, by, z) => {
@@ -429,10 +584,85 @@
         return occ === 0 ? 1.0 : occ === 1 ? 0.87 : occ === 2 ? 0.74 : 0.62;
       };
 
+      const emitAoCube = (arr, x, wy, z, uvTop, uvSide, uvBot, tint) => {
+        // +Y (верх)
+        if (!isSolidWorld(x, wy + 1, z)) {
+          const s0 = aoFactor(isSolidWorld(x - 1, wy + 1, z), isSolidWorld(x, wy + 1, z + 1), isSolidWorld(x - 1, wy + 1, z + 1));
+          const s1 = aoFactor(isSolidWorld(x + 1, wy + 1, z), isSolidWorld(x, wy + 1, z + 1), isSolidWorld(x + 1, wy + 1, z + 1));
+          const s2 = aoFactor(isSolidWorld(x + 1, wy + 1, z), isSolidWorld(x, wy + 1, z - 1), isSolidWorld(x + 1, wy + 1, z - 1));
+          const s3 = aoFactor(isSolidWorld(x - 1, wy + 1, z), isSolidWorld(x, wy + 1, z - 1), isSolidWorld(x - 1, wy + 1, z - 1));
+          pushQuad(arr, [x, wy + 1, z + 1], [x + 1, wy + 1, z + 1], [x + 1, wy + 1, z], [x, wy + 1, z], uvTop, s0, s1, s2, s3, tint);
+        }
+        // -Y (низ)
+        if (!isSolidWorld(x, wy - 1, z)) {
+          pushQuad(arr, [x, wy, z], [x + 1, wy, z], [x + 1, wy, z + 1], [x, wy, z + 1], uvBot, 0.56, 0.56, 0.56, 0.56, tint);
+        }
+        // +Z (юг)
+        if (!isSolidWorld(x, wy, z + 1)) {
+          const b = 0.86;
+          const s0 = b * aoFactor(isSolidWorld(x - 1, wy, z + 1), isSolidWorld(x, wy - 1, z + 1), isSolidWorld(x - 1, wy - 1, z + 1));
+          const s1 = b * aoFactor(isSolidWorld(x + 1, wy, z + 1), isSolidWorld(x, wy - 1, z + 1), isSolidWorld(x + 1, wy - 1, z + 1));
+          const s2 = b * aoFactor(isSolidWorld(x + 1, wy, z + 1), isSolidWorld(x, wy + 1, z + 1), isSolidWorld(x + 1, wy + 1, z + 1));
+          const s3 = b * aoFactor(isSolidWorld(x - 1, wy, z + 1), isSolidWorld(x, wy + 1, z + 1), isSolidWorld(x - 1, wy + 1, z + 1));
+          pushQuad(arr, [x, wy, z + 1], [x + 1, wy, z + 1], [x + 1, wy + 1, z + 1], [x, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
+        }
+        // -Z (север)
+        if (!isSolidWorld(x, wy, z - 1)) {
+          const b = 0.82;
+          const s0 = b * aoFactor(isSolidWorld(x + 1, wy, z - 1), isSolidWorld(x, wy - 1, z - 1), isSolidWorld(x + 1, wy - 1, z - 1));
+          const s1 = b * aoFactor(isSolidWorld(x - 1, wy, z - 1), isSolidWorld(x, wy - 1, z - 1), isSolidWorld(x - 1, wy - 1, z - 1));
+          const s2 = b * aoFactor(isSolidWorld(x - 1, wy, z - 1), isSolidWorld(x, wy + 1, z - 1), isSolidWorld(x - 1, wy + 1, z - 1));
+          const s3 = b * aoFactor(isSolidWorld(x + 1, wy, z - 1), isSolidWorld(x, wy + 1, z - 1), isSolidWorld(x + 1, wy + 1, z - 1));
+          pushQuad(arr, [x + 1, wy, z], [x, wy, z], [x, wy + 1, z], [x + 1, wy + 1, z], uvSide, s0, s1, s2, s3, tint);
+        }
+        // +X (восток)
+        if (!isSolidWorld(x + 1, wy, z)) {
+          const b = 0.72;
+          const s0 = b * aoFactor(isSolidWorld(x + 1, wy, z + 1), isSolidWorld(x + 1, wy - 1, z), isSolidWorld(x + 1, wy - 1, z + 1));
+          const s1 = b * aoFactor(isSolidWorld(x + 1, wy, z - 1), isSolidWorld(x + 1, wy - 1, z), isSolidWorld(x + 1, wy - 1, z - 1));
+          const s2 = b * aoFactor(isSolidWorld(x + 1, wy, z - 1), isSolidWorld(x + 1, wy + 1, z), isSolidWorld(x + 1, wy + 1, z - 1));
+          const s3 = b * aoFactor(isSolidWorld(x + 1, wy, z + 1), isSolidWorld(x + 1, wy + 1, z), isSolidWorld(x + 1, wy + 1, z + 1));
+          pushQuad(arr, [x + 1, wy, z + 1], [x + 1, wy, z], [x + 1, wy + 1, z], [x + 1, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
+        }
+        // -X (запад)
+        if (!isSolidWorld(x - 1, wy, z)) {
+          const b = 0.76;
+          const s0 = b * aoFactor(isSolidWorld(x - 1, wy, z - 1), isSolidWorld(x - 1, wy - 1, z), isSolidWorld(x - 1, wy - 1, z - 1));
+          const s1 = b * aoFactor(isSolidWorld(x - 1, wy, z + 1), isSolidWorld(x - 1, wy - 1, z), isSolidWorld(x - 1, wy - 1, z + 1));
+          const s2 = b * aoFactor(isSolidWorld(x - 1, wy, z + 1), isSolidWorld(x - 1, wy + 1, z), isSolidWorld(x - 1, wy + 1, z + 1));
+          const s3 = b * aoFactor(isSolidWorld(x - 1, wy, z - 1), isSolidWorld(x - 1, wy + 1, z), isSolidWorld(x - 1, wy + 1, z - 1));
+          pushQuad(arr, [x, wy, z], [x, wy, z + 1], [x, wy + 1, z + 1], [x, wy + 1, z], uvSide, s0, s1, s2, s3, tint);
+        }
+      };
+
       const opq = [];
       const trn = [];
       const whiteUv = atlasMap.get("__WHITE__") || { u0: 0, v0: 0, u1: 0.05, v1: 0.05 };
+      const grassTopUv = atlasMap.get("__GRASS_TOP__") || whiteUv;
+      const grassSideUv = atlasMap.get("__GRASS_SIDE__") || whiteUv;
+      const dirtUv = atlasMap.get("__DIRT__") || whiteUv;
 
+      // 1. Подложка в виде земли Minecraft (с реальными выкопанными котлованами и AO)
+      if (showGround && groundMaxY >= groundMinY) {
+        const groundTint = (hlKey && hlKey !== "__DIG__") ? [0.64, 0.67, 0.70, 1] : [1, 1, 1, 1];
+        for (let wy = groundMinY; wy <= groundMaxY; wy++) {
+          for (let z = -pad; z < D + pad; z++) {
+            for (let x = -pad; x < W + pad; x++) {
+              if (!isTerrainAt(x, wy, z)) continue;
+              const isGrass = wy === -1 && !isSolidAt(x, 0 - minY, z);
+              emitAoCube(
+                opq, x, wy, z,
+                isGrass ? grassTopUv : dirtUv,
+                isGrass ? grassSideUv : dirtUv,
+                dirtUv,
+                groundTint
+              );
+            }
+          }
+        }
+      }
+
+      // 2. Блоки постройки (+ подсветка выемки, если выключена земля или выбрана «Выемка» в смете)
       for (let by = 0; by <= maxBy; by++) {
         const wy = minY + by;
         const off = by * sliceLen;
@@ -443,16 +673,18 @@
             const kIdx = buf.voxels[vIdx];
 
             if (kIdx === 0) {
-              if (currentOpts.showDig && buf.digFlags && buf.digFlags[vIdx] === 1) {
+              // Когда земля включена — котлован реально выкопан в земле; оранжевую подсветку рисуем только при клике на «Выемка» в смете или при выключенной земле
+              const showOrangeDig = currentOpts.showDig && buf.digFlags && buf.digFlags[vIdx] === 1 && (!showGround || hlKey === "__DIG__");
+              if (showOrangeDig) {
                 let dMask = 0;
-                if (!isSameDig(x, by + 1, z) && !isSolidAt(x, by + 1, z)) dMask |= 1;
-                if (!isSameDig(x, by - 1, z) && !isSolidAt(x, by - 1, z)) dMask |= 2;
-                if (!isSameDig(x, by, z + 1) && !isSolidAt(x, by, z + 1)) dMask |= 4;
-                if (!isSameDig(x, by, z - 1) && !isSolidAt(x, by, z - 1)) dMask |= 8;
-                if (!isSameDig(x + 1, by, z) && !isSolidAt(x + 1, by, z)) dMask |= 16;
-                if (!isSameDig(x - 1, by, z) && !isSolidAt(x - 1, by, z)) dMask |= 32;
+                if (!isSameDig(x, by + 1, z) && !isSolidWorld(x, wy + 1, z)) dMask |= 1;
+                if (!isSameDig(x, by - 1, z) && !isSolidWorld(x, wy - 1, z)) dMask |= 2;
+                if (!isSameDig(x, by, z + 1) && !isSolidWorld(x, wy, z + 1)) dMask |= 4;
+                if (!isSameDig(x, by, z - 1) && !isSolidWorld(x, wy, z - 1)) dMask |= 8;
+                if (!isSameDig(x + 1, by, z) && !isSolidWorld(x + 1, wy, z)) dMask |= 16;
+                if (!isSameDig(x - 1, by, z) && !isSolidWorld(x - 1, wy, z)) dMask |= 32;
                 if (dMask) {
-                  const a = hlKey === "__DIG__" ? 0.45 : (hlKey ? 0.12 : 0.26);
+                  const a = hlKey === "__DIG__" ? 0.36 : (hlKey ? 0.12 : 0.26);
                   pushBox(trn, x + 0.02, wy + 0.02, z + 0.02, x + 0.98, wy + 0.98, z + 0.98, whiteUv, whiteUv, whiteUv, [0.95, 0.45, 0.09, a], dMask);
                 }
               }
@@ -472,7 +704,7 @@
             let tint = isTrans ? [1, 1, 1, 0.58] : [1, 1, 1, 1];
             if (hlKey) {
               if (hlKey === pKey) tint = [1.32, 0.46, 0.50, isTrans ? 0.88 : 1];
-              else tint = [0.38, 0.40, 0.44, isTrans ? 0.22 : 1];
+              else tint = [0.42, 0.44, 0.48, isTrans ? 0.22 : 1];
             }
 
             const { shape, facing, half } = resolveShape(entry, buf.meta[vIdx]);
@@ -484,56 +716,15 @@
                   if (nx < 0 || nz < 0 || nby < 0 || nx >= W || nz >= D || nby > maxBy) return false;
                   return buf.voxels[nby * sliceLen + nz * W + nx] === kIdx;
                 };
-                if (!isSolidAt(x, by + 1, z) && !sameT(x, by + 1, z)) mask |= 1;
-                if (!isSolidAt(x, by - 1, z) && !sameT(x, by - 1, z)) mask |= 2;
-                if (!isSolidAt(x, by, z + 1) && !sameT(x, by, z + 1)) mask |= 4;
-                if (!isSolidAt(x, by, z - 1) && !sameT(x, by, z - 1)) mask |= 8;
-                if (!isSolidAt(x + 1, by, z) && !sameT(x + 1, by, z)) mask |= 16;
-                if (!isSolidAt(x - 1, by, z) && !sameT(x - 1, by, z)) mask |= 32;
+                if (!isSolidWorld(x, wy + 1, z) && !sameT(x, by + 1, z)) mask |= 1;
+                if (!isSolidWorld(x, wy - 1, z) && !sameT(x, by - 1, z)) mask |= 2;
+                if (!isSolidWorld(x, wy, z + 1) && !sameT(x, by, z + 1)) mask |= 4;
+                if (!isSolidWorld(x, wy, z - 1) && !sameT(x, by, z - 1)) mask |= 8;
+                if (!isSolidWorld(x + 1, wy, z) && !sameT(x + 1, by, z)) mask |= 16;
+                if (!isSolidWorld(x - 1, wy, z) && !sameT(x - 1, by, z)) mask |= 32;
                 if (mask) pushBox(targetArr, x, wy, z, x + 1, wy + 1, z + 1, uvTop, uvSide, uvBot, tint, mask);
               } else {
-                if (!isSolidAt(x, by + 1, z)) {
-                  const s0 = aoFactor(isSolidAt(x - 1, by + 1, z), isSolidAt(x, by + 1, z + 1), isSolidAt(x - 1, by + 1, z + 1));
-                  const s1 = aoFactor(isSolidAt(x + 1, by + 1, z), isSolidAt(x, by + 1, z + 1), isSolidAt(x + 1, by + 1, z + 1));
-                  const s2 = aoFactor(isSolidAt(x + 1, by + 1, z), isSolidAt(x, by + 1, z - 1), isSolidAt(x + 1, by + 1, z - 1));
-                  const s3 = aoFactor(isSolidAt(x - 1, by + 1, z), isSolidAt(x, by + 1, z - 1), isSolidAt(x - 1, by + 1, z - 1));
-                  pushQuad(targetArr, [x, wy + 1, z + 1], [x + 1, wy + 1, z + 1], [x + 1, wy + 1, z], [x, wy + 1, z], uvTop, s0, s1, s2, s3, tint);
-                }
-                if (!isSolidAt(x, by - 1, z)) {
-                  pushQuad(targetArr, [x, wy, z], [x + 1, wy, z], [x + 1, wy, z + 1], [x, wy, z + 1], uvBot, 0.56, 0.56, 0.56, 0.56, tint);
-                }
-                if (!isSolidAt(x, by, z + 1)) {
-                  const b = 0.86;
-                  const s0 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x, by - 1, z + 1), isSolidAt(x - 1, by - 1, z + 1));
-                  const s1 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x, by - 1, z + 1), isSolidAt(x + 1, by - 1, z + 1));
-                  const s2 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x, by + 1, z + 1), isSolidAt(x + 1, by + 1, z + 1));
-                  const s3 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x, by + 1, z + 1), isSolidAt(x - 1, by + 1, z + 1));
-                  pushQuad(targetArr, [x, wy, z + 1], [x + 1, wy, z + 1], [x + 1, wy + 1, z + 1], [x, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
-                }
-                if (!isSolidAt(x, by, z - 1)) {
-                  const b = 0.82;
-                  const s0 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x, by - 1, z - 1), isSolidAt(x + 1, by - 1, z - 1));
-                  const s1 = b * aoFactor(isSolidAt(x - 1, by, z - 1), isSolidAt(x, by - 1, z - 1), isSolidAt(x - 1, by - 1, z - 1));
-                  const s2 = b * aoFactor(isSolidAt(x - 1, by, z - 1), isSolidAt(x, by + 1, z - 1), isSolidAt(x - 1, by + 1, z - 1));
-                  const s3 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x, by + 1, z - 1), isSolidAt(x + 1, by + 1, z - 1));
-                  pushQuad(targetArr, [x + 1, wy, z], [x, wy, z], [x, wy + 1, z], [x + 1, wy + 1, z], uvSide, s0, s1, s2, s3, tint);
-                }
-                if (!isSolidAt(x + 1, by, z)) {
-                  const b = 0.72;
-                  const s0 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x + 1, by - 1, z), isSolidAt(x + 1, by - 1, z + 1));
-                  const s1 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x + 1, by - 1, z), isSolidAt(x + 1, by - 1, z - 1));
-                  const s2 = b * aoFactor(isSolidAt(x + 1, by, z - 1), isSolidAt(x + 1, by + 1, z), isSolidAt(x + 1, by + 1, z - 1));
-                  const s3 = b * aoFactor(isSolidAt(x + 1, by, z + 1), isSolidAt(x + 1, by + 1, z), isSolidAt(x + 1, by + 1, z + 1));
-                  pushQuad(targetArr, [x + 1, wy, z + 1], [x + 1, wy, z], [x + 1, wy + 1, z], [x + 1, wy + 1, z + 1], uvSide, s0, s1, s2, s3, tint);
-                }
-                if (!isSolidAt(x - 1, by, z)) {
-                  const b = 0.76;
-                  const s0 = b * aoFactor(isSolidAt(x - 1, by, z - 1), isSolidAt(x - 1, by - 1, z), isSolidAt(x - 1, by - 1, z - 1));
-                  const s1 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x - 1, by - 1, z), isSolidAt(x - 1, by - 1, z + 1));
-                  const s2 = b * aoFactor(isSolidAt(x - 1, by, z + 1), isSolidAt(x - 1, by + 1, z), isSolidAt(x - 1, by + 1, z + 1));
-                  const s3 = b * aoFactor(isSolidAt(x - 1, by, z - 1), isSolidAt(x - 1, by + 1, z), isSolidAt(x - 1, by + 1, z - 1));
-                  pushQuad(targetArr, [x, wy, z], [x, wy, z + 1], [x, wy + 1, z + 1], [x, wy + 1, z], uvSide, s0, s1, s2, s3, tint);
-                }
+                emitAoCube(targetArr, x, wy, z, uvTop, uvSide, uvBot, tint);
               }
             } else if (shape === "slab") {
               const isTop = half === "top";
@@ -564,9 +755,9 @@
               const rxN = isRodAt(x - 1, by, z), rxP = isRodAt(x + 1, by, z);
               const rzN = isRodAt(x, by, z - 1), rzP = isRodAt(x, by, z + 1);
               const ryN = isRodAt(x, by - 1, z), ryP = isRodAt(x, by + 1, z);
-              const wxN = isSolidAt(x - 1, by, z), wxP = isSolidAt(x + 1, by, z);
-              const wzN = isSolidAt(x, by, z - 1), wzP = isSolidAt(x, by, z + 1);
-              const wyN = isSolidAt(x, by - 1, z), wyP = isSolidAt(x, by + 1, z);
+              const wxN = isSolidWorld(x - 1, wy, z), wxP = isSolidWorld(x + 1, wy, z);
+              const wzN = isSolidWorld(x, wy, z - 1), wzP = isSolidWorld(x, wy, z + 1);
+              const wyN = isSolidWorld(x, wy - 1, z), wyP = isSolidWorld(x, wy + 1, z);
 
               const hasX = rxN || rxP, hasZ = rzN || rzP, hasY = ryN || ryP;
               const r = 0.11, hub = 0.16;
@@ -583,10 +774,10 @@
                 if (ryP || (hasY && wyP)) pushBox(targetArr, x + 0.5 - r, wy + 0.5, z + 0.5 - r, x + 0.5 + r, wy + 1, z + 0.5 + r, uvTop, uvSide, uvBot, tint, 63);
               }
             } else if (shape === "pane") {
-              const cx0 = isSolidAt(x - 1, by, z) ? x : x + 0.43;
-              const cx1 = isSolidAt(x + 1, by, z) ? x + 1 : x + 0.57;
-              const cz0 = isSolidAt(x, by, z - 1) ? z : z + 0.43;
-              const cz1 = isSolidAt(x, by, z + 1) ? z + 1 : z + 0.57;
+              const cx0 = isSolidWorld(x - 1, wy, z) ? x : x + 0.43;
+              const cx1 = isSolidWorld(x + 1, wy, z) ? x + 1 : x + 0.57;
+              const cz0 = isSolidWorld(x, wy, z - 1) ? z : z + 0.43;
+              const cz1 = isSolidWorld(x, wy, z + 1) ? z + 1 : z + 0.57;
               if (cx1 - cx0 > cz1 - cz0) pushBox(targetArr, cx0, wy, z + 0.43, cx1, wy + 1, z + 0.57, uvSide, uvSide, uvSide, tint, 63);
               else pushBox(targetArr, x + 0.43, wy, cz0, x + 0.57, wy + 1, cz1, uvSide, uvSide, uvSide, tint, 63);
             } else if (shape === "carpet") {
@@ -620,29 +811,35 @@
       if (!gl || !currentModel) { countLines = 0; return; }
       const W = currentModel.dimensions.x, D = currentModel.dimensions.z;
       const dark = Boolean(currentOpts.isDark);
+      const showGround = Boolean(currentOpts.showGround);
+      const maxCut = currentOpts.maxYCut !== null && currentOpts.maxYCut !== undefined ? currentOpts.maxYCut : currentModel.maxY;
       const lines = [];
 
-      if (currentOpts.showGround) {
-        const y0 = 0.005;
-        const pad = 4;
-        const cMin = dark ? [0.16, 0.19, 0.25, 0.55] : [0.72, 0.77, 0.84, 0.70];
-        const cMaj = dark ? [0.28, 0.33, 0.43, 0.82] : [0.52, 0.59, 0.69, 0.85];
-        const cRim = dark ? [0.96, 0.12, 0.20, 0.92] : [0.85, 0.09, 0.15, 0.92];
+      // Сетка 1:1 и 5×5 прямо поверх земли (Y=0) или на уровне среза, если срез ниже земли
+      const y0 = (showGround && maxCut < -1 ? maxCut + 1 : 0) + 0.008;
+      const pad = GROUND_PAD;
+      const cMin = showGround
+        ? (dark ? [1.0, 1.0, 1.0, 0.22] : [0.05, 0.08, 0.12, 0.25])
+        : (dark ? [0.18, 0.22, 0.30, 0.55] : [0.72, 0.77, 0.84, 0.70]);
+      const cMaj = showGround
+        ? (dark ? [1.0, 1.0, 1.0, 0.46] : [0.05, 0.08, 0.12, 0.52])
+        : (dark ? [0.30, 0.36, 0.48, 0.82] : [0.52, 0.59, 0.69, 0.85]);
+      const cRim = dark ? [0.98, 0.14, 0.22, 0.95] : [0.88, 0.08, 0.14, 0.95];
 
-        for (let x = -pad; x <= W + pad; x++) {
-          const isMaj = x >= 0 && x <= W && x % 5 === 0;
-          const col = (x === 0 || x === W) ? cRim : (isMaj ? cMaj : cMin);
-          pushLine(lines, x, y0, -pad, x, y0, D + pad, col[0], col[1], col[2], col[3]);
-        }
-        for (let z = -pad; z <= D + pad; z++) {
-          const isMaj = z >= 0 && z <= D && z % 5 === 0;
-          const col = (z === 0 || z === D) ? cRim : (isMaj ? cMaj : cMin);
-          pushLine(lines, -pad, y0, z, W + pad, y0, z, col[0], col[1], col[2], col[3]);
-        }
+      for (let x = -pad; x <= W + pad; x++) {
+        const isMaj = x >= 0 && x <= W && x % 5 === 0;
+        const col = (x === 0 || x === W) ? cRim : (isMaj ? cMaj : cMin);
+        pushLine(lines, x, y0, -pad, x, y0, D + pad, col[0], col[1], col[2], col[3]);
+      }
+      for (let z = -pad; z <= D + pad; z++) {
+        const isMaj = z >= 0 && z <= D && z % 5 === 0;
+        const col = (z === 0 || z === D) ? cRim : (isMaj ? cMaj : cMin);
+        pushLine(lines, -pad, y0, z, W + pad, y0, z, col[0], col[1], col[2], col[3]);
       }
 
-      const ay = Math.max(0.02, (currentModel.minY || 0) + 0.02);
-      pushLine(lines, 0, ay, 0, Math.min(6, W), ay, 0, 0.96, 0.12, 0.20, 1);
+      // Оси начала координат (X — красная, Z — синяя, Y — белая)
+      const ay = Math.max(0.025, (currentModel.minY || 0) + 0.025);
+      pushLine(lines, 0, ay, 0, Math.min(6, W), ay, 0, 0.98, 0.14, 0.22, 1);
       pushLine(lines, 0, ay, 0, 0, ay, Math.min(6, D), 0.20, 0.56, 0.96, 1);
       pushLine(lines, 0, currentModel.minY, 0, 0, currentModel.maxY + 2, 0, 0.92, 0.94, 0.98, 0.85);
 
@@ -781,19 +978,7 @@
       lastMvp = mat4Multiply(proj, view);
       lastInvMvp = mat4Invert(lastMvp);
 
-      if (countLines > 0) {
-        gl.useProgram(progLine);
-        gl.uniformMatrix4fv(progLine.loc.uMvp, false, lastMvp);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.bindBuffer(gl.ARRAY_BUFFER, vboLines);
-        gl.enableVertexAttribArray(progLine.loc.aPos);
-        gl.vertexAttribPointer(progLine.loc.aPos, 3, gl.FLOAT, false, 28, 0);
-        gl.enableVertexAttribArray(progLine.loc.aColor);
-        gl.vertexAttribPointer(progLine.loc.aColor, 4, gl.FLOAT, false, 28, 12);
-        gl.drawArrays(gl.LINES, 0, countLines);
-      }
-
+      // 1. Непрозрачные воксели (земля + здание)
       const drawVoxelBuf = (vbo, count, blend) => {
         if (count <= 0) return;
         gl.useProgram(progVoxel);
@@ -827,8 +1012,27 @@
       };
 
       drawVoxelBuf(vboOpaque, countOpaque, false);
+
+      // 2. Сетка поверх земли Y=0 и оси координат
+      if (countLines > 0) {
+        gl.useProgram(progLine);
+        gl.uniformMatrix4fv(progLine.loc.uMvp, false, lastMvp);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vboLines);
+        gl.enableVertexAttribArray(progLine.loc.aPos);
+        gl.vertexAttribPointer(progLine.loc.aPos, 3, gl.FLOAT, false, 28, 0);
+        gl.enableVertexAttribArray(progLine.loc.aColor);
+        gl.vertexAttribPointer(progLine.loc.aColor, 4, gl.FLOAT, false, 28, 12);
+        gl.drawArrays(gl.LINES, 0, countLines);
+        gl.depthMask(true);
+      }
+
+      // 3. Полупрозрачные воксели (стекло, вода, подсветка выемки)
       drawVoxelBuf(vboTrans, countTrans, true);
 
+      // 4. Рамка выбранного блока при наведении
       if (countHover > 0) {
         gl.useProgram(progLine);
         gl.uniformMatrix4fv(progLine.loc.uMvp, false, lastMvp);
