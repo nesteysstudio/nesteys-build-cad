@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Палитры и градиенты блоков — Nesteys Build</title>
+  <meta name="description" content="Подбор сочетаемых блоков Minecraft, генератор плавных градиентов с превью стены 16×16, командой WorldEdit и пипеткой цвета по фото." />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
+
+  <script src="js/theme.js?v=12"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/tools.css?v=12" />
+</head>
+<body>
+
+  <!-- Шапка -->
+  <header class="site-header site-header--solid">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS <span class="text-accent">BUILD</span></span>
+      </a>
+
+      <nav class="header-nav" id="headerNav" aria-label="Основная навигация">
+        <a href="index.html" class="header-nav__link">Главная</a>
+        <a href="blueprints.html" class="header-nav__link">Чертежи</a>
+        <a href="chertoga.html" class="header-nav__link">Чертога</a>
+        <a href="tools.html" class="header-nav__link is-active">Инструменты</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Включить светлую тему">
+          <span class="theme-toggle__icon" aria-hidden="true">☀</span>
+          <span class="theme-toggle__label">Светлая</span>
+        </button>
+        <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="header-yt-btn" title="YouTube-канал Nesteys Build">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
+        <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Заголовок инструмента -->
+  <section class="tools-hero">
+    <div class="container tools-hero__inner">
+      <div class="tools-hero__text">
+        <span class="mono-label">// <a href="tools.html" class="text-link">Инструменты</a> · 01</span>
+        <h1 class="tools-hero__title">ПАЛИТРЫ И <span class="text-accent">ГРАДИЕНТЫ</span></h1>
+        <p class="tools-hero__sub">
+          Выбирай любой блок, находи близкие по тону и контрастные сочетания, собирай плавные градиенты с живым превью стены и копируй готовые команды для WorldEdit.
+        </p>
+      </div>
+
+      <div class="pack-bar">
+        <span class="pack-bar__status" id="toolPackStatus">Текстуры: Ваниль</span>
+        <input type="file" id="toolPackInput" accept=".zip,application/zip,application/x-zip-compressed" hidden />
+        <label for="toolPackInput" class="btn btn--small btn--ghost" style="cursor:pointer;">Свой пак .zip</label>
+        <button type="button" class="btn btn--small" id="toolPackResetBtn" hidden>Ваниль</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Вкладки режимов -->
+  <div class="tool-tabs-bar">
+    <div class="container">
+      <div class="tool-tabs" role="tablist" aria-label="Режимы работы с палитрами">
+        <button type="button" class="tool-tab is-active" data-ptab="match" role="tab">1. С чем сочетается блок</button>
+        <button type="button" class="tool-tab" data-ptab="gradient" role="tab">2. Градиент, стена и WorldEdit</button>
+        <button type="button" class="tool-tab" data-ptab="picker" role="tab">3. Цвет / Фото → Блок</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Основная рабочая область -->
+  <main class="tool-main">
+    <div class="container">
+
+      <!-- ================================================================
+           ВКЛАДКА 1: ПОДБОРЩИК ПАЛИТР К БЛОКУ
+           ================================================================ -->
+      <section class="tool-pane" id="paneMatch">
+        <div class="tool-grid">
+          <!-- Левая колонка: каталог блоков -->
+          <aside class="tool-card tool-card--sticky">
+            <div class="tool-card__head">
+              <h2 class="tool-card__title">Выбери базовый блок</h2>
+              <span class="tool-card__meta" id="catalogCount">0 блоков</span>
+            </div>
+
+            <input type="search" id="blockSearch" class="tool-input" placeholder="Поиск: андезит, бетон, stone, birch..." aria-label="Поиск блока" />
+
+            <div class="mini-pills" id="blockCatPills"></div>
+
+            <div class="tool-checks">
+              <label class="tool-check">
+                <input type="checkbox" id="filterHasStairs" />
+                <span>Есть ступени и плиты</span>
+              </label>
+              <label class="tool-check">
+                <input type="checkbox" id="filterNoGravity" />
+                <span>Без сыпучих</span>
+              </label>
+            </div>
+
+            <div class="block-grid" id="blockGrid"></div>
+          </aside>
+
+          <!-- Правая колонка: сочетания и пресеты -->
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div class="tool-card">
+              <div class="selected-block-hero" id="matchSelectedCard"></div>
+
+              <div class="match-group">
+                <div class="match-group__head">
+                  <h3 class="match-group__title">Похожие по тону · текстурирование стены</h3>
+                  <button type="button" class="btn btn--small btn--primary" id="sendSimilarToWallBtn">Открыть этот микс в стене →</button>
+                </div>
+                <div class="match-cards" id="matchSimilarList"></div>
+              </div>
+
+              <div class="match-group">
+                <div class="match-group__head">
+                  <h3 class="match-group__title">Светлее · верх, карнизы, освещение</h3>
+                </div>
+                <div class="match-cards" id="matchLighterList"></div>
+              </div>
+
+              <div class="match-group">
+                <div class="match-group__head">
+                  <h3 class="match-group__title">Темнее · цоколь, швы, тени</h3>
+                </div>
+                <div class="match-cards" id="matchDarkerList"></div>
+              </div>
+
+              <div class="match-group">
+                <div class="match-group__head">
+                  <h3 class="match-group__title">Контрастные акценты · рамы, двери, декор</h3>
+                </div>
+                <div class="match-cards" id="matchContrastList"></div>
+              </div>
+            </div>
+
+            <!-- Готовые архитектурные пресеты -->
+            <div class="tool-card">
+              <div class="tool-card__head">
+                <h2 class="tool-card__title">Готовые городские палитры</h2>
+                <span class="tool-card__meta">Клик — загрузить в стену / градиент</span>
+              </div>
+              <div class="presets-grid" id="presetsGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           ВКЛАДКА 2: ГРАДИЕНТ + ПРЕВЬЮ СТЕНЫ + WORLDEDIT
+           ================================================================ -->
+      <section class="tool-pane" id="paneGradient" hidden>
+        <div class="tool-grid tool-grid--gradient">
+          <!-- Левая колонка: настройки градиента и микса -->
+          <aside class="tool-card tool-card--sticky">
+            <div class="tool-card__head">
+              <h2 class="tool-card__title">Параметры стены</h2>
+              <button type="button" class="mini-pill" id="gradRandomBtn">Случайный</button>
+            </div>
+
+            <div class="seg-switch" role="group" aria-label="Режим генерации стены">
+              <button type="button" class="seg-btn is-active" data-wall-mode="gradient">Плавный градиент</button>
+              <button type="button" class="seg-btn" data-wall-mode="mix">Микс / Анти-коробка</button>
+            </div>
+
+            <!-- Настройки режима «Градиент» -->
+            <div id="gradOnlyControls" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="anchor-row">
+                <button type="button" class="anchor-btn" id="gradStartBtn">
+                  <span class="anchor-btn__swatch" id="gradStartSwatch"></span>
+                  <span class="anchor-btn__text">
+                    <span class="anchor-btn__label">Начальный блок (верх / лево)</span>
+                    <span class="anchor-btn__name" id="gradStartName">—</span>
+                  </span>
+                </button>
+                <button type="button" class="btn btn--small" id="gradSwapBtn" title="Поменять местами">⇅</button>
+              </div>
+
+              <label class="tool-check">
+                <input type="checkbox" id="gradUseMid" />
+                <span>Добавить промежуточный блок (3 точки)</span>
+              </label>
+
+              <button type="button" class="anchor-btn" id="gradMidBtn" hidden>
+                <span class="anchor-btn__swatch" id="gradMidSwatch"></span>
+                <span class="anchor-btn__text">
+                  <span class="anchor-btn__label">Центральный блок</span>
+                  <span class="anchor-btn__name" id="gradMidName">—</span>
+                </span>
+              </button>
+
+              <button type="button" class="anchor-btn" id="gradEndBtn">
+                <span class="anchor-btn__swatch" id="gradEndSwatch"></span>
+                <span class="anchor-btn__text">
+                  <span class="anchor-btn__label">Конечный блок (низ / право)</span>
+                  <span class="anchor-btn__name" id="gradEndName">—</span>
+                </span>
+              </button>
+
+              <div class="tool-range-group">
+                <div class="tool-range-head">
+                  <span>Количество блоков в переходе</span>
+                  <strong id="gradStepsVal">7</strong>
+                </div>
+                <input type="range" id="gradSteps" min="3" max="14" value="7" />
+              </div>
+
+              <div class="seg-switch" role="group" aria-label="Направление градиента">
+                <button type="button" class="seg-btn is-active" data-grad-dir="vertical">Сверху вниз</button>
+                <button type="button" class="seg-btn" data-grad-dir="horizontal">Слева направо</button>
+              </div>
+
+              <div class="tool-checks">
+                <label class="tool-check">
+                  <input type="checkbox" id="gradNoGravity" />
+                  <span>Без сыпучих</span>
+                </label>
+                <label class="tool-check">
+                  <input type="checkbox" id="gradSmoothOnly" />
+                  <span>Только гладкие</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Настройки режима «Микс / Анти-коробка» -->
+            <div id="mixOnlyControls" hidden style="display:flex;flex-direction:column;gap:12px;">
+              <div class="mix-weights" id="mixWeightsList"></div>
+              <button type="button" class="btn btn--small btn--ghost btn--full" id="mixAddBlockBtn">+ Добавить блок в микс</button>
+            </div>
+
+            <div class="tool-range-group">
+              <div class="tool-range-head">
+                <span>Перемешивание / шум на стыках</span>
+                <strong id="gradNoiseVal">45%</strong>
+              </div>
+              <input type="range" id="gradNoise" min="0" max="100" value="45" />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
+              <select id="gradWallSize" class="tool-select" aria-label="Размер превью стены">
+                <option value="16x16">Стена 16×16 блоков</option>
+                <option value="24x16">Стена 24×16 блоков</option>
+                <option value="32x16">Стена 32×16 блоков</option>
+                <option value="16x24">Башня 16×24 блоков</option>
+              </select>
+              <button type="button" class="btn btn--small" id="gradReseedBtn" title="Перегенерировать шум">↻ Шум</button>
+            </div>
+
+            <label class="tool-check">
+              <input type="checkbox" id="gradShowGrid" checked />
+              <span>Показывать сетку 1:1 поверх стены</span>
+            </label>
+          </aside>
+
+          <!-- Правая колонка: лента блоков, живое превью стены и команды -->
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div class="tool-card">
+              <div class="tool-card__head">
+                <h2 class="tool-card__title" id="wallStageTitle">Полоса перехода (нажми на блок, чтобы заменить)</h2>
+                <span class="tool-card__meta" id="wallBlocksMeta">16×16 · 256 бл.</span>
+              </div>
+
+              <div class="grad-strip" id="gradStrip"></div>
+
+              <div class="wall-stage">
+                <canvas id="wallPreviewCanvas" class="wall-canvas" width="512" height="512"></canvas>
+              </div>
+
+              <div class="cmd-box">
+                <span class="mono-label">// Команда WorldEdit (для всей стены / кисти)</span>
+                <div class="cmd-code" id="weCommandOutput">//set 100%stone</div>
+                <div class="cmd-actions">
+                  <button type="button" class="btn btn--small btn--primary" id="copyWeBtn">Копировать WorldEdit</button>
+                  <button type="button" class="btn btn--small btn--ghost" id="copyListBtn">Копировать список блоков</button>
+                  <button type="button" class="btn btn--small" id="exportWallPngBtn">Скачать PNG</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           ВКЛАДКА 3: ПОДБОР БЛОКА ПО HEX-ЦВЕТУ ИЛИ ФОТО
+           ================================================================ -->
+      <section class="tool-pane" id="panePicker" hidden>
+        <div class="tool-grid">
+          <aside class="tool-card">
+            <div class="tool-card__head">
+              <h2 class="tool-card__title">Цвет или фото здания</h2>
+            </div>
+
+            <div class="color-row">
+              <input type="color" id="colorPickerInput" class="color-swatch-input" value="#8c8f92" aria-label="Выбрать цвет" />
+              <input type="text" id="hexInput" class="tool-input" value="#8C8F92" maxlength="7" aria-label="HEX-код цвета" />
+            </div>
+
+            <input type="file" id="photoUploadInput" accept="image/*" hidden />
+            <label for="photoUploadInput" class="photo-drop" id="photoDropZone">
+              <strong style="font-family:var(--font-display);font-size:13px;text-transform:uppercase;">Загрузи фото дома или перетащи сюда</strong>
+              <span style="font-size:12px;color:var(--text-muted);">Кликни пипеткой по фасаду, крыше или окну на фото — подберём ближайшие блоки Minecraft</span>
+            </label>
+
+            <div class="photo-canvas-wrap" id="photoCanvasWrap" hidden>
+              <canvas id="photoCanvas" class="photo-canvas"></canvas>
+            </div>
+          </aside>
+
+          <div class="tool-card">
+            <div class="tool-card__head">
+              <h2 class="tool-card__title">Ближайшие блоки Minecraft</h2>
+              <span class="tool-card__meta" id="pickerHexMeta">#8C8F92</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px;" id="pickerResults"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Модальное окно выбора блока -->
+  <div class="tool-modal" id="blockPickerModal" hidden role="dialog" aria-modal="true" aria-labelledby="bpModalTitle">
+    <div class="tool-modal__backdrop" id="bpModalBackdrop"></div>
+    <div class="tool-modal__dialog">
+      <div class="tool-modal__head">
+        <h3 id="bpModalTitle">Выбери блок</h3>
+        <button type="button" class="tool-modal__close" id="bpModalClose" aria-label="Закрыть">×</button>
+      </div>
+      <div class="tool-modal__body">
+        <input type="search" id="bpModalSearch" class="tool-input" placeholder="Поиск блока по названию или ID..." />
+        <div class="block-grid" id="bpModalGrid" style="max-height:56vh;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tool-toast" id="toolToast" hidden></div>
+
+  <!-- Подвал -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="index.html" class="brand" style="color:var(--text-main);">
+            <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+            <span>NESTEYS <span class="text-accent">BUILD</span></span>
+          </a>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--text-muted);max-width:280px;">
+            Архитектура, градостроительство, чертежи 1:1 и инструменты для строителей Minecraft.
+          </p>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Навигация</h4>
+          <ul class="footer-links">
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="blueprints.html">Чертежи</a></li>
+            <li><a href="chertoga.html">Город Чертога</a></li>
+            <li><a href="cad.html">CAD-мастерская</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Инструменты</h4>
+          <ul class="footer-links">
+            <li><a href="tools.html">Все инструменты</a></li>
+            <li><a href="palette.html">Палитры и градиенты</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-col__title">Канал</h4>
+          <ul class="footer-links">
+            <li><a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-meta">
+          <div class="gemini-badge" title="Сайт и инструменты разработаны при помощи Gemini">
+            <svg class="gemini-badge__icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="geminiGradPal" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4285F4"/>
+                  <stop offset="50%" stop-color="#9B72CB"/>
+                  <stop offset="100%" stop-color="#D96570"/>
+                </linearGradient>
+              </defs>
+              <path d="M14 1C14 8.2 19.8 14 27 14C19.8 14 14 19.8 14 27C14 19.8 8.2 14 1 14C8.2 14 14 8.2 14 1Z" fill="url(#geminiGradPal)"/>
+            </svg>
+            <span>Создано с помощью Gemini</span>
+          </div>
+          <span>© 2026 Nesteys Build</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> Tools v1.0 активен</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/textures.js?v=12"></script>
+  <script src="js/palette-tool.js?v=12"></script>
+</body>
+</html>
