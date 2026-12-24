@@ -1419,3 +1419,629 @@ function drawLayerCells(targetCtx, step, grid, digGrid, palette, dims, ox, oy, c
       else els.completeStepFooterBtn.textContent = hasNext ? "Шаг выполнен · Дальше →" : "↺ Снять отметку выполнения";
     }
   }
+function renderBomPanel() {
+    const { items, total, digTotal } = computeBom(state.bomScope);
+    els.bomTotal.textContent = `${total} шт.`;
+    els.bomStacks.textContent = formatStacks(total);
+    if (els.bomDigSummaryRow) { els.bomDigSummaryRow.hidden = digTotal <= 0; if (els.bomDigTotalSummary) els.bomDigTotalSummary.textContent = `${digTotal} шт.`; }
+    els.clearHighlightBtn.hidden = !state.highlightKey;
+    if (els.bomDigSection) {
+      els.bomDigSection.hidden = digTotal <= 0;
+      if (digTotal > 0) {
+        els.bomDigQty.textContent = String(digTotal);
+        els.bomDigStacks.textContent = formatStacks(digTotal);
+        els.bomDigRow.classList.toggle("is-selected", state.highlightKey === "__DIG__");
+      }
+    }
+    if (items.length === 0) {
+      els.bomList.innerHTML = `<p class="panel-hint">${digTotal > 0 ? "В этом объёме только выемка грунта." : "Нет блоков для установки."}</p>`;
+      return;
+    }
+    els.bomList.innerHTML = items.map((item) => `
+      <button type="button" class="bom-row ${state.highlightKey === item.key ? "is-selected" : ""}" data-bom-key="${escapeHtml(item.key)}">
+        <span class="bom-swatch" style="${escapeHtml(getBlockSwatchStyle(item.block, item.role, true))}"></span>
+        <span class="bom-info"><span class="bom-name">${escapeHtml(item.name)}</span><span class="bom-id">${escapeHtml(item.block)}</span></span>
+        <span class="bom-qty">${item.qty}<span class="bom-stacks">${escapeHtml(formatStacks(item.qty))}</span></span>
+      </button>`).join("");
+  }
+
+  function renderDesignPanel() {
+    if (!els.designGroupsList) return;
+    const groups = state.model?.materials || [];
+    if (groups.length === 0) {
+      els.designGroupsList.innerHTML = `<p class="panel-hint">Для этого проекта пока не заданы сменные варианты блоков (секция <code>materials</code> в JSON).</p>`;
+      if (els.resetDesignBtn) els.resetDesignBtn.hidden = true;
+      return;
+    }
+    let hasCustom = false;
+    els.designGroupsList.innerHTML = groups.map((grp) => {
+      const curId = state.materialChoices[grp.id] || grp.default;
+      if (curId !== grp.default) hasCustom = true;
+      const curOpt = grp.options.find((o) => o.id === curId) || grp.options[0];
+      return `
+        <div class="design-group">
+          <div class="design-group__head">
+            <span class="design-group__title">${escapeHtml(grp.label)}</span>
+            <span class="design-group__active">${escapeHtml(curOpt.label)}</span>
+          </div>
+          <div class="design-options">
+            ${grp.options.map((opt) => `
+              <button type="button" class="design-opt ${opt.id === curId ? "is-selected" : ""}" data-mat-group="${escapeHtml(grp.id)}" data-mat-opt="${escapeHtml(opt.id)}">
+                <span class="design-opt__swatch" style="${escapeHtml(getBlockSwatchStyle(opt.preview, "wall", true))}"></span>
+                <span class="design-opt__label">${escapeHtml(opt.label)}</span>
+              </button>`).join("")}
+          </div>
+        </div>`;
+    }).join("");
+    if (els.resetDesignBtn) els.resetDesignBtn.hidden = !hasCustom;
+  }
+
+  function renderInfoPanel() {
+    const m = state.model;
+    if (!m) { els.infoPane.innerHTML = `<p class="panel-hint">Откройте JSON-файл, чтобы увидеть параметры проекта.</p>`; return; }
+    const videoUrl = safeUrl(m.media?.videoUrl), refs = Array.isArray(m.media?.references) ? m.media.references : [];
+    const tagsHtml = m.tags.length ? `<div class="info-tags">${m.tags.map((t) => `<span>#${escapeHtml(t)}</span>`).join("")}</div>` : "";
+    const videoBtn = videoUrl ? `<a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--small btn--crimson" style="width:100%;">Смотреть на YouTube</a>` : "";
+    const refsHtml = refs.length ? `<div class="info-refs">${refs.map((r, i) => {
+      const img = safeUrl(r.image || r.src, true), src = safeUrl(r.sourceUrl || r.source), title = r.title || r.caption || `Референс ${i + 1}`;
+      return `<div class="info-ref-card">${img ? `<button type="button" class="info-ref-btn" data-lb-img="${escapeHtml(img)}" data-lb-title="${escapeHtml(title)}" data-lb-src="${escapeHtml(src)}"><img src="${escapeHtml(img)}" alt="${escapeHtml(title)}" loading="lazy" /></button>` : ""}<div class="info-ref-meta"><span>${escapeHtml(title)}</span>${src ? `<a href="${escapeHtml(src)}" target="_blank" rel="noopener noreferrer">Источник ↗</a>` : ""}</div></div>`;
+    }).join("")}</div>` : `<p class="panel-hint">Общие референсы не добавлены.</p>`;
+    els.infoPane.innerHTML = `
+      <h4 class="info-title">${escapeHtml(m.title)}</h4>
+      ${m.description ? `<p class="info-desc">${escapeHtml(m.description)}</p>` : ""}
+      <div class="info-specs">
+        <div class="info-spec"><span>Габариты</span><strong>${m.dimensions.x}×${m.dimensions.z} бл.</strong></div>
+        <div class="info-spec"><span>Высота (Y)</span><strong>${formatElevation(m.minY)}..${formatElevation(m.maxY)}</strong></div>
+        <div class="info-spec"><span>Шагов</span><strong>${m.steps.length}</strong></div>
+        <div class="info-spec"><span>Схема</span><strong>v${escapeHtml(m.schemaVersion)}</strong></div>
+      </div>
+      ${tagsHtml}${videoBtn}
+      <button type="button" class="tb-btn" id="downloadCurrentJsonBtn" style="width:100%;">Скачать текущий JSON</button>
+      <button type="button" class="danger-btn" id="resetProgressBtn">Сбросить прогресс гайда</button>
+      <div class="panel-label" style="margin-top:4px;">// Общие референсы</div>
+      ${refsHtml}`;
+    document.getElementById("downloadCurrentJsonBtn")?.addEventListener("click", downloadCurrentJson);
+    document.getElementById("resetProgressBtn")?.addEventListener("click", resetProgress);
+  }
+
+  function downloadCurrentJson() {
+    if (!state.model) return;
+    const blob = new Blob([JSON.stringify(state.model.rawJson || {}, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = `${state.model.id || "guide"}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  function selectStep(idx) {
+    if (!state.model) return;
+    state.activeStepIdx = Math.max(0, Math.min(state.model.steps.length - 1, idx));
+    state.highlightKey = null; cachedBufKey = ""; cachedTopKey = ""; cachedOrthoKey = "";
+    syncSliceControls(); renderLayersPanel(); renderStepGuideCard(); renderBomPanel(); scheduleRender(); sync3dScene(false);
+  }
+
+  function applyViewMode(mode) {
+    const is3d = mode === "3d";
+    if (is3d && !ensureViewer3D()) return;
+    state.viewMode = mode;
+    document.querySelectorAll("[data-view-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.viewMode === mode));
+    if (els.viewsBar) els.viewsBar.hidden = mode !== "views";
+    if (els.toolbar3d) els.toolbar3d.hidden = !is3d;
+    if (els.hint3d) els.hint3d.hidden = !is3d;
+    if (els.canvas) els.canvas.hidden = is3d;
+    if (els.cad3dCanvas) els.cad3dCanvas.hidden = !is3d;
+    if (els.rulerBtn) {
+      els.rulerBtn.disabled = is3d;
+      if (is3d && state.rulerMode) toggleRulerMode(false);
+    }
+    if (mode === "views") syncOrthoCutControls();
+    if (is3d) {
+      sync3dControls();
+      sync3dScene(true);
+      viewer3d.resize();
+      viewer3d.render();
+      if (els.zoomPct) els.zoomPct.textContent = `${viewer3d.getZoomPct()}%`;
+      if (els.hudBlock) els.hudBlock.textContent = "Наведите на 3D-модель";
+    }
+    state.rulerStart = null; state.rulerEnd = null; state.rulerLocked = false;
+    renderBomPanel();
+    if (!is3d) fitToScreen();
+  }
+
+  function preloadAllModelTextures(model) {
+    const te = texEngine();
+    if (!te?.preloadPalette) return;
+    const combined = { ...model.palette }; let idx = 0;
+    (model.materials || []).forEach((g) => g.options.forEach((opt) => {
+      if (opt.preview) combined[`__m${idx++}`] = { block: opt.preview, role: "wall" };
+      Object.values(opt.palette || {}).forEach((p) => { if (p?.block) combined[`__m${idx++}`] = { block: p.block, role: p.role || "wall" }; });
+    }));
+    te.preloadPalette(combined);
+  }
+
+  function applyModel(model, warnings = []) {
+    clearRenderCaches(); cachedBuf = null; cachedBufKey = "";
+    state.model = model; state.activeStepIdx = 0;
+    state.progress = loadProgress(model.id);
+    state.materialChoices = loadDesignChoices(model);
+    if (model.applyMaterialChoices) model.applyMaterialChoices(state.materialChoices);
+    state.sliceYAuto = true; state.sliceY = model.minY;
+    state.orthoCutEnabled = false; state.orthoCutValue = 0; state.cut3dEnabled = false; state.cut3dValue = model.maxY;
+    state.highlightKey = null; state.rulerStart = null; state.rulerEnd = null; state.rulerLocked = false; state.onionRef = "auto";
+    if (els.stageEmpty) els.stageEmpty.hidden = true;
+    preloadAllModelTextures(model);
+    syncSliceControls(); syncOrthoCutControls(); sync3dControls(); renderTopBar(); renderLayersPanel();
+    renderStepGuideCard(); renderBomPanel(); renderDesignPanel(); renderInfoPanel(); if (state.viewMode === "3d") { sync3dScene(true); viewer3d?.fit(false); } else fitToScreen();
+    if (warnings.length) showToast(`Загружено с предупреждениями (${warnings.length}): ${warnings[0]}`, false, 6000);
+  }
+
+  // Экспорт PNG
+  function drawSkewedBadge(c, x, y, scale) {
+    const th = T(); c.save(); c.translate(x, y); c.rotate((-3.5 * Math.PI) / 180);
+    c.transform(1, 0, Math.tan((-12 * Math.PI) / 180), 1, 0, 0);
+    c.font = `900 ${Math.round(20 * scale)}px "Montserrat", system-ui, sans-serif`;
+    const text = "NESTEYS BUILD", padX = 18 * scale, boxW = c.measureText(text).width + padX * 2, boxH = 38 * scale;
+    c.fillStyle = th.panel; c.fillRect(0, 0, boxW, boxH);
+    c.strokeStyle = th.border; c.lineWidth = Math.max(1.5, 2 * scale); c.strokeRect(0, 0, boxW, boxH);
+    c.fillStyle = th.yellowFill; c.fillRect(0, 0, 6 * scale, boxH);
+    c.save(); c.transform(1, 0, Math.tan((12 * Math.PI) / 180), 1, 0, 0);
+    c.strokeStyle = th.border; c.lineWidth = Math.max(1.1, 1.4 * scale);
+    c.textBaseline = "middle"; c.textAlign = "left"; c.strokeText(text, padX + 4 * scale, boxH / 2 + 1 * scale);
+    c.restore(); c.restore();
+  }
+
+  function renderExportCanvas(targetCanvas, isPreview = false) {
+    if (!state.model) return;
+    const th = T(), opts = state.exportOpts, m = state.model, step = getActiveStep(), isViews = state.viewMode === "views";
+    const proj = isViews ? getOrthoProjection(state.orthoDir, state.orthoCutEnabled, state.orthoCutValue) : null;
+    const drawW0 = isViews && proj ? proj.projW : m.dimensions.x, drawH0 = isViews && proj ? proj.projH : m.dimensions.z;
+    const { items, digTotal } = computeBom(state.bomScope);
+    let outW, outH;
+    if (opts.preset === "1920x1080") { outW = 1920; outH = 1080; }
+    else if (opts.preset === "3840x2160") { outW = 3840; outH = 2160; }
+    else {
+      const bc = Math.max(drawW0, drawH0) > 200 ? (opts.preset === "auto-4x" ? 8 : 5) : (opts.preset === "auto-4x" ? 48 : 30);
+      outW = Math.min(4096, Math.max(960, Math.round(drawW0 * bc + 218)));
+      outH = Math.min(4096, Math.max(600, Math.round(drawH0 * bc + 370)));
+    }
+    const scale = isPreview ? Math.min(1, 860 / outW) : 1;
+    targetCanvas.width = Math.round(outW * scale); targetCanvas.height = Math.round(outH * scale);
+    const g = targetCanvas.getContext("2d"); g.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+    g.save(); g.scale(scale, scale);
+    const uiScale = outW >= 3000 ? 1.7 : outW >= 1800 ? 1.15 : 1;
+    if (!opts.transparent) {
+      g.fillStyle = th.bg; g.fillRect(0, 0, outW, outH);
+      const bs = 24 * uiScale; g.strokeStyle = th.bgGridLine; g.lineWidth = 1; g.beginPath();
+      for (let x = 0; x < outW; x += bs) { g.moveTo(x, 0); g.lineTo(x, outH); }
+      for (let y = 0; y < outH; y += bs) { g.moveTo(0, y); g.lineTo(outW, y); }
+      g.stroke();
+    }
+    const margin = 20 * uiScale;
+    if (opts.showFrame) {
+      const fx = margin, fy = margin, fw = outW - margin * 2, fh = outH - margin * 2, c = 18 * uiScale;
+      g.strokeStyle = th.gridMajor; g.lineWidth = 2 * uiScale; g.strokeRect(fx, fy, fw, fh);
+      g.strokeStyle = th.border; g.lineWidth = 3 * uiScale; g.beginPath();
+      g.moveTo(fx, fy + c); g.lineTo(fx, fy); g.lineTo(fx + c, fy);
+      g.moveTo(fx + fw - c, fy); g.lineTo(fx + fw, fy); g.lineTo(fx + fw, fy + c);
+      g.moveTo(fx, fy + fh - c); g.lineTo(fx, fy + fh); g.lineTo(fx + c, fy + fh);
+      g.moveTo(fx + fw - c, fy + fh); g.lineTo(fx + fw, fy + fh); g.lineTo(fx + fw, fy + fh - c); g.stroke();
+    }
+    if (opts.showBadge) drawSkewedBadge(g, margin + 22 * uiScale, margin + 28 * uiScale, 0.9 * uiScale);
+    if (opts.showFrame) {
+      const DN = { top: "ВИД СВЕРХУ", front: "ВИД СПЕРЕДИ", back: "ВИД СЗАДИ", left: "ВИД СЛЕВА", right: "ВИД СПРАВА" };
+      const sub = state.viewMode === "3d" ? `3D-МОДЕЛЬ · ШАГ ${step.idx + 1}: ${step.title.toUpperCase().slice(0, 28)}` : isViews ? `${DN[state.orthoDir]} · ${m.dimensions.x}×${m.dimensions.z} БЛ.` : `ШАГ ${step.idx + 1}: ${step.title.toUpperCase().slice(0, 34)} · Y:${formatElevation(step.yStart)}..${formatElevation(step.yEnd)}`;
+      g.save(); g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = th.text;
+      g.font = `900 ${Math.round(22 * uiScale)}px "Montserrat", system-ui, sans-serif`; g.fillText(m.title.toUpperCase(), outW - margin - 22 * uiScale, margin + 18 * uiScale);
+      g.fillStyle = th.yellow; g.font = `700 ${Math.round(13 * uiScale)}px "JetBrains Mono", monospace`; g.fillText(sub, outW - margin - 22 * uiScale, margin + 48 * uiScale);
+      g.restore();
+    }
+    const showAxes = !isViews && state.viewMode === "blueprint" && state.showAxes && m.axes;
+    const ap = showAxes ? 44 * uiScale : 0;
+    const tSp = margin + (opts.showFrame || opts.showBadge ? 92 * uiScale : 24 * uiScale) + ap;
+    const bSp = margin + (opts.showLegend ? 102 * uiScale : 30 * uiScale);
+    const sSp = margin + 52 * uiScale + ap;
+    let cell = Math.min(Math.max(100, outW - sSp * 2) / drawW0, Math.max(100, outH - tSp - bSp) / drawH0);
+    if (cell >= 4) cell = Math.floor(cell);
+    const ox = Math.round((outW - drawW0 * cell) / 2), oy = Math.round(tSp + (Math.max(100, outH - tSp - bSp) - drawH0 * cell) / 2);
+
+    if (state.viewMode === "3d" && viewer3d) {
+      const snap = viewer3d.captureCanvas();
+      if (snap && snap.width > 0 && snap.height > 0) {
+        const boxW = Math.max(100, outW - sSp * 2), boxH = Math.max(100, outH - tSp - bSp);
+        const k = Math.min(boxW / snap.width, boxH / snap.height);
+        const dw = Math.round(snap.width * k), dh = Math.round(snap.height * k);
+        const dx = Math.round((outW - dw) / 2), dy = Math.round(tSp + (boxH - dh) / 2);
+        g.drawImage(snap, dx, dy, dw, dh);
+        g.strokeStyle = th.border; g.lineWidth = 1.5 * uiScale; g.strokeRect(dx, dy, dw, dh);
+      }
+    } else if (isViews && proj) drawOrthoView(g, proj, ox, oy, cell, { style: state.orthoStyle, uiScale });
+    else {
+      const { grid, digGrid } = getPlanGrids(state.displayScope, state.activeStepIdx);
+      if (!opts.transparent) { g.fillStyle = th.canvasBg; g.fillRect(ox, oy, m.dimensions.x * cell, m.dimensions.z * cell); }
+      drawGrid(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, { showMinor: true, showMajor: true, overBlocks: false });
+      if (opts.showOnion && state.displayScope === "step") {
+        const onion = getOnionStep();
+        if (onion) { const og = getPlanGrids("step", onion.idx); drawLayerCells(g, onion, og.grid, null, m.palette, m.dimensions, ox, oy, cell, { mode: "blueprint", isOnion: true, opacity: state.onionOpacity, showShaftLabels: false, showFurniture: false, uiScale, cacheTag: `eo-${onion.idx}` }); }
+      }
+      drawLayerCells(g, step, grid, digGrid, m.palette, m.dimensions, ox, oy, cell, { mode: state.viewMode, isOnion: false, opacity: 1, showShaftLabels: true, showFurniture: state.showFurniture, uiScale, cacheTag: `ex-${state.activeStepIdx}` });
+      drawGrid(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, { showMinor: false, showMajor: true, overBlocks: true });
+      if (showAxes) drawBuildingAxes(g, m.axes, m.dimensions, ox, oy, cell, uiScale);
+      if (opts.showFrame) drawRulers(g, m.dimensions.x, m.dimensions.z, ox, oy, cell, uiScale, { skipTopLeft: showAxes });
+    }
+
+    if (opts.showLegend && (items.length > 0 || digTotal > 0)) {
+      const lx = margin + 22 * uiScale, ly = outH - margin - 78 * uiScale, lw = outW - (margin + 22 * uiScale) * 2, lh = 58 * uiScale;
+      g.fillStyle = opts.transparent ? th.overlayBg : th.panel; g.fillRect(lx, ly, lw, lh);
+      g.strokeStyle = th.gridMajor; g.lineWidth = 1.5 * uiScale; g.strokeRect(lx, ly, lw, lh);
+      let cx = lx + 16 * uiScale; const cy = ly + lh / 2, sw = 16 * uiScale;
+      g.font = `700 ${Math.round(12 * uiScale)}px "JetBrains Mono", monospace`; g.textBaseline = "middle"; g.textAlign = "left";
+      if (digTotal > 0) {
+        const txt = `Выемка (${digTotal})`;
+        g.fillStyle = th.dig; g.fillRect(cx, cy - sw / 2, sw, sw); g.strokeStyle = th.border; g.lineWidth = 1; g.strokeRect(cx, cy - sw / 2, sw, sw);
+        g.fillStyle = th.text; g.fillText(txt, cx + sw + 8 * uiScale, cy + 1); cx += sw + g.measureText(txt).width + 26 * uiScale;
+      }
+      for (const item of items.slice(0, 7)) {
+        const txt = `${item.name} (${item.qty})`, tw = g.measureText(txt).width;
+        if (cx + sw + 8 * uiScale + tw + 20 * uiScale > lx + lw) break;
+        const tile = isPipeEntry(item) ? null : getTileCanvas(item.block, item.role, "top");
+        if (tile) { g.imageSmoothingEnabled = false; g.drawImage(tile, cx, cy - sw / 2, sw, sw); }
+        else { g.fillStyle = getSwatchColor(item.key); g.fillRect(cx, cy - sw / 2, sw, sw); }
+        g.strokeStyle = th.border; g.lineWidth = 1; g.strokeRect(cx, cy - sw / 2, sw, sw);
+        g.fillStyle = th.text; g.fillText(txt, cx + sw + 8 * uiScale, cy + 1); cx += sw + tw + 26 * uiScale;
+      }
+    }
+    g.restore();
+  }
+
+  function openExportModal() { if (!state.model) return; els.exportModal.hidden = false; document.body.classList.add("modal-open"); renderExportCanvas(els.exportPreviewCanvas, true); }
+  function closeExportModal() { els.exportModal.hidden = true; document.body.classList.remove("modal-open"); }
+
+  async function doExportDownload() {
+    if (!state.model) return;
+    if (document.fonts?.ready) await document.fonts.ready;
+    const off = document.createElement("canvas"); renderExportCanvas(off, false);
+    off.toBlob((blob) => {
+      if (!blob) { showToast("Не удалось сформировать PNG.", true); return; }
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = `nesteys-${state.model.id}-${state.viewMode === "3d" ? `3d-${getActiveStep().id}` : state.viewMode === "views" ? `view-${state.orthoDir}` : getActiveStep().id}.png`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); showToast("PNG сохранён!");
+    }, "image/png");
+  }
+
+  // Загрузка файлов и проектов
+  async function handleZipPackFile(file) {
+    const te = texEngine();
+    if (!te?.loadResourcePackZip) { showToast("Движок текстур (js/textures.js) не подключён.", true, 5000); return; }
+    showToast(`Распаковка пака «${file.name}»…`, false, 0);
+    try {
+      const res = await te.loadResourcePackZip(file);
+      swatchDataUrlCache.clear(); updateTexPackUi();
+      showToast(`Подключён ресурспак «${res.packName}» (${res.count} текстур)!`, false, 5000);
+    } catch (err) { showToast(err.message || "Не удалось прочитать ZIP ресурспак.", true, 6000); }
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (String(file.name || "").toLowerCase().endsWith(".zip")) { await handleZipPackFile(file); return; }
+    const imp = window.NesteysCAD.importers.findByFilename(file.name);
+    if (!imp) { showToast(`Формат «${file.name}» не поддерживается. Нужен .json или .zip.`, true, 6000); return; }
+    try { const { model, warnings } = await imp.parseFile(file); applyModel(model, warnings); showToast(`Открыт гайд: ${model.title}`); }
+    catch (err) { showToast(err.message || "Ошибка чтения файла.", true, 6000); }
+  }
+
+  function loadSampleGuide() {
+    const imp = window.NesteysCAD.importers.findByFilename("file.json"), sample = window.NesteysCAD.SAMPLE_GUIDE;
+    if (!imp || !sample) return;
+    const { model, warnings } = imp.parseObject(sample);
+    applyModel(model, warnings); showToast("Открыт пример формата v3.2.");
+  }
+
+  async function loadInitialBlueprint() {
+    const reqId = new URLSearchParams(window.location.search).get("id");
+    const imp = window.NesteysCAD.importers.findByFilename("file.json");
+    try {
+      const res = await fetchNoCache("data/index.json");
+      if (!res.ok) throw new Error();
+      const list = (await res.json()).blueprints || [];
+      const entry = reqId ? list.find((bp) => bp.id === reqId) : list[0];
+      if (entry?.file) {
+        const url = safeUrl(entry.file, true), bpRes = await fetchNoCache(url);
+        if (!bpRes.ok) throw new Error();
+        const { model, warnings } = await imp.parseObjectAsync(await bpRes.json(), url);
+        if (!model.media.videoUrl && entry.videoUrl) model.media.videoUrl = entry.videoUrl;
+        applyModel(model, warnings); return;
+      }
+      if (els.stageEmpty) els.stageEmpty.hidden = false;
+      renderTopBar(); renderLayersPanel(); renderStepGuideCard(); renderBomPanel(); renderDesignPanel(); renderInfoPanel();
+      if (reqId) showToast(`Гайд «${reqId}» не найден в каталоге.`, true, 5000);
+    } catch (_) {
+      if (els.stageEmpty) els.stageEmpty.hidden = false;
+      renderTopBar(); renderLayersPanel(); renderStepGuideCard(); renderBomPanel(); renderDesignPanel(); renderInfoPanel();
+    }
+  }
+
+  function openLightbox(src, caption, sourceUrl) {
+    if (!src) return;
+    document.getElementById("refLightboxImg").src = src;
+    document.getElementById("refLightboxCaption").textContent = caption || "Фото";
+    const s = document.getElementById("refLightboxSource");
+    if (sourceUrl) { s.href = sourceUrl; s.hidden = false; } else s.hidden = true;
+    els.refLightbox.hidden = false;
+  }
+
+  function setMobileDrawer(side, open) {
+    const p = side === "left" ? els.leftPanel : els.rightPanel, o = side === "left" ? els.rightPanel : els.leftPanel;
+    if (!p || !o) return;
+    o.classList.remove("is-open"); p.classList.toggle("is-open", open); els.drawerBackdrop.classList.toggle("is-open", open);
+  }
+
+  function closeAllDrawers() { els.leftPanel.classList.remove("is-open"); els.rightPanel.classList.remove("is-open"); els.drawerBackdrop.classList.remove("is-open"); }
+
+  function toggleDesktopPanel(side) {
+    const p = side === "left" ? els.leftPanel : els.rightPanel;
+    const b = document.getElementById(side === "left" ? "toggleLeftDesktop" : "toggleRightDesktop");
+    if (!p) return;
+    const c = p.classList.toggle("is-collapsed");
+    if (b) b.classList.toggle("is-active", !c);
+    setTimeout(scheduleRender, 20);
+  }
+
+  function toggleRulerMode(force) {
+    state.rulerMode = force !== undefined ? force : !state.rulerMode;
+    els.rulerBtn.classList.toggle("is-active", state.rulerMode);
+    els.canvas.classList.toggle("is-ruler", state.rulerMode);
+    if (!state.rulerMode) { state.rulerStart = null; state.rulerEnd = null; state.rulerLocked = false; scheduleRender(); }
+  }
+
+  function updateHoverHud(cx, cy) {
+    const cell = screenToCell(cx, cy);
+    state.hoverCell = cell;
+    if (!cell || !state.model) { els.hudCoords.textContent = "X:--  Z:--"; els.hudBlock.textContent = "Наведите на чертёж"; return; }
+    if (state.viewMode === "views") {
+      const proj = getOrthoProjection(state.orthoDir, state.orthoCutEnabled, state.orthoCutValue);
+      if (!proj) return;
+      const i = cell.v * proj.projW + cell.u, e = state.model.palette[proj.keys[i]];
+      els.hudCoords.textContent = state.orthoDir === "top" ? `X:${cell.u}  Z:${cell.v}` : `${state.orthoDir === "left" || state.orthoDir === "right" ? "Z" : "X"}:${cell.u}  Y:${formatElevation(proj.maxY - cell.v)}`;
+      els.hudBlock.textContent = e && e.role !== "air" ? `${blockReadableName(e.block, e)} (${e.block})` : (proj.digMask[i] ? "Выемка грунта" : "Пусто");
+    } else {
+      const { grid, digGrid } = getPlanGrids(state.displayScope, state.activeStepIdx);
+      const i = cell.v * state.model.dimensions.x + cell.u, e = state.model.palette[grid[i]];
+      els.hudCoords.textContent = `X:${cell.u}  Z:${cell.v}${state.sliceYAuto ? "" : `  Y:${formatElevation(state.sliceY)}`}`;
+      els.hudBlock.textContent = e && e.role !== "air" ? `${blockReadableName(e.block, e)} (${ROLE_LABELS[e.role] || e.role})` : (digGrid?.[i] === 1 ? "Выемка грунта" : "Пусто");
+      const step = getActiveStep();
+      if (state.viewMode === "blueprint" && state.showFurniture && step && window.NesteysCAD?.furniture2d) {
+        const f = window.NesteysCAD.furniture2d.findAt(step.furniture, cell.u, cell.v);
+        if (f) els.hudBlock.textContent += ` · План: ${window.NesteysCAD.furniture2d.getLabel(f)}`;
+      }
+    }
+    if (state.rulerMode && state.rulerStart && !state.rulerLocked) state.rulerEnd = cell;
+  }
+
+  function bindCanvasInteractions() {
+    let isPanning = false, lastX = 0, lastY = 0, pinchDist = 0;
+    els.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    els.canvas.addEventListener("mousedown", (e) => {
+      if (state.rulerMode && e.button === 0) {
+        const c = screenToCell(e.clientX, e.clientY); if (!c) return;
+        if (!state.rulerStart || state.rulerLocked) { state.rulerStart = c; state.rulerEnd = c; state.rulerLocked = false; }
+        else { state.rulerEnd = c; state.rulerLocked = true; }
+        scheduleRender(); return;
+      }
+      if (e.button === 0 || e.button === 1 || e.button === 2) { isPanning = true; lastX = e.clientX; lastY = e.clientY; els.canvas.classList.add("is-panning"); }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (isPanning) { state.camera.x += e.clientX - lastX; state.camera.y += e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; scheduleRender(); return; }
+      updateHoverHud(e.clientX, e.clientY); scheduleRender();
+    });
+    window.addEventListener("mouseup", () => { isPanning = false; els.canvas.classList.remove("is-panning"); });
+    els.canvas.addEventListener("wheel", (e) => {
+      e.preventDefault(); const r = els.canvas.getBoundingClientRect();
+      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    els.canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0]; updateHoverHud(t.clientX, t.clientY);
+        if (state.rulerMode) {
+          const c = screenToCell(t.clientX, t.clientY);
+          if (c) { if (!state.rulerStart || state.rulerLocked) { state.rulerStart = c; state.rulerEnd = c; state.rulerLocked = false; } else { state.rulerEnd = c; state.rulerLocked = true; } scheduleRender(); }
+          return;
+        }
+        isPanning = true; lastX = t.clientX; lastY = t.clientY;
+      } else if (e.touches.length === 2) { isPanning = false; pinchDist = Math.hypot(e.touches[1].clientX - e.touches[0].clientX, e.touches[1].clientY - e.touches[0].clientY); }
+    }, { passive: true });
+    els.canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isPanning) { state.camera.x += e.touches[0].clientX - lastX; state.camera.y += e.touches[0].clientY - lastY; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; scheduleRender(); }
+      else if (e.touches.length === 2 && pinchDist > 0) {
+        const [t1, t2] = e.touches, dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY), r = els.canvas.getBoundingClientRect();
+        zoomAt(dist / pinchDist, (t1.clientX + t2.clientX) / 2 - r.left, (t1.clientY + t2.clientY) / 2 - r.top); pinchDist = dist;
+      }
+    }, { passive: false });
+    els.canvas.addEventListener("touchend", () => { isPanning = false; pinchDist = 0; });
+
+    let dc = 0;
+    window.addEventListener("dragenter", (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); dc++; els.dropOverlay.hidden = false; } });
+    window.addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+    window.addEventListener("dragleave", () => { dc = Math.max(0, dc - 1); if (dc === 0) els.dropOverlay.hidden = true; });
+    window.addEventListener("drop", (e) => { e.preventDefault(); dc = 0; els.dropOverlay.hidden = true; if (e.dataTransfer?.files?.[0]) handleFile(e.dataTransfer.files[0]); });
+  }
+
+  function bindUi() {
+    document.querySelectorAll("[data-view-mode]").forEach((b) => b.addEventListener("click", () => applyViewMode(b.dataset.viewMode)));
+    document.querySelectorAll("[data-ortho-dir]").forEach((b) => b.addEventListener("click", () => {
+      state.orthoDir = b.dataset.orthoDir;
+      document.querySelectorAll("[data-ortho-dir]").forEach((x) => x.classList.toggle("is-active", x === b));
+      syncOrthoCutControls(); fitToScreen();
+    }));
+    document.querySelectorAll("[data-ortho-style]").forEach((b) => b.addEventListener("click", () => {
+      state.orthoStyle = b.dataset.orthoStyle;
+      document.querySelectorAll("[data-ortho-style]").forEach((x) => x.classList.toggle("is-active", x === b));
+      scheduleRender();
+    }));
+    els.orthoCutToggle?.addEventListener("change", (e) => { state.orthoCutEnabled = e.target.checked; syncOrthoCutControls(); scheduleRender(); });
+    els.orthoCutRange?.addEventListener("input", (e) => { state.orthoCutValue = Number(e.target.value); syncOrthoCutControls(); scheduleRender(); });
+
+    document.querySelectorAll("[data-3d-preset]").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll("[data-3d-preset]").forEach((x) => x.classList.toggle("is-active", x === b));
+      viewer3d?.setPreset(b.dataset["3dPreset"]);
+    }));
+    els.cut3dToggle?.addEventListener("change", (e) => { state.cut3dEnabled = e.target.checked; sync3dControls(); sync3dScene(false); });
+    els.cut3dRange?.addEventListener("input", (e) => { state.cut3dValue = Number(e.target.value); sync3dControls(); sync3dScene(false); });
+    els.ground3dToggle?.addEventListener("change", (e) => { state.showGround3d = e.target.checked; sync3dScene(false); });
+
+    document.querySelectorAll("[data-display-scope]").forEach((b) => b.addEventListener("click", () => {
+      state.displayScope = b.dataset.displayScope; cachedBufKey = ""; cachedTopKey = ""; cachedOrthoKey = "";
+      renderStepGuideCard(); scheduleRender(); sync3dScene(false);
+    }));
+
+    document.getElementById("toggleLeftDesktop")?.addEventListener("click", () => toggleDesktopPanel("left"));
+    document.getElementById("toggleRightDesktop")?.addEventListener("click", () => toggleDesktopPanel("right"));
+    document.getElementById("toggleLeftMobile")?.addEventListener("click", () => setMobileDrawer("left", !els.leftPanel.classList.contains("is-open")));
+    document.getElementById("toggleRightMobile")?.addEventListener("click", () => setMobileDrawer("right", !els.rightPanel.classList.contains("is-open")));
+    els.drawerBackdrop.addEventListener("click", closeAllDrawers);
+    document.getElementById("closeLeftBtn")?.addEventListener("click", () => { if (window.innerWidth <= 980) closeAllDrawers(); else toggleDesktopPanel("left"); });
+    document.getElementById("closeRightBtn")?.addEventListener("click", () => { if (window.innerWidth <= 980) closeAllDrawers(); else toggleDesktopPanel("right"); });
+
+    document.getElementById("openFileBtn")?.addEventListener("click", () => els.fileInput.click());
+    document.getElementById("emptyOpenJsonBtn")?.addEventListener("click", () => els.fileInput.click());
+    document.getElementById("emptyLoadSampleBtn")?.addEventListener("click", loadSampleGuide);
+    els.fileInput.addEventListener("change", (e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); e.target.value = ""; });
+    els.texPackInput?.addEventListener("change", (e) => { if (e.target.files?.[0]) handleZipPackFile(e.target.files[0]); e.target.value = ""; });
+    els.resetTexPackBtn?.addEventListener("click", async () => {
+      const te = texEngine();
+      if (te?.clearResourcePack) { await te.clearResourcePack(); swatchDataUrlCache.clear(); updateTexPackUi(); showToast("Возвращены ванильные текстуры."); }
+    });
+
+    els.layerStack.addEventListener("click", (e) => { const b = e.target.closest("[data-step-idx]"); if (b) selectStep(Number(b.dataset.stepIdx)); });
+    els.layerStack.addEventListener("change", (e) => { const cb = e.target.closest("[data-step-check]"); if (cb) setStepDone(cb.dataset.stepCheck, cb.checked); });
+    els.prevStepBtn?.addEventListener("click", () => selectStep(state.activeStepIdx - 1));
+    els.nextStepBtn?.addEventListener("click", () => selectStep(state.activeStepIdx + 1));
+    els.toggleStepDoneBtn?.addEventListener("click", () => { const st = getActiveStep(); if (st) setStepDone(st.id, !isStepDone(st.id)); });
+
+    // Закреплённая нижняя кнопка завершения шага
+    els.completeStepFooterBtn?.addEventListener("click", () => {
+      const m = state.model, st = getActiveStep();
+      if (!m || !st) return;
+      const done = isStepDone(st.id), hasNext = state.activeStepIdx < m.steps.length - 1;
+      if (!done) {
+        setStepDone(st.id, true);
+        if (hasNext) { selectStep(state.activeStepIdx + 1); showToast(`Шаг ${st.idx + 1} завершён! Переход к следующему.`); }
+        else showToast("Все шаги гайда завершены!");
+      } else if (hasNext) {
+        selectStep(state.activeStepIdx + 1);
+      } else {
+        setStepDone(st.id, false);
+      }
+    });
+
+    els.stepChecklist?.addEventListener("change", (e) => { const cb = e.target.closest("[data-cl-item]"); if (cb) setChecklistDone(cb.dataset.clStep, cb.dataset.clItem, cb.checked); });
+    els.stepImagesStrip?.addEventListener("click", (e) => { const b = e.target.closest("[data-lb-img]"); if (b) openLightbox(b.dataset.lbImg, b.dataset.lbTitle, b.dataset.lbSrc); });
+
+    els.sliceYAutoToggle?.addEventListener("change", (e) => { state.sliceYAuto = e.target.checked; cachedTopKey = ""; syncSliceControls(); scheduleRender(); });
+    els.sliceYRange?.addEventListener("input", (e) => { state.sliceY = Number(e.target.value); state.sliceYAuto = false; cachedTopKey = ""; syncSliceControls(); scheduleRender(); });
+    document.getElementById("onionToggle")?.addEventListener("change", (e) => { state.onionEnabled = e.target.checked; scheduleRender(); });
+    const ov = document.getElementById("onionOpacityVal");
+    document.getElementById("onionOpacity")?.addEventListener("input", (e) => { const v = Number(e.target.value); state.onionOpacity = v / 100; if (ov) ov.textContent = `${v}%`; scheduleRender(); });
+    els.onionRefSelect?.addEventListener("change", (e) => { state.onionRef = e.target.value; scheduleRender(); });
+    document.getElementById("showAxesToggle")?.addEventListener("change", (e) => { state.showAxes = e.target.checked; scheduleRender(); });
+    document.getElementById("showGridToggle")?.addEventListener("change", (e) => { state.showGrid = e.target.checked; scheduleRender(); });
+    document.getElementById("showMajorToggle")?.addEventListener("change", (e) => { state.showMajorGrid = e.target.checked; scheduleRender(); });
+    document.getElementById("showRulersToggle")?.addEventListener("change", (e) => { state.showRulers = e.target.checked; scheduleRender(); });
+    document.getElementById("showShaftLabelsToggle")?.addEventListener("change", (e) => { state.showShaftLabels = e.target.checked; scheduleRender(); });
+    document.getElementById("showFurnitureToggle")?.addEventListener("change", (e) => { state.showFurniture = e.target.checked; scheduleRender(); });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => { if (state.viewMode === "3d") { viewer3d?.zoomBy(1.25); return; } const r = els.canvas.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => { if (state.viewMode === "3d") { viewer3d?.zoomBy(1 / 1.25); return; } const r = els.canvas.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); });
+    document.getElementById("fitBtn").addEventListener("click", fitToScreen);
+    els.rulerBtn.addEventListener("click", () => toggleRulerMode());
+
+    document.querySelectorAll("[data-itab]").forEach((btn) => btn.addEventListener("click", () => {
+      const t = btn.dataset.itab;
+      document.querySelectorAll("[data-itab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      els.bomPane.hidden = t !== "bom";
+      els.designPane.hidden = t !== "design";
+      if (els.viewPane) els.viewPane.hidden = t !== "view";
+      els.infoPane.hidden = t !== "info";
+    }));
+
+    document.querySelectorAll("[data-bom-scope]").forEach((b) => b.addEventListener("click", () => {
+      state.bomScope = b.dataset.bomScope;
+      document.querySelectorAll("[data-bom-scope]").forEach((x) => x.classList.toggle("is-active", x === b));
+      renderBomPanel();
+    }));
+
+    els.bomDigRow?.addEventListener("click", () => { state.highlightKey = state.highlightKey === "__DIG__" ? null : "__DIG__"; renderBomPanel(); scheduleRender(); sync3dScene(false); });
+    els.bomList.addEventListener("click", (e) => { const r = e.target.closest("[data-bom-key]"); if (r) { state.highlightKey = state.highlightKey === r.dataset.bomKey ? null : r.dataset.bomKey; renderBomPanel(); scheduleRender(); sync3dScene(false); } });
+    els.clearHighlightBtn.addEventListener("click", () => { state.highlightKey = null; renderBomPanel(); scheduleRender(); sync3dScene(false); });
+    els.designGroupsList?.addEventListener("click", (e) => { const b = e.target.closest("[data-mat-group]"); if (b) setMaterialChoice(b.dataset.matGroup, b.dataset.matOpt); });
+    els.resetDesignBtn?.addEventListener("click", resetDesignChoices);
+
+    document.getElementById("copyBomBtn").addEventListener("click", async () => {
+      if (!state.model) return;
+      const { items, total, digTotal } = computeBom(state.bomScope);
+      const lbl = state.bomScope === "step" ? "этот шаг" : state.bomScope === "cumulative" ? "до шага" : "весь проект";
+      const lines = [`${state.model.title} — ${getActiveStep().title} (${lbl})`];
+      if (digTotal > 0) lines.push(`Выкопать: ${digTotal} шт. (${formatStacks(digTotal)})`);
+      lines.push(...items.map((it) => `- ${it.name}: ${it.qty} шт. (${formatStacks(it.qty)})`), `Итого поставить: ${total} шт. (${formatStacks(total)})`);
+      try { await navigator.clipboard.writeText(lines.join("\n")); showToast("Смета скопирована!"); }
+      catch (_) { showToast("Не удалось скопировать.", true); }
+    });
+
+    document.getElementById("exportPngBtn").addEventListener("click", openExportModal);
+    document.getElementById("exportModalClose").addEventListener("click", closeExportModal);
+    document.getElementById("exportModalBackdrop").addEventListener("click", closeExportModal);
+    document.getElementById("exportDownloadBtn").addEventListener("click", doExportDownload);
+    [["expTransparent", "transparent"], ["expBadge", "showBadge"], ["expFrame", "showFrame"], ["expLegend", "showLegend"], ["expOnion", "showOnion"]].forEach(([id, k]) => {
+      document.getElementById(id)?.addEventListener("change", (e) => { state.exportOpts[k] = e.target.checked; renderExportCanvas(els.exportPreviewCanvas, true); });
+    });
+    document.getElementById("expPreset")?.addEventListener("change", (e) => { state.exportOpts.preset = e.target.value; renderExportCanvas(els.exportPreviewCanvas, true); });
+
+    els.infoPane.addEventListener("click", (e) => { const b = e.target.closest("[data-lb-img]"); if (b) openLightbox(b.dataset.lbImg, b.dataset.lbTitle, b.dataset.lbSrc); });
+    document.getElementById("refLightboxClose").addEventListener("click", () => { els.refLightbox.hidden = true; });
+    els.refLightbox.addEventListener("click", (e) => { if (e.target === els.refLightbox) els.refLightbox.hidden = true; });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea")) return;
+      if (e.key === "Escape") { if (!els.refLightbox.hidden) els.refLightbox.hidden = true; else if (!els.exportModal.hidden) closeExportModal(); else if (state.rulerMode) toggleRulerMode(false); else closeAllDrawers(); }
+      else if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") toggleRulerMode();
+      else if (e.key === "f" || e.key === "F" || e.key === "а" || e.key === "А") fitToScreen();
+      else if (e.key === "ArrowUp" && state.model && state.activeStepIdx < state.model.steps.length - 1) selectStep(state.activeStepIdx + 1);
+      else if (e.key === "ArrowDown" && state.model && state.activeStepIdx > 0) selectStep(state.activeStepIdx - 1);
+    });
+
+    const onStageResize = () => { scheduleRender(); if (state.viewMode === "3d") { viewer3d?.resize(); viewer3d?.schedule(); } };
+    if ("ResizeObserver" in window) new ResizeObserver(onStageResize).observe(document.getElementById("cadStage"));
+    else window.addEventListener("resize", onStageResize);
+
+    const te = texEngine();
+    if (te?.subscribe) te.subscribe(() => {
+      layerBitmapCache.clear(); swatchDataUrlCache.clear(); updateTexPackUi(); renderBomPanel(); renderDesignPanel();
+      if (state.viewMode === "blocks" || (state.viewMode === "views" && state.orthoStyle === "blocks")) scheduleRender();
+      if (state.viewMode === "3d") viewer3d?.refreshTextures();
+      if (!els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
+    });
+    if (window.NesteysTheme?.subscribe) window.NesteysTheme.subscribe(() => {
+      clearRenderCaches(); renderBomPanel(); scheduleRender(); viewer3d?.setTheme(!T().isLight);
+      if (!els.exportModal.hidden) renderExportCanvas(els.exportPreviewCanvas, true);
+    });
+  }
+
+  function init() {
+    els.canvas = document.getElementById("cadCanvas"); ctx = els.canvas.getContext("2d");
+    ["projectTitle", "projectDims", "leftPanel", "rightPanel", "drawerBackdrop", "layerStack", "progressSummary",
+      "progressBarFill", "sliceYAutoToggle", "sliceYRange", "sliceYVal", "onionRefSelect", "texPackStatus", "texPackInput",
+      "resetTexPackBtn", "stepGuideCard", "stepCatBadge", "stepGuideTitle", "stepGuideY", "stepGuideDesc", "stepChecklist",
+      "stepImagesStrip", "stepMetaHint", "prevStepBtn", "nextStepBtn", "toggleStepDoneBtn", "stepFooterWrap",
+      "completeStepFooterBtn", "viewsBar", "toolbar3d", "cad3dCanvas", "hint3d", "cut3dToggle", "cut3dRange", "cut3dVal", "ground3dToggle", "orthoCutToggle", "orthoCutRange", "orthoCutVal", "stageEmpty", "zoomPct",
+      "hudCoords", "hudBlock", "hudLayer", "rulerBtn", "dropOverlay", "fileInput", "bomPane", "designPane", "viewPane",
+      "infoPane", "bomList", "bomTotal", "bomStacks", "bomDigSummaryRow", "bomDigTotalSummary", "bomDigSection",
+      "bomDigRow", "bomDigQty", "bomDigStacks", "clearHighlightBtn", "designGroupsList", "resetDesignBtn",
+      "exportModal", "exportPreviewCanvas", "refLightbox"
+    ].forEach((id) => { els[id] = document.getElementById(id); });
+    els.toast = document.getElementById("cadToast");
+
+    updateTexPackUi(); bindUi(); bindCanvasInteractions(); loadInitialBlueprint();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
