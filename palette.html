@@ -4,17 +4,118 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Палитры и градиенты блоков — Nesteys Build</title>
-  <meta name="description" content="Подбор сочетаемых блоков Minecraft, генератор плавных градиентов с превью стены 16×16, командой WorldEdit и пипеткой цвета по фото." />
+  <meta name="description" content="Подбор сочетаемых блоков Minecraft, генератор плавных градиентов с превью стены 16×16, командой WorldEdit, пипеткой по фото и сохранением в аккаунт." />
   <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=12"></script>
+  <script src="js/theme.js?v=15"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=12" />
-  <link rel="stylesheet" href="css/tools.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/tools.css?v=15" />
+  <link rel="stylesheet" href="css/auth.css?v=15" />
+  <style>
+    .save-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 8px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+    .saved-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .saved-badge {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+    }
+    .saved-badge.is-cloud {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: var(--accent-ok-soft);
+      color: var(--accent-ok);
+    }
+    .saved-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .saved-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .saved-card:hover {
+      border-color: var(--accent-red);
+      transform: translateY(-2px);
+    }
+    .saved-card__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .saved-card__mode {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .saved-card__del {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .saved-card__del:hover {
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+    .saved-card__title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .saved-empty {
+      margin: 0;
+      grid-column: 1 / -1;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+    @media (max-width: 680px) {
+      .save-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
 
@@ -55,7 +156,7 @@
         <span class="mono-label">// <a href="tools.html" class="text-link">Инструменты</a> · 01</span>
         <h1 class="tools-hero__title">ПАЛИТРЫ И <span class="text-accent">ГРАДИЕНТЫ</span></h1>
         <p class="tools-hero__sub">
-          Выбирай любой блок, находи близкие по тону и контрастные сочетания, собирай плавные градиенты с живым превью стены и копируй готовые команды для WorldEdit.
+          Выбирай любой блок, находи близкие по тону и контрастные сочетания, собирай плавные градиенты с живым превью стены, сохраняй свои наборы в аккаунт и копируй команды для WorldEdit.
         </p>
       </div>
 
@@ -83,12 +184,9 @@
   <main class="tool-main">
     <div class="container">
 
-      <!-- ================================================================
-           ВКЛАДКА 1: ПОДБОРЩИК ПАЛИТР К БЛОКУ
-           ================================================================ -->
+      <!-- ВКЛАДКА 1: ПОДБОРЩИК ПАЛИТР К БЛОКУ -->
       <section class="tool-pane" id="paneMatch">
         <div class="tool-grid">
-          <!-- Левая колонка: каталог блоков -->
           <aside class="tool-card tool-card--sticky">
             <div class="tool-card__head">
               <h2 class="tool-card__title">Выбери базовый блок</h2>
@@ -113,7 +211,6 @@
             <div class="block-grid" id="blockGrid"></div>
           </aside>
 
-          <!-- Правая колонка: сочетания и пресеты -->
           <div style="display:flex;flex-direction:column;gap:20px;">
             <div class="tool-card">
               <div class="selected-block-hero" id="matchSelectedCard"></div>
@@ -148,7 +245,6 @@
               </div>
             </div>
 
-            <!-- Готовые архитектурные пресеты -->
             <div class="tool-card">
               <div class="tool-card__head">
                 <h2 class="tool-card__title">Готовые городские палитры</h2>
@@ -160,12 +256,9 @@
         </div>
       </section>
 
-      <!-- ================================================================
-           ВКЛАДКА 2: ГРАДИЕНТ + ПРЕВЬЮ СТЕНЫ + WORLDEDIT
-           ================================================================ -->
+      <!-- ВКЛАДКА 2: ГРАДИЕНТ + ПРЕВЬЮ СТЕНЫ + WORLDEDIT + МОИ ПАЛИТРЫ -->
       <section class="tool-pane" id="paneGradient" hidden>
         <div class="tool-grid tool-grid--gradient">
-          <!-- Левая колонка: настройки градиента и микса -->
           <aside class="tool-card tool-card--sticky">
             <div class="tool-card__head">
               <h2 class="tool-card__title">Параметры стены</h2>
@@ -177,7 +270,6 @@
               <button type="button" class="seg-btn" data-wall-mode="mix">Микс / Анти-коробка</button>
             </div>
 
-            <!-- Настройки режима «Градиент» -->
             <div id="gradOnlyControls" style="display:flex;flex-direction:column;gap:12px;">
               <div class="anchor-row">
                 <button type="button" class="anchor-btn" id="gradStartBtn">
@@ -236,7 +328,6 @@
               </div>
             </div>
 
-            <!-- Настройки режима «Микс / Анти-коробка» -->
             <div id="mixOnlyControls" hidden style="display:flex;flex-direction:column;gap:12px;">
               <div class="mix-weights" id="mixWeightsList"></div>
               <button type="button" class="btn btn--small btn--ghost btn--full" id="mixAddBlockBtn">+ Добавить блок в микс</button>
@@ -266,7 +357,6 @@
             </label>
           </aside>
 
-          <!-- Правая колонка: лента блоков, живое превью стены и команды -->
           <div style="display:flex;flex-direction:column;gap:20px;">
             <div class="tool-card">
               <div class="tool-card__head">
@@ -280,6 +370,13 @@
                 <canvas id="wallPreviewCanvas" class="wall-canvas" width="512" height="512"></canvas>
               </div>
 
+              <!-- Панель сохранения и ссылки -->
+              <div class="save-bar">
+                <input type="text" id="savePaletteTitle" class="tool-input" maxlength="60" placeholder="Название палитры (например: Фасад 1-464)" aria-label="Название палитры" />
+                <button type="button" class="btn btn--small btn--primary" id="savePaletteBtn">Сохранить палитру</button>
+                <button type="button" class="btn btn--small btn--ghost" id="sharePaletteUrlBtn" title="Скопировать ссылку на эту палитру">Ссылка</button>
+              </div>
+
               <div class="cmd-box">
                 <span class="mono-label">// Команда WorldEdit (для всей стены / кисти)</span>
                 <div class="cmd-code" id="weCommandOutput">//set 100%stone</div>
@@ -290,13 +387,29 @@
                 </div>
               </div>
             </div>
+
+            <!-- Блок сохранённых палитр -->
+            <div class="tool-card" id="savedPalettesCard">
+              <div class="tool-card__head" style="flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <h2 class="tool-card__title">Мои сохранённые палитры</h2>
+                  <span class="saved-badge" id="savedStorageBadge">Локально · Браузер</span>
+                </div>
+                <div class="saved-head-actions">
+                  <button type="button" class="btn btn--small btn--primary" id="savedLoginHintBtn">Войти для облака</button>
+                  <button type="button" class="btn btn--small btn--primary" id="migrateLocalBtn" hidden>Перенести в облако</button>
+                  <button type="button" class="btn btn--small btn--ghost" id="exportSavedJsonBtn">Экспорт JSON</button>
+                  <input type="file" id="importSavedJsonInput" accept="application/json,.json" hidden />
+                  <label for="importSavedJsonInput" class="btn btn--small" style="cursor:pointer;">Импорт JSON</label>
+                </div>
+              </div>
+              <div class="saved-grid" id="savedPalettesGrid"></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ================================================================
-           ВКЛАДКА 3: ПОДБОР БЛОКА ПО HEX-ЦВЕТУ ИЛИ ФОТО
-           ================================================================ -->
+      <!-- ВКЛАДКА 3: ПОДБОР БЛОКА ПО HEX-ЦВЕТУ ИЛИ ФОТО -->
       <section class="tool-pane" id="panePicker" hidden>
         <div class="tool-grid">
           <aside class="tool-card">
@@ -404,13 +517,15 @@
             <span>Создано с помощью Gemini</span>
           </div>
           <span>© 2026 Nesteys Build</span>
-          <span class="status-pill"><span class="status-pill__dot"></span> Tools v1.0 активен</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> Tools v1.1 активен</span>
         </div>
       </div>
     </div>
   </footer>
 
-  <script src="js/textures.js?v=12"></script>
-  <script src="js/palette-tool.js?v=12"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/auth.js?v=15"></script>
+  <script src="js/textures.js?v=15"></script>
+  <script src="js/palette-tool.js?v=15"></script>
 </body>
 </html>
