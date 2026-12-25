@@ -7,7 +7,7 @@
   <meta name="description" content="Каталог пошаговых 2D и 3D чертежей 1:1 для Minecraft Java Edition: типовые панельные дома, современные ЖК, дороги и городская инфраструктура." />
   <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=15"></script>
+  <script src="js/theme.js?v=16"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -83,6 +83,13 @@
       <div class="bp-grid" id="bpGrid">
         <p class="section-sub">Загрузка каталога…</p>
       </div>
+    </div>
+  </section>
+
+  <!-- Голосование за следующий чертёж -->
+  <section class="section section--alt" id="vote">
+    <div class="container">
+      <div id="nbBlueprintPoll"></div>
     </div>
   </section>
 
@@ -164,6 +171,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/auth.js?v=15"></script>
+  <script src="js/poll.js?v=16"></script>
 
   <script>
     (function () {
