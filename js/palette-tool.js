@@ -1,11 +1,13 @@
 /* ==========================================================================
    Nesteys Build — Палитры, градиенты, текстуризатор стен и пипетка
-   (js/palette-tool.js) v1.0
-   Нулевые внешние зависимости. Использует js/textures.js (ваниль + .zip паки).
+   (js/palette-tool.js) v1.1 (Облако Supabase + резерв localStorage + ссылки)
+   Использует js/textures.js и (опционально) js/auth.js (window.NesteysAuth).
    ========================================================================== */
 
 (function () {
   "use strict";
+
+  const LOCAL_STORAGE_KEY = "nesteys_saved_palettes_v1";
 
   const CATEGORIES = [
     { id: "all", label: "Все" },
@@ -22,7 +24,6 @@
   // Каталог строительных блоков Minecraft Java Edition (точные средние цвета)
   // Флаги: s = ступени/плиты, w = ограды/заборы, g = сыпучий, sm = гладкая фактура
   const RAW_BLOCKS = [
-    // Камень, сланец, светлые породы
     ["minecraft:stone", "Камень", "stone", "#7D7D7D", 1, 0, 0, 0],
     ["minecraft:smooth_stone", "Гладкий камень", "stone", "#9F9F9F", 1, 0, 0, 1],
     ["minecraft:cobblestone", "Булыжник", "stone", "#7F7F7F", 1, 1, 0, 0],
@@ -63,7 +64,6 @@
     ["minecraft:end_stone", "Эндерняк", "stone", "#DBDE9E", 0, 0, 0, 0],
     ["minecraft:end_stone_bricks", "Эндерняковый кирпич", "brick", "#DAE0A2", 1, 1, 0, 0],
 
-    // Кирпичи
     ["minecraft:stone_bricks", "Каменный кирпич", "brick", "#7A797A", 1, 1, 0, 0],
     ["minecraft:mossy_stone_bricks", "Замшелый кам. кирпич", "brick", "#737969", 1, 1, 0, 0],
     ["minecraft:cracked_stone_bricks", "Потреск. кам. кирпич", "brick", "#767576", 0, 0, 0, 0],
@@ -73,7 +73,6 @@
     ["minecraft:nether_bricks", "Незерский кирпич", "brick", "#2C151A", 1, 1, 0, 0],
     ["minecraft:red_nether_bricks", "Красный незер. кирпич", "brick", "#450709", 1, 1, 0, 0],
 
-    // Бетон и сухой бетон
     ["minecraft:white_concrete", "Белый бетон", "concrete", "#CFD5D6", 0, 0, 0, 1],
     ["minecraft:light_gray_concrete", "Светло-серый бетон", "concrete", "#7D7D73", 0, 0, 0, 1],
     ["minecraft:gray_concrete", "Серый бетон", "concrete", "#36393D", 0, 0, 0, 1],
@@ -102,7 +101,6 @@
     ["minecraft:light_blue_concrete_powder", "Голубой сухой бетон", "concrete", "#4AB4D5", 0, 0, 1, 0],
     ["minecraft:blue_concrete_powder", "Синий сухой бетон", "concrete", "#4649A6", 0, 0, 1, 0],
 
-    // Терракота
     ["minecraft:terracotta", "Терракота", "terracotta", "#985E43", 0, 0, 0, 1],
     ["minecraft:white_terracotta", "Белая терракота", "terracotta", "#D1B2A1", 0, 0, 0, 1],
     ["minecraft:light_gray_terracotta", "Светло-серая терракота", "terracotta", "#876A61", 0, 0, 0, 1],
@@ -120,7 +118,6 @@
     ["minecraft:purple_terracotta", "Фиолетовая терракота", "terracotta", "#764656", 0, 0, 0, 1],
     ["minecraft:pink_terracotta", "Розовая терракота", "terracotta", "#A14E4E", 0, 0, 0, 1],
 
-    // Дерево
     ["minecraft:oak_planks", "Дубовые доски", "wood", "#A2824E", 1, 1, 0, 1],
     ["minecraft:spruce_planks", "Еловые доски", "wood", "#725430", 1, 1, 0, 1],
     ["minecraft:birch_planks", "Берёзовые доски", "wood", "#C0AF79", 1, 1, 0, 1],
@@ -140,7 +137,6 @@
     ["minecraft:spruce_log", "Еловое бревно", "wood", "#3A2510", 0, 0, 0, 0],
     ["minecraft:birch_log", "Берёзовое бревно", "wood", "#D8D7D2", 0, 0, 0, 0],
 
-    // Металл и медь
     ["minecraft:iron_block", "Железный блок", "metal", "#DCDCDC", 0, 0, 0, 1],
     ["minecraft:copper_block", "Медный блок", "metal", "#C06B4F", 1, 0, 0, 1],
     ["minecraft:exposed_copper", "Потемневшая медь", "metal", "#A17D67", 1, 0, 0, 1],
@@ -151,7 +147,6 @@
     ["minecraft:gold_block", "Золотой блок", "metal", "#F6D03D", 0, 0, 0, 1],
     ["minecraft:netherite_block", "Незеритовый блок", "metal", "#423D3F", 0, 0, 0, 1],
 
-    // Шерсть
     ["minecraft:white_wool", "Белая шерсть", "wool", "#E9ECEC", 0, 0, 0, 0],
     ["minecraft:light_gray_wool", "Светло-серая шерсть", "wool", "#8E8E86", 0, 0, 0, 0],
     ["minecraft:gray_wool", "Серая шерсть", "wool", "#3E4447", 0, 0, 0, 0],
@@ -165,7 +160,6 @@
     ["minecraft:light_blue_wool", "Голубая шерсть", "wool", "#3AAFD9", 0, 0, 0, 0],
     ["minecraft:blue_wool", "Синяя шерсть", "wool", "#35399D", 0, 0, 0, 0],
 
-    // Грунт и природа
     ["minecraft:dirt", "Земля", "nature", "#866043", 0, 0, 0, 0],
     ["minecraft:coarse_dirt", "Каменистая земля", "nature", "#77553B", 0, 0, 0, 0],
     ["minecraft:rooted_dirt", "Корнистая земля", "nature", "#90674C", 0, 0, 0, 0],
@@ -179,7 +173,6 @@
     ["minecraft:grass_block", "Дёрн (газон)", "nature", "#6EAE45", 0, 0, 0, 0]
   ];
 
-  // Готовые городские палитры (в стиле Nesteys Build)
   const PRESETS = [
     {
       title: "Панелька 1-464 · Классика",
@@ -243,7 +236,6 @@
     }
   ];
 
-  // ---- Математика цвета (sRGB <-> CIELAB) ----
   function hexToRgb(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
     if (!m) return [128, 128, 128];
@@ -290,7 +282,6 @@
     return [h * 360, s * 100, l * 100];
   }
 
-  // Строим индексированный каталог блоков
   const BLOCKS = RAW_BLOCKS.map(([id, name, cat, hex, s, w, g, sm]) => {
     const rgb = hexToRgb(hex);
     return {
@@ -312,9 +303,9 @@
 
   const BLOCK_MAP = new Map(BLOCKS.map((b) => [b.id, b]));
   const texEngine = () => window.NesteysCAD?.textures || null;
+  const authEngine = () => window.NesteysAuth || null;
   const swatchCache = new Map();
 
-  // ---- Состояние приложения ----
   const state = {
     tab: "match",
     cat: "all",
@@ -323,13 +314,13 @@
     filterNoGravity: false,
     selectedId: "minecraft:andesite",
 
-    wallMode: "gradient", // gradient | mix
+    wallMode: "gradient",
     gradStart: "minecraft:calcite",
     gradMid: "minecraft:andesite",
     gradUseMid: false,
     gradEnd: "minecraft:deepslate_bricks",
     gradSteps: 7,
-    gradDir: "vertical", // vertical | horizontal
+    gradDir: "vertical",
     gradNoGravity: false,
     gradSmoothOnly: false,
     gradOverrides: {},
@@ -349,7 +340,11 @@
 
     pickerHex: "#8C8F92",
     modalTarget: null,
-    modalSearch: ""
+    modalSearch: "",
+
+    savedList: [],
+    savedSource: "local",
+    savedLoading: false
   };
 
   const els = {};
@@ -373,7 +368,6 @@
     return te.getTileCanvas(block.id, block.role, "side") || te.getTileCanvas(block.id, block.role, "top");
   }
 
-  // При подключении пользовательского ресурспака пересчитываем цвета блоков по его текстурам
   function resyncColorsFromPack() {
     const te = texEngine();
     const isCustom = te?.getStatus?.().mode === "custom";
@@ -432,8 +426,7 @@
     ctx.fillStyle = block.hex;
     ctx.fillRect(x, y, size, size);
     const [r, g, b] = block.rgb;
-    const alt = rgbToHex(r * 0.9, g * 0.9, b * 0.9);
-    ctx.fillStyle = alt;
+    ctx.fillStyle = rgbToHex(r * 0.9, g * 0.9, b * 0.9);
     const sub = Math.max(2, Math.floor(size / 4));
     for (let py = 0; py < size; py += sub) {
       for (let px = 0; px < size; px += sub) {
@@ -442,7 +435,6 @@
     }
   }
 
-  // ---- Фильтрация каталога и подбор сочетаний ----
   function getFilteredBlocks(searchStr = state.search, cat = state.cat, stairsOnly = state.filterStairs, noGrav = state.filterNoGravity) {
     const q = String(searchStr || "").trim().toLowerCase();
     return BLOCKS.filter((b) => {
@@ -457,14 +449,12 @@
   function computeMatches(base) {
     const pool = BLOCKS.filter((b) => b.id !== base.id && (!state.filterNoGravity || !b.gravity) && (!state.filterStairs || b.stairs));
 
-    // 1. Похожие по тону (текстурирование стены)
     const similar = pool
       .map((b) => ({ b, d: labDist(base.lab, b.lab) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 6)
       .map((x) => x.b);
 
-    // 2. Светлее (близкий оттенок, но L* выше на 8..34)
     const lighter = pool
       .filter((b) => b.lab[0] > base.lab[0] + 6)
       .map((b) => {
@@ -476,7 +466,6 @@
       .slice(0, 6)
       .map((x) => x.b);
 
-    // 3. Темнее (близкий оттенок, но L* ниже на 8..36)
     const darker = pool
       .filter((b) => b.lab[0] < base.lab[0] - 6)
       .map((b) => {
@@ -488,7 +477,6 @@
       .slice(0, 6)
       .map((x) => x.b);
 
-    // 4. Контрастные акценты (комплементарный оттенок или архитектурный контраст к нейтральному)
     const isNeutral = base.hsl[1] < 16;
     const contrast = pool
       .map((b) => {
@@ -510,7 +498,6 @@
     return { similar, lighter, darker, contrast };
   }
 
-  // ---- Расчёт плавного градиента в CIELAB ----
   function computeGradientList() {
     const startB = BLOCK_MAP.get(state.gradStart) || BLOCKS[0];
     const endB = BLOCK_MAP.get(state.gradEnd) || BLOCKS[BLOCKS.length - 1];
@@ -565,14 +552,291 @@
     return result;
   }
 
-  // Детерминированный генератор шума для стены
   function hash2D(x, y, seed) {
     let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
     n = (n ^ (n >>> 13)) * 1274126177;
     return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
   }
 
-  // ---- Рендеринг Вкладки 1 (Подборщик) ----
+  // ---- Сериализация, ссылки и сохранённые палитры (Облако + localStorage) ----
+  function serializeCurrentWall() {
+    if (state.wallMode === "mix") {
+      return {
+        mode: "mix",
+        payload: {
+          items: state.mixItems.map((it) => ({ id: it.id, weight: Number(it.weight) || 10 })),
+          noise: state.noise,
+          wallW: state.wallW,
+          wallH: state.wallH,
+          preview: state.mixItems.slice(0, 5).map((it) => it.id)
+        }
+      };
+    }
+    const list = computeGradientList();
+    const preview = [list[0], list[Math.floor(list.length * 0.25)], list[Math.floor(list.length * 0.5)], list[Math.floor(list.length * 0.75)], list[list.length - 1]]
+      .filter(Boolean)
+      .map((b) => b.id);
+    return {
+      mode: "gradient",
+      payload: {
+        start: state.gradStart,
+        mid: state.gradMid,
+        useMid: state.gradUseMid,
+        end: state.gradEnd,
+        steps: state.gradSteps,
+        dir: state.gradDir,
+        noGravity: state.gradNoGravity,
+        smoothOnly: state.gradSmoothOnly,
+        overrides: { ...state.gradOverrides },
+        noise: state.noise,
+        wallW: state.wallW,
+        wallH: state.wallH,
+        preview
+      }
+    };
+  }
+
+  function applyWallPayload(mode, payload) {
+    if (!payload || typeof payload !== "object") return;
+    if (mode === "mix" && Array.isArray(payload.items) && payload.items.length) {
+      state.wallMode = "mix";
+      const clean = payload.items.filter((x) => x && BLOCK_MAP.has(x.id)).map((x) => ({
+        id: x.id,
+        weight: Math.max(1, Math.min(100, Number(x.weight) || 20))
+      }));
+      if (clean.length) state.mixItems = clean;
+    } else {
+      state.wallMode = "gradient";
+      if (BLOCK_MAP.has(payload.start)) state.gradStart = payload.start;
+      if (BLOCK_MAP.has(payload.mid)) state.gradMid = payload.mid;
+      state.gradUseMid = Boolean(payload.useMid);
+      if (BLOCK_MAP.has(payload.end)) state.gradEnd = payload.end;
+      state.gradSteps = Math.max(3, Math.min(14, Number(payload.steps) || 7));
+      state.gradDir = payload.dir === "horizontal" ? "horizontal" : "vertical";
+      state.gradNoGravity = Boolean(payload.noGravity);
+      state.gradSmoothOnly = Boolean(payload.smoothOnly);
+      state.gradOverrides = payload.overrides && typeof payload.overrides === "object" ? { ...payload.overrides } : {};
+    }
+    if (typeof payload.noise === "number") state.noise = Math.max(0, Math.min(100, payload.noise));
+    if (typeof payload.wallW === "number" && typeof payload.wallH === "number") {
+      state.wallW = payload.wallW;
+      state.wallH = payload.wallH;
+      const optVal = `${state.wallW}x${state.wallH}`;
+      if (els.gradWallSize && [...els.gradWallSize.options].some((o) => o.value === optVal)) {
+        els.gradWallSize.value = optVal;
+      }
+    }
+    if (els.gradNoGravity) els.gradNoGravity.checked = state.gradNoGravity;
+    if (els.gradSmoothOnly) els.gradSmoothOnly.checked = state.gradSmoothOnly;
+  }
+
+  function readLocalPalettes() {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeLocalPalettes(arr) {
+    try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(arr)); }
+    catch (_) {}
+  }
+
+  function getSavedPreviewIds(item) {
+    const p = item?.payload || {};
+    if (Array.isArray(p.preview) && p.preview.length) return p.preview.slice(0, 5);
+    if (item.mode === "mix" && Array.isArray(p.items)) return p.items.slice(0, 5).map((x) => x.id);
+    return [p.start, p.mid, p.end].filter(Boolean).slice(0, 5);
+  }
+
+  async function refreshSavedPalettes() {
+    const ae = authEngine();
+    const user = ae?.getUser?.();
+    if (user && ae?.loadPalettes) {
+      state.savedSource = "cloud";
+      state.savedLoading = true;
+      renderSavedPalettes();
+      const { palettes, error } = await ae.loadPalettes();
+      state.savedLoading = false;
+      if (error) {
+        showToast("Не удалось загрузить палитры из облака: " + error.message);
+        state.savedList = [];
+      } else {
+        state.savedList = palettes || [];
+      }
+    } else {
+      state.savedSource = "local";
+      state.savedLoading = false;
+      state.savedList = readLocalPalettes();
+    }
+    renderSavedPalettes();
+  }
+
+  function renderSavedPalettes() {
+    if (!els.savedPalettesGrid) return;
+    const isCloud = state.savedSource === "cloud";
+    const localCount = readLocalPalettes().length;
+
+    if (els.savedStorageBadge) {
+      els.savedStorageBadge.textContent = isCloud ? "Облако · Аккаунт" : "Локально · Браузер";
+      els.savedStorageBadge.classList.toggle("is-cloud", isCloud);
+    }
+    if (els.savedLoginHintBtn) els.savedLoginHintBtn.hidden = isCloud;
+    if (els.migrateLocalBtn) {
+      els.migrateLocalBtn.hidden = !(isCloud && localCount > 0);
+      els.migrateLocalBtn.textContent = `Перенести локальные (${localCount}) в облако`;
+    }
+
+    if (state.savedLoading) {
+      els.savedPalettesGrid.innerHTML = `<p class="saved-empty">Загружаем твои палитры из облака…</p>`;
+      return;
+    }
+
+    if (!state.savedList.length) {
+      els.savedPalettesGrid.innerHTML = `
+        <p class="saved-empty">
+          ${isCloud
+            ? "В твоём аккаунте пока нет сохранённых палитр. Настрой градиент или микс выше, введи название и нажми «Сохранить палитру»."
+            : "Сохранённых палитр пока нет. Можно сохранять прямо в браузер или войти в аккаунт для синхронизации между устройствами."}
+        </p>
+      `;
+      return;
+    }
+
+    els.savedPalettesGrid.innerHTML = state.savedList.map((item, idx) => {
+      const ids = getSavedPreviewIds(item);
+      const sw = ids.map((id) => {
+        const b = BLOCK_MAP.get(id);
+        return `<span style="${escapeHtml(getSwatchStyle(b))}" title="${escapeHtml(b?.name || id)}"></span>`;
+      }).join("");
+      const modeLabel = item.mode === "mix" ? "Микс" : "Градиент";
+      const dt = item.created_at ? new Date(item.created_at).toLocaleDateString("ru-RU") : "";
+      return `
+        <div class="saved-card" data-saved-load="${idx}" role="button" tabindex="0" title="Нажми, чтобы загрузить в стену">
+          <div class="saved-card__top">
+            <span class="saved-card__mode">${modeLabel}${dt ? " · " + dt : ""}</span>
+            <button type="button" class="saved-card__del" data-saved-del="${escapeHtml(item.id)}" title="Удалить палитру">×</button>
+          </div>
+          <div class="preset-card__swatches">${sw}</div>
+          <h4 class="saved-card__title">${escapeHtml(item.title || "Без названия")}</h4>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function saveCurrentPalette() {
+    const rawTitle = (els.savePaletteTitle?.value || "").trim();
+    const { mode, payload } = serializeCurrentWall();
+    const defaultTitle = mode === "mix"
+      ? `Микс (${(BLOCK_MAP.get(state.mixItems[0]?.id)?.name || "блоки")})`
+      : `${BLOCK_MAP.get(state.gradStart)?.name || ""} → ${BLOCK_MAP.get(state.gradEnd)?.name || ""}`;
+    const title = (rawTitle || defaultTitle).slice(0, 60);
+
+    const ae = authEngine();
+    if (ae?.getUser?.() && ae?.savePalette) {
+      els.savePaletteBtn.disabled = true;
+      const { palette, error } = await ae.savePalette(title, mode, payload);
+      els.savePaletteBtn.disabled = false;
+      if (error) {
+        showToast("Ошибка сохранения: " + error.message);
+        return;
+      }
+      if (palette) state.savedList.unshift(palette);
+      if (els.savePaletteTitle) els.savePaletteTitle.value = "";
+      renderSavedPalettes();
+      showToast(`Палитра «${title}» сохранена в аккаунт!`);
+      return;
+    }
+
+    const local = readLocalPalettes();
+    const entry = {
+      id: "loc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      title,
+      mode,
+      payload,
+      created_at: new Date().toISOString()
+    };
+    local.unshift(entry);
+    writeLocalPalettes(local);
+    state.savedList = local;
+    if (els.savePaletteTitle) els.savePaletteTitle.value = "";
+    renderSavedPalettes();
+    showToast(`Палитра «${title}» сохранена в браузер!`);
+  }
+
+  async function deleteSavedPalette(id) {
+    const ae = authEngine();
+    if (state.savedSource === "cloud" && ae?.getUser?.() && ae?.deletePalette) {
+      const { error } = await ae.deletePalette(id);
+      if (error) { showToast("Не удалось удалить: " + error.message); return; }
+      state.savedList = state.savedList.filter((x) => String(x.id) !== String(id));
+      renderSavedPalettes();
+      showToast("Палитра удалена из аккаунта.");
+      return;
+    }
+    const local = readLocalPalettes().filter((x) => String(x.id) !== String(id));
+    writeLocalPalettes(local);
+    state.savedList = local;
+    renderSavedPalettes();
+    showToast("Палитра удалена.");
+  }
+
+  async function migrateLocalToCloud() {
+    const ae = authEngine();
+    if (!ae?.getUser?.() || !ae?.savePalette) return;
+    const local = readLocalPalettes();
+    if (!local.length) return;
+    els.migrateLocalBtn.disabled = true;
+    let ok = 0;
+    for (const item of local) {
+      const { error } = await ae.savePalette(item.title, item.mode, item.payload);
+      if (!error) ok++;
+    }
+    els.migrateLocalBtn.disabled = false;
+    if (ok > 0) {
+      writeLocalPalettes([]);
+      await refreshSavedPalettes();
+      showToast(`Перенесено в облако: ${ok} из ${local.length}.`);
+    } else {
+      showToast("Не удалось перенести палитры в облако.");
+    }
+  }
+
+  function encodeSharePayload(obj) {
+    const json = JSON.stringify(obj);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeSharePayload(str) {
+    const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function tryLoadFromShareUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("p");
+    if (!raw) return false;
+    try {
+      const data = decodeSharePayload(raw);
+      if (data && (data.mode === "mix" || data.mode === "gradient") && data.payload) {
+        applyWallPayload(data.mode, data.payload);
+        switchTab("gradient");
+        showToast("Загружена палитра по ссылке!");
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function renderCatPills() {
     els.blockCatPills.innerHTML = CATEGORIES.map((c) => `
       <button type="button" class="mini-pill ${state.cat === c.id ? "is-active" : ""}" data-cat-id="${c.id}">${escapeHtml(c.label)}</button>
@@ -670,7 +934,6 @@
     }).join("");
   }
 
-  // ---- Рендеринг Вкладки 2 (Градиент + Стена + WorldEdit) ----
   function renderMixControls() {
     const totalW = state.mixItems.reduce((s, it) => s + Math.max(1, it.weight), 0) || 1;
     els.mixWeightsList.innerHTML = state.mixItems.map((it, idx) => {
@@ -696,7 +959,6 @@
     els.gradOnlyControls.hidden = !isGrad;
     els.mixOnlyControls.hidden = isGrad;
 
-    // Обновляем кнопки якорей
     const bStart = BLOCK_MAP.get(state.gradStart) || BLOCKS[0];
     const bMid = BLOCK_MAP.get(state.gradMid) || BLOCKS[4];
     const bEnd = BLOCK_MAP.get(state.gradEnd) || BLOCKS[15];
@@ -717,7 +979,6 @@
 
     if (!isGrad) renderMixControls();
 
-    // Полоса блоков
     const activeList = isGrad ? computeGradientList() : state.mixItems.map((x) => BLOCK_MAP.get(x.id) || BLOCKS[0]);
     els.wallStageTitle.textContent = isGrad
       ? "Полоса перехода (нажми на блок, чтобы заменить)"
@@ -730,7 +991,6 @@
       </button>
     `).join("");
 
-    // Рисуем живую стену на canvas
     const W = state.wallW, H = state.wallH;
     const tilePx = W >= 32 ? 22 : W >= 24 ? 28 : 32;
     const canvas = els.wallPreviewCanvas;
@@ -772,7 +1032,6 @@
       }
     }
 
-    // Сетка 1:1 поверх стены
     if (state.showGrid) {
       g.strokeStyle = "rgba(0, 0, 0, 0.24)";
       g.lineWidth = 1;
@@ -784,7 +1043,6 @@
 
     els.wallBlocksMeta.textContent = `${W}×${H} · ${W * H} бл.`;
 
-    // Формируем команду WorldEdit
     let weParts = [];
     if (isGrad) {
       const total = W * H;
@@ -797,7 +1055,6 @@
     els.weCommandOutput.textContent = `//set ${weParts.join(",")}`;
   }
 
-  // ---- Рендеринг Вкладки 3 (Цвет / Фото → Блок) ----
   function renderColorPickerResults(hex) {
     const norm = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toUpperCase() : "#8C8F92";
     state.pickerHex = norm;
@@ -857,7 +1114,6 @@
     img.src = url;
   }
 
-  // ---- Модальное окно выбора блока ----
   function openBlockModal(title, target) {
     state.modalTarget = target;
     state.modalSearch = "";
@@ -895,7 +1151,6 @@
     renderWallTab();
   }
 
-  // ---- Навигация по вкладкам и события ----
   function switchTab(tab) {
     state.tab = tab;
     document.querySelectorAll("[data-ptab]").forEach((b) => b.classList.toggle("is-active", b.dataset.ptab === tab));
@@ -919,13 +1174,13 @@
     renderMatchView();
     renderPresets();
     renderWallTab();
+    renderSavedPalettes();
     renderColorPickerResults(state.pickerHex);
   }
 
   function bindEvents() {
     document.querySelectorAll("[data-ptab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.ptab)));
 
-    // Ресурспак .zip
     els.toolPackInput?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       e.target.value = "";
@@ -957,7 +1212,6 @@
       }
     });
 
-    // Вкладка 1: Каталог и фильтры
     els.blockSearch.addEventListener("input", (e) => { state.search = e.target.value; renderBlockCatalog(); });
     els.blockCatPills.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-cat-id]");
@@ -994,7 +1248,6 @@
       renderWallTab();
     });
 
-    // Готовые пресеты
     els.presetsGrid.addEventListener("click", (e) => {
       const card = e.target.closest("[data-preset-idx]");
       if (!card) return;
@@ -1016,7 +1269,6 @@
       showToast(`Загружена палитра «${p.title}»`);
     });
 
-    // Вкладка 2: Градиент и стена
     document.querySelectorAll("[data-wall-mode]").forEach((b) => b.addEventListener("click", () => {
       state.wallMode = b.dataset.wallMode;
       renderWallTab();
@@ -1091,7 +1343,93 @@
       if (rep) openBlockModal("Заменить блок в миксе", { type: "mixReplace", idx: Number(rep.dataset.mixReplace) });
     });
 
-    // Копирование и PNG
+    els.savePaletteBtn?.addEventListener("click", saveCurrentPalette);
+    els.savePaletteTitle?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); saveCurrentPalette(); }
+    });
+    els.sharePaletteUrlBtn?.addEventListener("click", async () => {
+      try {
+        const encoded = encodeSharePayload(serializeCurrentWall());
+        const url = `${window.location.origin}${window.location.pathname}?p=${encoded}`;
+        await navigator.clipboard.writeText(url);
+        showToast("Ссылка на палитру скопирована!");
+      } catch (_) {
+        showToast("Не удалось скопировать ссылку.");
+      }
+    });
+
+    els.savedLoginHintBtn?.addEventListener("click", () => authEngine()?.openAuthModal?.("signin"));
+    els.migrateLocalBtn?.addEventListener("click", migrateLocalToCloud);
+
+    els.savedPalettesGrid?.addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-saved-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteSavedPalette(delBtn.dataset.savedDel);
+        return;
+      }
+      const card = e.target.closest("[data-saved-load]");
+      if (!card) return;
+      const item = state.savedList[Number(card.dataset.savedLoad)];
+      if (!item) return;
+      applyWallPayload(item.mode, item.payload);
+      renderWallTab();
+      showToast(`Загружена палитра «${item.title}»`);
+    });
+
+    els.exportSavedJsonBtn?.addEventListener("click", () => {
+      if (!state.savedList.length) { showToast("Список сохранённых палитр пуст."); return; }
+      const blob = new Blob([JSON.stringify(state.savedList, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nesteys-palettes-backup.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Бэкап палитр скачан (.json).");
+    });
+
+    els.importSavedJsonInput?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const arr = JSON.parse(text);
+        if (!Array.isArray(arr)) throw new Error("Неверный формат файла.");
+        const valid = arr.filter((x) => x && (x.mode === "mix" || x.mode === "gradient") && x.payload);
+        if (!valid.length) { showToast("В файле не найдено валидных палитр."); return; }
+
+        const ae = authEngine();
+        if (state.savedSource === "cloud" && ae?.getUser?.() && ae?.savePalette) {
+          let added = 0;
+          for (const it of valid) {
+            const { error } = await ae.savePalette(it.title || "Импорт", it.mode, it.payload);
+            if (!error) added++;
+          }
+          await refreshSavedPalettes();
+          showToast(`Импортировано в облако: ${added}.`);
+        } else {
+          const cur = readLocalPalettes();
+          valid.forEach((it) => {
+            cur.unshift({
+              id: "imp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+              title: String(it.title || "Импорт").slice(0, 60),
+              mode: it.mode,
+              payload: it.payload,
+              created_at: it.created_at || new Date().toISOString()
+            });
+          });
+          writeLocalPalettes(cur);
+          state.savedList = cur;
+          renderSavedPalettes();
+          showToast(`Импортировано в браузер: ${valid.length}.`);
+        }
+      } catch (err) {
+        showToast("Ошибка импорта JSON: " + (err.message || ""));
+      }
+    });
+
     els.copyWeBtn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(els.weCommandOutput.textContent); showToast("Команда WorldEdit скопирована!"); }
       catch (_) { showToast("Не удалось скопировать команду."); }
@@ -1117,7 +1455,6 @@
       }, "image/png");
     });
 
-    // Вкладка 3: Цвет и фото
     els.colorPickerInput.addEventListener("input", (e) => renderColorPickerResults(e.target.value));
     els.hexInput.addEventListener("input", (e) => {
       let v = e.target.value.trim();
@@ -1150,7 +1487,6 @@
       if (gBtn) { state.wallMode = "gradient"; state.gradStart = gBtn.dataset.jumpGrad; state.gradOverrides = {}; switchTab("gradient"); renderWallTab(); }
     });
 
-    // Модалка выбора блока
     els.bpModalBackdrop.addEventListener("click", closeBlockModal);
     els.bpModalClose.addEventListener("click", closeBlockModal);
     els.bpModalSearch.addEventListener("input", (e) => { state.modalSearch = e.target.value; renderBlockModalGrid(); });
@@ -1160,7 +1496,6 @@
     });
     window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !els.blockPickerModal.hidden) closeBlockModal(); });
 
-    // Подписка на асинхронную подгрузку текстур из js/textures.js
     const te = texEngine();
     if (te?.subscribe) {
       te.subscribe(() => {
@@ -1168,6 +1503,13 @@
         resyncColorsFromPack();
         updatePackStatus();
         renderAll();
+      });
+    }
+
+    const ae = authEngine();
+    if (ae?.subscribe) {
+      ae.subscribe(() => {
+        refreshSavedPalettes();
       });
     }
   }
@@ -1184,13 +1526,14 @@
       "gradNoiseVal", "gradNoise", "gradWallSize", "gradReseedBtn", "gradShowGrid",
       "wallStageTitle", "wallBlocksMeta", "gradStrip", "wallPreviewCanvas", "weCommandOutput",
       "copyWeBtn", "copyListBtn", "exportWallPngBtn",
+      "savePaletteTitle", "savePaletteBtn", "sharePaletteUrlBtn",
+      "savedStorageBadge", "savedLoginHintBtn", "migrateLocalBtn", "exportSavedJsonBtn", "importSavedJsonInput", "savedPalettesGrid",
       "colorPickerInput", "hexInput", "photoUploadInput", "photoDropZone", "photoCanvasWrap", "photoCanvas",
       "pickerHexMeta", "pickerResults",
       "blockPickerModal", "bpModalBackdrop", "bpModalTitle", "bpModalClose", "bpModalSearch", "bpModalGrid",
       "toolToast"
     ].forEach((id) => { els[id] = document.getElementById(id); });
 
-    // Запускаем предзагрузку текстур всех блоков каталога через js/textures.js
     const te = texEngine();
     if (te?.preloadPalette) {
       const pal = {};
@@ -1200,7 +1543,9 @@
 
     updatePackStatus();
     bindEvents();
+    tryLoadFromShareUrl();
     renderAll();
+    refreshSavedPalettes();
   }
 
   document.addEventListener("DOMContentLoaded", init);
