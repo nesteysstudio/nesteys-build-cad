@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build — Стили системы аккаунтов и личного кабинета (css/auth.css) v2.0
+   Nesteys Build — Стили системы аккаунтов и личного кабинета (css/auth.css) v2.1
    ========================================================================== */
 
 .nb-auth-slot {
@@ -602,4 +602,50 @@
   .nb-user-pill__name { display: none; }
   .nb-auth-btn,
   .nb-user-pill { padding: 0 8px; }
+}
+
+/* Компактная интеграция кнопки аккаунта в верхнюю панель CAD (cad.html) */
+.cad-topbar .nb-auth-btn,
+.cad-topbar .nb-user-pill {
+  height: 32px;
+  font-size: 10.5px;
+  border-radius: 8px;
+}
+
+.cad-topbar .nb-user-pill__ava {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.cad-topbar .nb-user-pill__name {
+  max-width: 96px;
+}
+
+/* Ряд кнопок в карточке чертежа (Открыть в CAD + В закладки) */
+.bp-card__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: auto;
+  align-items: stretch;
+}
+
+.bp-card__actions .nb-fav-btn {
+  height: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .cad-topbar .nb-auth-btn span,
+  .cad-topbar .nb-user-pill__name {
+    display: none;
+  }
+  .cad-topbar .nb-auth-btn,
+  .cad-topbar .nb-user-pill {
+    padding: 0 7px;
+  }
 }
