@@ -989,7 +989,7 @@
 
   async function deleteCadProgress(projectId) {
     if (!sb || !state.user || !projectId) return { error: null };
-    const { error } = await sb.from("cad_progress").delete().eq("id", projectId);
+    const { error } = await sb.from("cad_progress").delete().eq("project_id", projectId);
     return { error };
   }
 
