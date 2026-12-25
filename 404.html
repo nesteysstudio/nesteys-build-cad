@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Страница не найдена | Nesteys Build</title>
+  <meta name="robots" content="noindex, follow" />
+  <link rel="icon" type="image/jpeg" href="/nesteys-build-cad/img/logo.jpg" />
+
+  <script src="/nesteys-build-cad/js/theme.js?v=16"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/nesteys-build-cad/css/style.css?v=15" />
+  <link rel="stylesheet" href="/nesteys-build-cad/css/auth.css?v=15" />
+  <style>
+    .err404-wrap {
+      min-height: calc(100vh - 76px);
+      padding: 112px 0 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .err404-card {
+      max-width: 620px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 40px 32px;
+      border-radius: var(--radius-lg, 16px);
+      border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+      background: var(--bg-panel, #14161c);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .err404-code {
+      margin: 0;
+      font-family: var(--font-display, "Montserrat", system-ui, sans-serif);
+      font-weight: 900;
+      font-size: clamp(64px, 12vw, 112px);
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      color: var(--accent-red, #e5192b);
+      text-shadow: 0 10px 34px var(--accent-red-glow, rgba(229, 25, 43, 0.38));
+    }
+    .err404-title {
+      margin: 0;
+      font-family: var(--font-display, "Montserrat", system-ui, sans-serif);
+      font-weight: 900;
+      font-size: clamp(20px, 3vw, 28px);
+      text-transform: uppercase;
+    }
+    .err404-desc {
+      margin: 0;
+      max-width: 460px;
+      font-size: 14.5px;
+      color: var(--text-muted, #8a92a3);
+      line-height: 1.6;
+    }
+    .err404-actions {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .err404-card { padding: 28px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header site-header--solid">
+    <div class="container header-inner">
+      <a href="/nesteys-build-cad/index.html" class="brand">
+        <img src="/nesteys-build-cad/img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS <span class="text-accent">BUILD</span></span>
+      </a>
+
+      <nav class="header-nav" id="headerNav" aria-label="Основная навигация">
+        <a href="/nesteys-build-cad/index.html" class="header-nav__link">Главная</a>
+        <a href="/nesteys-build-cad/blueprints.html" class="header-nav__link">Чертежи</a>
+        <a href="/nesteys-build-cad/chertoga.html" class="header-nav__link">Чертога</a>
+        <a href="/nesteys-build-cad/tools.html" class="header-nav__link">Инструменты</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Зимний режим">
+          <span class="theme-toggle__icon" aria-hidden="true">❄</span>
+          <span class="theme-toggle__label">Зима</span>
+        </button>
+        <a href="/nesteys-build-cad/cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="err404-wrap">
+    <div class="container">
+      <section class="err404-card">
+        <span class="mono-label">// ЧАНК НЕ ПРОГРУЗИЛСЯ · ОШИБКА 404</span>
+        <p class="err404-code">404</p>
+        <h1 class="err404-title">ТАКОЙ СТРАНИЦЫ НЕТ</h1>
+        <p class="err404-desc">
+          Похоже, ссылка устарела или в адресе закралась опечатка. Выбери нужный раздел ниже — чертежи, палитры и город Чертога на месте.
+        </p>
+        <div class="err404-actions">
+          <a href="/nesteys-build-cad/blueprints.html" class="btn btn--primary">Каталог чертежей →</a>
+          <a href="/nesteys-build-cad/index.html" class="btn btn--ghost">На главную</a>
+          <a href="/nesteys-build-cad/palette.html" class="btn btn--ghost">Палитры</a>
+          <a href="/nesteys-build-cad/cad.html" class="btn btn--ghost">CAD-мастерская</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="/nesteys-build-cad/index.html" class="brand" style="color:var(--text-main);">
+            <img src="/nesteys-build-cad/img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+            <span>NESTEYS <span class="text-accent">BUILD</span></span>
+          </a>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--text-muted);max-width:280px;">
+            Архитектура, градостроительство и 2D/3D чертежи 1:1 для Minecraft Java Edition.
+          </p>
+        </div>
+        <div>
+          <h4 class="footer-col__title">Навигация</h4>
+          <ul class="footer-links">
+            <li><a href="/nesteys-build-cad/index.html">Главная</a></li>
+            <li><a href="/nesteys-build-cad/blueprints.html">Чертежи</a></li>
+            <li><a href="/nesteys-build-cad/chertoga.html">Город Чертога</a></li>
+            <li><a href="/nesteys-build-cad/tools.html">Инструменты</a></li>
+            <li><a href="/nesteys-build-cad/cad.html">CAD-мастерская</a></li>
+          </ul>
+        </div>
+        <div class="footer-meta">
+          <span>© 2026 Nesteys Build</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> CAD v4.1 активен</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
