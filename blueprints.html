@@ -7,13 +7,14 @@
   <meta name="description" content="Каталог пошаговых 2D и 3D чертежей 1:1 для Minecraft Java Edition: типовые панельные дома, современные ЖК, дороги и городская инфраструктура." />
   <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=12"></script>
+  <script src="js/theme.js?v=15"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/auth.css?v=15" />
 </head>
 <body>
 
@@ -161,6 +162,9 @@
     </div>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/auth.js?v=15"></script>
+
   <script>
     (function () {
       const grid = document.getElementById("bpGrid");
@@ -208,10 +212,17 @@
                 <h2 class="bp-card__title">${esc(bp.title)}</h2>
                 <p class="bp-card__desc">${esc(bp.description || "")}</p>
                 ${tags ? `<div class="bp-card__tags">${tags}</div>` : ""}
-                <a href="cad.html?id=${encodeURIComponent(bp.id)}" class="btn btn--small btn--primary btn--full">Открыть в CAD →</a>
+                <div class="bp-card__actions">
+                  <a href="cad.html?id=${encodeURIComponent(bp.id)}" class="btn btn--small btn--primary">Открыть в CAD →</a>
+                  <button type="button" class="nb-fav-btn" data-fav-type="blueprint" data-fav-id="${esc(bp.id)}" data-fav-title="${esc(bp.title)}" data-fav-folder="${esc(bp.category || "Чертежи")}" data-fav-url="cad.html?id=${encodeURIComponent(bp.id)}" title="Добавить чертёж в закладки">
+                    <span aria-hidden="true">★</span>
+                    <span data-fav-label>В закладки</span>
+                  </button>
+                </div>
               </div>
             </article>`;
         }).join("");
+        window.NesteysAuth?.syncFavoriteButtons?.();
       }
 
       fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" })
