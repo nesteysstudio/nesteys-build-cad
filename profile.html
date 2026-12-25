@@ -7,15 +7,15 @@
   <meta name="description" content="Личный кабинет строителя Nesteys Build: облачные палитры, прогресс по чертежам CAD, закладки по папкам и настройки профиля." />
   <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
 
-  <script src="js/theme.js?v=14"></script>
+  <script src="js/theme.js?v=15"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css?v=14" />
-  <link rel="stylesheet" href="css/tools.css?v=14" />
-  <link rel="stylesheet" href="css/auth.css?v=14" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/tools.css?v=15" />
+  <link rel="stylesheet" href="css/auth.css?v=15" />
 </head>
 <body>
 
@@ -38,6 +38,10 @@
           <span class="theme-toggle__icon" aria-hidden="true">☀</span>
           <span class="theme-toggle__label">Светлая</span>
         </button>
+        <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="header-yt-btn" title="YouTube-канал Nesteys Build">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
         <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
         <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
       </div>
@@ -178,16 +182,43 @@
             <li><a href="tools.html">Инструменты</a></li>
           </ul>
         </div>
+        <div>
+          <h4 class="footer-col__title">Инструменты</h4>
+          <ul class="footer-links">
+            <li><a href="tools.html">Все инструменты</a></li>
+            <li><a href="palette.html">Палитры и градиенты</a></li>
+            <li><a href="cad.html">CAD-мастерская</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-col__title">Канал</h4>
+          <ul class="footer-links">
+            <li><a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          </ul>
+        </div>
         <div class="footer-meta">
+          <div class="gemini-badge" title="Сайт и инструменты разработаны при помощи Gemini">
+            <svg class="gemini-badge__icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="geminiGradProf" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4285F4"/>
+                  <stop offset="50%" stop-color="#9B72CB"/>
+                  <stop offset="100%" stop-color="#D96570"/>
+                </linearGradient>
+              </defs>
+              <path d="M14 1C14 8.2 19.8 14 27 14C19.8 14 14 19.8 14 27C14 19.8 8.2 14 1 14C8.2 14 14 8.2 14 1Z" fill="url(#geminiGradProf)"/>
+            </svg>
+            <span>Создано с помощью Gemini</span>
+          </div>
           <span>© 2026 Nesteys Build</span>
-          <span class="status-pill"><span class="status-pill__dot"></span> Account System v2.0</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> Account System v2.1</span>
         </div>
       </div>
     </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/auth.js?v=14"></script>
-  <script src="js/profile.js?v=14"></script>
+  <script src="js/auth.js?v=15"></script>
+  <script src="js/profile.js?v=15"></script>
 </body>
 </html>
