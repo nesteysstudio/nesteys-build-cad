@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.0
+   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.1
    Подключается на всех страницах ПОСЛЕ:
    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
    ========================================================================== */
@@ -989,7 +989,7 @@
 
   async function deleteCadProgress(projectId) {
     if (!sb || !state.user || !projectId) return { error: null };
-    const { error } = await sb.from("cad_progress").delete().eq("project_id", projectId);
+    const { error } = await sb.from("cad_progress").delete().eq("id", projectId);
     return { error };
   }
 
@@ -1062,6 +1062,7 @@
     toggleFavorite,
     isFavorite,
     updateFavoriteFolder,
+    syncFavoriteButtons: syncFavoriteButtonsInDom,
     submitSupportRequest,
     subscribe(fn) {
       if (typeof fn === "function") listeners.add(fn);
