@@ -1,6 +1,6 @@
 /* ==========================================================================
    Nesteys Build — Палитры, градиенты, текстуризатор стен и пипетка
-   (js/palette-tool.js) v1.1 (Облако Supabase + резерв localStorage + ссылки)
+   (js/palette-tool.js) v1.2 (Облако Supabase + резерв localStorage + ссылки)
    Использует js/textures.js и (опционально) js/auth.js (window.NesteysAuth).
    ========================================================================== */
 
@@ -18,7 +18,8 @@
     { id: "wood", label: "Дерево" },
     { id: "metal", label: "Металл / Медь" },
     { id: "wool", label: "Шерсть" },
-    { id: "nature", label: "Грунт / Природа" }
+    { id: "nature", label: "Грунт / Природа" },
+    { id: "light", label: "Свет" }
   ];
 
   // Каталог строительных блоков Minecraft Java Edition (точные средние цвета)
@@ -170,7 +171,13 @@
     ["minecraft:red_sand", "Красный песок", "nature", "#BE6621", 0, 0, 1, 0],
     ["minecraft:snow_block", "Снежный блок", "nature", "#F9FEFE", 0, 0, 0, 1],
     ["minecraft:moss_block", "Блок мха", "nature", "#596D2D", 0, 0, 0, 0],
-    ["minecraft:grass_block", "Дёрн (газон)", "nature", "#6EAE45", 0, 0, 0, 0]
+    ["minecraft:grass_block", "Дёрн (газон)", "nature", "#6EAE45", 0, 0, 0, 0],
+    ["minecraft:packed_ice", "Плотный лёд", "nature", "#8DA8E4", 0, 0, 0, 1],
+    ["minecraft:blue_ice", "Синий лёд", "nature", "#74A7FD", 0, 0, 0, 1],
+
+    ["minecraft:sea_lantern", "Морской фонарь", "light", "#B1CAC4", 0, 0, 0, 1],
+    ["minecraft:ochre_froglight", "Охристая квампа", "light", "#F5E3A4", 0, 0, 0, 1],
+    ["minecraft:glowstone", "Светокамень", "light", "#AB8354", 0, 0, 0, 0]
   ];
 
   const PRESETS = [
@@ -232,6 +239,37 @@
       start: "minecraft:copper_block",
       mid: "minecraft:weathered_copper",
       end: "minecraft:oxidized_copper",
+      steps: 6
+    },
+    {
+      title: "❄ Зимняя панелька в снегу",
+      desc: "Запорошённый серый фасад 1-464 с сугробами на карнизах, цоколе и откосах.",
+      mode: "mix",
+      blocks: [
+        { id: "minecraft:andesite", weight: 35 },
+        { id: "minecraft:calcite", weight: 25 },
+        { id: "minecraft:diorite", weight: 20 },
+        { id: "minecraft:snow_block", weight: 20 }
+      ]
+    },
+    {
+      title: "❄ Праздничная подсветка площади",
+      desc: "Тёплые огни новогодней площади, гирлянды, красные акценты и ледяное свечение.",
+      mode: "mix",
+      blocks: [
+        { id: "minecraft:ochre_froglight", weight: 30 },
+        { id: "minecraft:sea_lantern", weight: 25 },
+        { id: "minecraft:red_concrete", weight: 25 },
+        { id: "minecraft:gold_block", weight: 20 }
+      ]
+    },
+    {
+      title: "❄ Заледенелая дорога",
+      desc: "Переход от свежего снега на обочине и наледи к укатанному зимнему асфальту.",
+      mode: "gradient",
+      start: "minecraft:snow_block",
+      mid: "minecraft:packed_ice",
+      end: "minecraft:gray_concrete",
       steps: 6
     }
   ];
