@@ -1,15 +1,15 @@
 /* ==========================================================================
    Nesteys Build — Тёмная тема, Зима, Метрика, Админка и Мобильная адаптация
-   (js/theme.js) v5.4
+   (js/theme.js) v5.5
    - Светлая тема отключена (фиксированный data-theme="dark").
    - Совместимый API window.NesteysTheme для CAD (cad.js, furniture2d.js).
    - Подключает Яндекс.Метрику на всех страницах (укажи YANDEX_METRIKA_ID).
    - Читает настройки site_settings из Supabase: зимний сезон, полосу
      объявления на всех страницах и промо-баннер на главной (index.html).
    - Автоматически подключает ленту новостей js/news.js на главной странице.
-   - Показывает кнопку «Админ» в шапке ТОЛЬКО администраторам.
-   - v5.4: фикс мобильной шапки (кнопки не уезжают за экран) и мобильные
-     кнопки «← Главная» и «Чертежи» в CAD-мастерской.
+   - Показывает кнопку «Админ» в шапке и в меню ТОЛЬКО администраторам.
+   - v5.5: полноэкранное стеклянное мобильное меню без наложения кнопок
+     фона, аккуратные карточки пунктов, блокировка скролла и автозакрытие.
    ========================================================================== */
 
 (function () {
@@ -180,10 +180,14 @@
       body.cad-page .nb-admin-btn { height: 34px; padding: 0 9px; }
 
       /* Пункты, которые показываются только внутри мобильного бургер-меню */
-      .nb-mobile-nav-item { display: none; }
+      .nb-mobile-nav-item,
+      .nb-mobile-nav-divider { display: none; }
 
       /* Мобильные кнопки возврата в CAD (на ПК скрыты) */
       .nb-cad-mobile-nav { display: none !important; }
+
+      /* Блокировка скролла при открытом мобильном меню */
+      body.nb-nav-open { overflow: hidden !important; }
 
       /* Полоса объявления (из админки) */
       .nb-ann-bar {
@@ -421,7 +425,8 @@
       html.is-winter-mode .yt-banner-card .btn--primary::before,
       html.is-winter-mode .step-cta-card .btn--primary::before,
       html.is-winter-mode .tool-hub-card .btn--primary::before,
-      html.is-winter-mode .nb-holiday-banner .btn--primary::before {
+      html.is-winter-mode .nb-holiday-banner .btn--primary::before,
+      html.is-winter-mode .header-nav .btn--primary::before {
         display: none;
       }
 
@@ -475,7 +480,7 @@
       html:not(.is-winter-mode) #nbSnowCanvas { display: none !important; }
 
       /* ================================================================
-         МОБИЛЬНАЯ АДАПТАЦИЯ ШАПКИ И CAD-МАСТЕРСКОЙ (v5.4)
+         МОБИЛЬНАЯ АДАПТАЦИЯ ШАПКИ, МЕНЮ И CAD-МАСТЕРСКОЙ (v5.5)
          ================================================================ */
 
       /* 1. Мобильная навигация внутри CAD (возврат на главную и в каталог) */
@@ -545,6 +550,10 @@
       @media (max-width: 900px) {
         body:not(.cad-page) { overflow-x: clip; }
         .site-header { height: 66px; }
+        body.nb-nav-open .site-header {
+          background: rgba(11, 12, 16, 0.98) !important;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+        }
         .nb-ann-bar { top: 66px; }
         .site-header .container {
           padding-left: 14px;
@@ -571,7 +580,6 @@
           margin-left: auto;
           flex-shrink: 0;
         }
-        /* Прячем широкие кнопки из шапки — переносим их внутрь бургер-меню */
         .site-header .header-actions .header-yt-btn,
         .site-header .header-actions > a.btn--primary {
           display: none !important;
@@ -595,7 +603,6 @@
           height: 36px;
           flex-shrink: 0;
         }
-        /* Компактная кнопка аккаунта (из auth.js), чтобы влезала рядом с бургером */
         .site-header .header-actions .nb-auth-btn,
         .site-header .header-actions .nb-user-btn,
         .site-header .header-actions .nb-auth-trigger {
@@ -607,23 +614,88 @@
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-        /* Показываем перенесённые пункты внутри открытого мобильного меню */
-        .header-nav.is-open .nb-mobile-nav-item {
-          display: flex;
-          align-items: center;
-          gap: 8px;
+
+        /* Полноэкранное стеклянное мобильное меню (v5.5) */
+        .site-header .header-nav.is-open {
+          position: fixed !important;
+          top: 66px !important;
+          left: 0 !important;
+          right: 0 !important;
+          bottom: 0 !important;
+          height: calc(100dvh - 66px) !important;
+          padding: 18px 16px 32px !important;
+          background: rgba(11, 12, 16, 0.96) !important;
+          backdrop-filter: blur(18px) !important;
+          -webkit-backdrop-filter: blur(18px) !important;
+          border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+          border-bottom: none !important;
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: stretch !important;
+          gap: 6px !important;
+          overflow-y: auto !important;
+          z-index: 70 !important;
+          box-shadow: none !important;
         }
-        .header-nav.is-open .nb-mobile-nav-item--cad {
-          margin-top: 6px;
-          padding: 10px 14px;
-          border-radius: 10px;
-          background: var(--accent-red, #e5192b);
+        .site-header .header-nav.is-open .header-nav__link {
+          width: 100% !important;
+          padding: 13px 16px !important;
+          border-radius: 12px !important;
+          border: 1px solid transparent !important;
+          background: rgba(255, 255, 255, 0.025) !important;
+          font-size: 14px !important;
+          font-weight: 700 !important;
+          letter-spacing: 0.05em !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          color: rgba(235, 240, 248, 0.88) !important;
+          transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+        }
+        .site-header .header-nav.is-open .header-nav__link::after {
+          display: none !important;
+          content: none !important;
+        }
+        .site-header .header-nav.is-open .header-nav__link:hover {
+          background: rgba(255, 255, 255, 0.06) !important;
           color: #ffffff !important;
-          font-weight: 800;
-          justify-content: center;
         }
-        .header-nav.is-open .nb-mobile-nav-item--admin {
-          color: #fda4af !important;
+        .site-header .header-nav.is-open .header-nav__link.is-active {
+          background: rgba(229, 25, 43, 0.14) !important;
+          border-color: rgba(229, 25, 43, 0.42) !important;
+          color: #ffffff !important;
+          box-shadow: inset 3px 0 0 var(--accent-red, #e5192b) !important;
+        }
+        .site-header .header-nav.is-open .nb-mobile-nav-divider {
+          display: block !important;
+          height: 1px;
+          margin: 10px 4px;
+          background: rgba(255, 255, 255, 0.09);
+          flex-shrink: 0;
+        }
+        .site-header .header-nav.is-open .nb-mobile-nav-item {
+          display: flex !important;
+        }
+        .site-header .header-nav.is-open .nb-mobile-nav-item--yt {
+          background: rgba(255, 255, 255, 0.04) !important;
+          border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          color: #ffffff !important;
+        }
+        .site-header .header-nav.is-open .nb-mobile-nav-item--admin {
+          background: rgba(229, 25, 43, 0.12) !important;
+          border: 1px solid rgba(229, 25, 43, 0.36) !important;
+          color: #fecdd3 !important;
+        }
+        .site-header .header-nav.is-open .nb-mobile-nav-item--cad {
+          margin-top: 8px !important;
+          padding: 15px 18px !important;
+          border-radius: 12px !important;
+          border: none !important;
+          background: var(--accent-red, #e5192b) !important;
+          color: #ffffff !important;
+          font-weight: 800 !important;
+          justify-content: center !important;
+          box-shadow: 0 10px 26px rgba(229, 25, 43, 0.34) !important;
         }
       }
 
@@ -656,7 +728,6 @@
 
   // ---- Мобильные кнопки возврата в CAD и дополнительные ссылки в бургер-меню ----
   function enhanceMobileNavigation() {
-    // 1. В CAD-мастерской добавляем явные кнопки «← Главная» и «Чертежи» для мобильных
     if (document.body.classList.contains("cad-page")) {
       const topLeft = document.querySelector(".cad-topbar .topbar-left");
       if (topLeft && !topLeft.querySelector(".nb-cad-mobile-nav--home")) {
@@ -683,15 +754,19 @@
       }
     }
 
-    // 2. В мобильное бургер-меню добавляем «Открыть CAD» и «YouTube», чтобы не терялись при скрытии из узкой шапки
     const nav = document.getElementById("headerNav");
     if (nav && !nav.querySelector(".nb-mobile-nav-item--cad")) {
+      const divider = document.createElement("div");
+      divider.className = "nb-mobile-nav-divider";
+      divider.setAttribute("aria-hidden", "true");
+      nav.appendChild(divider);
+
       const ytLink = document.createElement("a");
       ytLink.href = "https://www.youtube.com/@nesteysbuild";
       ytLink.target = "_blank";
       ytLink.rel = "noopener noreferrer";
-      ytLink.className = "header-nav__link nb-mobile-nav-item";
-      ytLink.textContent = "YouTube-канал ↗";
+      ytLink.className = "header-nav__link nb-mobile-nav-item nb-mobile-nav-item--yt";
+      ytLink.innerHTML = `<span>YouTube-канал</span><span aria-hidden="true">↗</span>`;
       nav.appendChild(ytLink);
 
       const cadLink = document.createElement("a");
@@ -970,7 +1045,7 @@
       const admNav = document.createElement("a");
       admNav.href = "admin.html";
       admNav.className = "header-nav__link nb-mobile-nav-item nb-mobile-nav-item--admin";
-      admNav.textContent = "⚙ Админ-панель";
+      admNav.innerHTML = `<span>⚙ Админ-панель</span><span aria-hidden="true">→</span>`;
       const cadItem = nav.querySelector(".nb-mobile-nav-item--cad");
       if (cadItem) nav.insertBefore(admNav, cadItem);
       else nav.appendChild(admNav);
@@ -1017,6 +1092,25 @@
     }
   }
 
+  function bindAuthHooks() {
+    const ae = window.NesteysAuth;
+    if (!ae?.subscribe || window.__nbThemeAuthBound) return;
+    window.__nbThemeAuthBound = true;
+    ae.subscribe((snap) => {
+      if (!snap.initialized) return;
+      if (!settingsLoadedOnce) {
+        settingsLoadedOnce = true;
+        loadRemoteSettings();
+      }
+      checkAdminUi();
+    });
+    if (ae.isInitialized?.()) {
+      settingsLoadedOnce = true;
+      loadRemoteSettings();
+      checkAdminUi();
+    }
+  }
+
   function autoLoadNewsScript() {
     if (!document.getElementById("directions") && !document.getElementById("nbNewsMount")) return;
     if (window.__nbNewsLoaded || document.querySelector('script[src*="js/news.js"]')) return;
@@ -1049,24 +1143,7 @@
     renderHolidayBanner();
     renderAnnouncementBar();
     autoLoadNewsScript();
-
-    // Подключаемся к Supabase-настройкам и проверке прав админа
-    const ae = window.NesteysAuth;
-    if (ae?.subscribe) {
-      ae.subscribe((snap) => {
-        if (!snap.initialized) return;
-        if (!settingsLoadedOnce) {
-          settingsLoadedOnce = true;
-          loadRemoteSettings();
-        }
-        checkAdminUi();
-      });
-      if (ae.isInitialized?.()) {
-        settingsLoadedOnce = true;
-        loadRemoteSettings();
-        checkAdminUi();
-      }
-    }
+    bindAuthHooks();
 
     // Прозрачная шапка плавно темнеет при прокрутке
     const header = document.querySelector(".site-header");
@@ -1076,15 +1153,24 @@
       window.addEventListener("scroll", onScroll, { passive: true });
     }
 
-    // Мобильное бургер-меню
+    // Мобильное бургер-меню с блокировкой скролла и автозакрытием
     const burger = document.getElementById("navBurger");
     const nav = document.getElementById("headerNav");
     if (burger && nav) {
-      burger.addEventListener("click", () => {
-        const open = nav.classList.toggle("is-open");
+      const setMenuState = (open) => {
+        nav.classList.toggle("is-open", open);
+        document.body.classList.toggle("nb-nav-open", open);
         burger.setAttribute("aria-expanded", String(open));
         burger.textContent = open ? "×" : "☰";
+      };
+      burger.addEventListener("click", () => {
+        setMenuState(!nav.classList.contains("is-open"));
+      });
+      nav.addEventListener("click", (e) => {
+        if (e.target.closest("a")) setMenuState(false);
       });
     }
   });
+
+  window.addEventListener("load", bindAuthHooks);
 })();
