@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Nesteys Build — Тёмная тема, Зима, Метрика и живые настройки из Админки
-   (js/theme.js) v5.3
+   Nesteys Build — Тёмная тема, Зима, Метрика, Админка и Мобильная адаптация
+   (js/theme.js) v5.4
    - Светлая тема отключена (фиксированный data-theme="dark").
    - Совместимый API window.NesteysTheme для CAD (cad.js, furniture2d.js).
    - Подключает Яндекс.Метрику на всех страницах (укажи YANDEX_METRIKA_ID).
@@ -8,6 +8,8 @@
      объявления на всех страницах и промо-баннер на главной (index.html).
    - Автоматически подключает ленту новостей js/news.js на главной странице.
    - Показывает кнопку «Админ» в шапке ТОЛЬКО администраторам.
+   - v5.4: фикс мобильной шапки (кнопки не уезжают за экран) и мобильные
+     кнопки «← Главная» и «Чертежи» в CAD-мастерской.
    ========================================================================== */
 
 (function () {
@@ -156,6 +158,7 @@
         padding: 0 11px;
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 6px;
         border-radius: var(--radius-sm, 8px);
         border: 1px solid rgba(229, 25, 43, 0.55);
@@ -166,6 +169,7 @@
         font-weight: 700;
         text-transform: uppercase;
         white-space: nowrap;
+        flex-shrink: 0;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       }
       .nb-admin-btn:hover {
@@ -174,6 +178,12 @@
         color: #ffffff;
       }
       body.cad-page .nb-admin-btn { height: 34px; padding: 0 9px; }
+
+      /* Пункты, которые показываются только внутри мобильного бургер-меню */
+      .nb-mobile-nav-item { display: none; }
+
+      /* Мобильные кнопки возврата в CAD (на ПК скрыты) */
+      .nb-cad-mobile-nav { display: none !important; }
 
       /* Полоса объявления (из админки) */
       .nb-ann-bar {
@@ -464,6 +474,169 @@
       html:not(.is-winter-mode) .nb-santa-hat,
       html:not(.is-winter-mode) #nbSnowCanvas { display: none !important; }
 
+      /* ================================================================
+         МОБИЛЬНАЯ АДАПТАЦИЯ ШАПКИ И CAD-МАСТЕРСКОЙ (v5.4)
+         ================================================================ */
+
+      /* 1. Мобильная навигация внутри CAD (возврат на главную и в каталог) */
+      @media (max-width: 960px) {
+        body.cad-page .cad-topbar .topbar-left {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: nowrap;
+        }
+        body.cad-page .nb-cad-mobile-nav {
+          display: inline-flex !important;
+          align-items: center;
+          gap: 5px;
+          height: 34px;
+          padding: 0 10px;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          text-decoration: none;
+        }
+        body.cad-page .nb-cad-mobile-nav--home {
+          border-color: rgba(229, 25, 43, 0.45);
+          background: rgba(229, 25, 43, 0.14);
+          color: #ffffff;
+        }
+        body.cad-page #toggleLeftMobile {
+          margin-left: auto;
+        }
+        body.cad-page .cad-topbar .topbar-right {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          justify-content: flex-start;
+        }
+        body.cad-page .cad-topbar .theme-toggle {
+          width: 34px;
+          padding: 0;
+          justify-content: center;
+        }
+        body.cad-page .cad-topbar .theme-toggle .theme-toggle__label {
+          display: none;
+        }
+        body.cad-page .cad-topbar .nb-admin-btn {
+          width: 34px;
+          padding: 0;
+        }
+        body.cad-page .cad-topbar .nb-admin-btn .nb-admin-btn__label {
+          display: none;
+        }
+      }
+
+      /* 2. Планшет и телефон: шапка сайта не вылезает за правый край */
+      @media (max-width: 1080px) {
+        .site-header .header-yt-btn span { display: none; }
+        .site-header .theme-toggle .theme-toggle__label { display: none; }
+        .site-header .theme-toggle {
+          width: 36px;
+          padding: 0;
+          justify-content: center;
+        }
+      }
+
+      @media (max-width: 900px) {
+        body:not(.cad-page) { overflow-x: clip; }
+        .site-header { height: 66px; }
+        .nb-ann-bar { top: 66px; }
+        .site-header .container {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .site-header .header-inner {
+          gap: 8px;
+          min-width: 0;
+        }
+        .site-header .brand {
+          font-size: 13px;
+          gap: 8px;
+          min-width: 0;
+        }
+        .site-header .brand__logo {
+          width: 30px;
+          height: 30px;
+          flex-shrink: 0;
+        }
+        .site-header .header-actions {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-left: auto;
+          flex-shrink: 0;
+        }
+        /* Прячем широкие кнопки из шапки — переносим их внутрь бургер-меню */
+        .site-header .header-actions .header-yt-btn,
+        .site-header .header-actions > a.btn--primary {
+          display: none !important;
+        }
+        .site-header .theme-toggle {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          justify-content: center;
+        }
+        .site-header .nb-admin-btn {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+        }
+        .site-header .nb-admin-btn .nb-admin-btn__label {
+          display: none;
+        }
+        .site-header .nav-burger {
+          width: 36px;
+          height: 36px;
+          flex-shrink: 0;
+        }
+        /* Компактная кнопка аккаунта (из auth.js), чтобы влезала рядом с бургером */
+        .site-header .header-actions .nb-auth-btn,
+        .site-header .header-actions .nb-user-btn,
+        .site-header .header-actions .nb-auth-trigger {
+          height: 34px !important;
+          padding: 0 9px !important;
+          font-size: 11px !important;
+          max-width: 108px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        /* Показываем перенесённые пункты внутри открытого мобильного меню */
+        .header-nav.is-open .nb-mobile-nav-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .header-nav.is-open .nb-mobile-nav-item--cad {
+          margin-top: 6px;
+          padding: 10px 14px;
+          border-radius: 10px;
+          background: var(--accent-red, #e5192b);
+          color: #ffffff !important;
+          font-weight: 800;
+          justify-content: center;
+        }
+        .header-nav.is-open .nb-mobile-nav-item--admin {
+          color: #fda4af !important;
+        }
+      }
+
+      @media (max-width: 400px) {
+        .site-header .brand { font-size: 12px; gap: 6px; }
+        .site-header .brand__logo { width: 26px; height: 26px; }
+        .site-header .header-actions { gap: 5px; }
+        .site-header .header-actions .nb-auth-btn span,
+        .site-header .header-actions .nb-user-name {
+          display: none;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .nb-garland__bulb { animation: none !important; opacity: 0.85; }
       }
@@ -479,6 +652,54 @@
       }
     `;
     document.head.appendChild(st);
+  }
+
+  // ---- Мобильные кнопки возврата в CAD и дополнительные ссылки в бургер-меню ----
+  function enhanceMobileNavigation() {
+    // 1. В CAD-мастерской добавляем явные кнопки «← Главная» и «Чертежи» для мобильных
+    if (document.body.classList.contains("cad-page")) {
+      const topLeft = document.querySelector(".cad-topbar .topbar-left");
+      if (topLeft && !topLeft.querySelector(".nb-cad-mobile-nav--home")) {
+        const homeBtn = document.createElement("a");
+        homeBtn.href = "index.html";
+        homeBtn.className = "tb-btn nb-cad-mobile-nav nb-cad-mobile-nav--home";
+        homeBtn.title = "Вернуться на главную Nesteys Build";
+        homeBtn.textContent = "← Главная";
+
+        const bpBtn = document.createElement("a");
+        bpBtn.href = "blueprints.html";
+        bpBtn.className = "tb-btn nb-cad-mobile-nav";
+        bpBtn.title = "Каталог чертежей";
+        bpBtn.textContent = "Чертежи";
+
+        const toggleBtn = document.getElementById("toggleLeftMobile");
+        if (toggleBtn) {
+          topLeft.insertBefore(homeBtn, toggleBtn);
+          topLeft.insertBefore(bpBtn, toggleBtn);
+        } else {
+          topLeft.appendChild(homeBtn);
+          topLeft.appendChild(bpBtn);
+        }
+      }
+    }
+
+    // 2. В мобильное бургер-меню добавляем «Открыть CAD» и «YouTube», чтобы не терялись при скрытии из узкой шапки
+    const nav = document.getElementById("headerNav");
+    if (nav && !nav.querySelector(".nb-mobile-nav-item--cad")) {
+      const ytLink = document.createElement("a");
+      ytLink.href = "https://www.youtube.com/@nesteysbuild";
+      ytLink.target = "_blank";
+      ytLink.rel = "noopener noreferrer";
+      ytLink.className = "header-nav__link nb-mobile-nav-item";
+      ytLink.textContent = "YouTube-канал ↗";
+      nav.appendChild(ytLink);
+
+      const cadLink = document.createElement("a");
+      cadLink.href = "cad.html";
+      cadLink.className = "header-nav__link nb-mobile-nav-item nb-mobile-nav-item--cad";
+      cadLink.textContent = "Открыть CAD →";
+      nav.appendChild(cadLink);
+    }
   }
 
   function renderAnnouncementBar() {
@@ -725,22 +946,34 @@
 
   // ---- Кнопка «Админ» только для администраторов ----
   function syncAdminButton(isAdmin) {
-    const existing = document.querySelectorAll(".nb-admin-btn");
+    const existing = document.querySelectorAll(".nb-admin-btn, .nb-mobile-nav-item--admin");
     if (!isAdmin) {
       existing.forEach((el) => el.remove());
       return;
     }
     if (window.location.pathname.endsWith("/admin.html")) return;
-    if (existing.length) return;
 
-    const actions = document.querySelector(".header-actions, .topbar-right");
-    if (actions) {
-      const link = document.createElement("a");
-      link.href = "admin.html";
-      link.className = "nb-admin-btn";
-      link.title = "Открыть админ-панель Nesteys Build";
-      link.textContent = "⚙ Админ";
-      actions.insertBefore(link, actions.firstChild);
+    if (!document.querySelector(".nb-admin-btn")) {
+      const actions = document.querySelector(".header-actions, .topbar-right");
+      if (actions) {
+        const link = document.createElement("a");
+        link.href = "admin.html";
+        link.className = "nb-admin-btn";
+        link.title = "Открыть админ-панель Nesteys Build";
+        link.innerHTML = `<span aria-hidden="true">⚙</span><span class="nb-admin-btn__label">Админ</span>`;
+        actions.insertBefore(link, actions.firstChild);
+      }
+    }
+
+    const nav = document.getElementById("headerNav");
+    if (nav && !nav.querySelector(".nb-mobile-nav-item--admin")) {
+      const admNav = document.createElement("a");
+      admNav.href = "admin.html";
+      admNav.className = "header-nav__link nb-mobile-nav-item nb-mobile-nav-item--admin";
+      admNav.textContent = "⚙ Админ-панель";
+      const cadItem = nav.querySelector(".nb-mobile-nav-item--cad");
+      if (cadItem) nav.insertBefore(admNav, cadItem);
+      else nav.appendChild(admNav);
     }
   }
 
@@ -807,6 +1040,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.setAttribute("data-theme", "dark");
     injectWinterStyles();
+    enhanceMobileNavigation();
 
     document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
       btn.addEventListener("click", () => applyWinter(!winterEnabled, true));
