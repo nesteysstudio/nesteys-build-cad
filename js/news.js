@@ -1,8 +1,12 @@
 /* ==========================================================================
-   Nesteys Build — Лента «Новости и обновления» из Supabase (js/news.js) v1.0
-   Автоматически монтируется на главной странице (index.html) после секции
-   «Направления» (#directions) или в контейнер #nbNewsMount.
-   Поддерживает категории, закреплённые посты, окно чтения и ссылки ?news=ID.
+   Nesteys Build — Новостной модуль (js/news.js) v2.0
+   Работает в двух режимах без всплывающих модалок поверх главной:
+   1. На главной (index.html): выводит компактную ленту последних новостей;
+      каждая карточка ведёт на отдельную страницу news.html?id=...
+   2. На странице news.html:
+      - news.html?id=<ID> — полноценная страница новости + блок «Другие новости»
+        внизу страницы.
+      - news.html — полный архив новостей с фильтром по категориям.
    ========================================================================== */
 
 (function () {
@@ -14,14 +18,16 @@
   const auth = () => window.NesteysAuth || null;
   const state = {
     posts: [],
+    currentPost: null,
     category: "all",
-    limit: 6,
+    homeLimit: 3,
+    archiveLimit: 12,
     isAdmin: false,
-    loaded: false
+    loaded: false,
+    error: ""
   };
 
-  let sectionEl = null;
-  let modalEl = null;
+  let homeSectionEl = null;
 
   function escapeHtml(str) {
     return String(str || "").replace(/[&<>"']/g, (ch) => ({
@@ -75,7 +81,15 @@
         closeList();
         continue;
       }
-      if (/^[-*•]\s+/.test(trimmed)) {
+      if (/^###\s+/.test(trimmed)) {
+        flushPara();
+        closeList();
+        out.push(`<h3>${formatInline(trimmed.replace(/^###\s+/, ""))}</h3>`);
+      } else if (/^##\s+/.test(trimmed)) {
+        flushPara();
+        closeList();
+        out.push(`<h2>${formatInline(trimmed.replace(/^##\s+/, ""))}</h2>`);
+      } else if (/^[-*•]\s+/.test(trimmed)) {
         flushPara();
         if (!inList) {
           out.push("<ul>");
@@ -99,11 +113,31 @@
     return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
   }
 
+  function estimateReadMin(post) {
+    const text = `${post.summary || ""} ${post.content || ""}`.trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    return Math.max(1, Math.round(words / 180));
+  }
+
+  function articleHref(id) {
+    return `news.html?id=${encodeURIComponent(id)}`;
+  }
+
+  function isDedicatedNewsPage() {
+    return Boolean(document.getElementById("nbNewsPageMount"));
+  }
+
+  function getRequestedPostId() {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get("id") || params.get("news") || "").trim();
+  }
+
   function injectStyles() {
     if (document.getElementById("nbNewsStyles")) return;
     const st = document.createElement("style");
     st.id = "nbNewsStyles";
     st.textContent = `
+      /* Общая сетка и карточки новостей (главная + архив + «Другие новости») */
       .nb-news-head {
         display: flex;
         align-items: flex-end;
@@ -111,6 +145,12 @@
         flex-wrap: wrap;
         gap: 16px;
         margin-bottom: 22px;
+      }
+      .nb-news-head__right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
       }
       .nb-news-pills {
         display: flex;
@@ -129,7 +169,8 @@
         overflow: hidden;
         display: flex;
         flex-direction: column;
-        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
         transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
       }
       .nb-news-card:hover {
@@ -142,7 +183,7 @@
       }
       .nb-news-card__media {
         position: relative;
-        height: 164px;
+        height: 172px;
         background: linear-gradient(135deg, rgba(229, 25, 43, 0.18), rgba(18, 22, 34, 0.95));
         overflow: hidden;
       }
@@ -185,6 +226,11 @@
         border-color: rgba(56, 189, 248, 0.42);
         color: #7dd3fc;
       }
+      .nb-news-badge--draft {
+        background: rgba(250, 204, 21, 0.12);
+        border-color: rgba(250, 204, 21, 0.4);
+        color: #fde047;
+      }
       .nb-news-date {
         color: var(--text-muted, #8a92a3);
         margin-left: auto;
@@ -222,9 +268,11 @@
         color: var(--text-main, #ffffff);
       }
       .nb-news-more {
-        margin-top: 22px;
+        margin-top: 24px;
         display: flex;
         justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
       }
       .nb-news-empty-admin {
         padding: 22px;
@@ -238,87 +286,141 @@
         gap: 14px;
       }
 
-      /* Модальное окно чтения полной новости */
-      .nb-news-modal {
-        position: fixed;
-        inset: 0;
-        z-index: 120;
+      /* Полноценная страница отдельной новости (news.html?id=...) */
+      .nb-news-state-card {
+        max-width: 640px;
+        margin: 32px auto;
+        padding: 36px 28px;
+        border-radius: var(--radius-lg, 16px);
+        border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+        background: var(--bg-panel, #14161c);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .nb-article-wrap {
+        max-width: 880px;
+        margin: 0 auto;
+      }
+      .nb-article-topbar {
         display: flex;
         align-items: center;
-        justify-content: center;
-        padding: 20px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
       }
-      .nb-news-modal[hidden] { display: none !important; }
-      .nb-news-modal__backdrop {
-        position: absolute;
-        inset: 0;
-        background: rgba(6, 7, 11, 0.78);
-        backdrop-filter: blur(8px);
+      .nb-breadcrumbs {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-family: var(--font-mono, monospace);
+        font-size: 11.5px;
+        color: var(--text-muted, #8a92a3);
       }
-      .nb-news-modal__dialog {
-        position: relative;
-        z-index: 1;
-        width: 100%;
-        max-width: 720px;
-        max-height: 88vh;
-        overflow-y: auto;
+      .nb-breadcrumbs a {
+        color: var(--text-muted, #8a92a3);
+        text-decoration: none;
+        transition: color 0.15s ease;
+      }
+      .nb-breadcrumbs a:hover { color: #ffffff; }
+      .nb-breadcrumbs__sep { opacity: 0.45; }
+
+      .nb-article {
         border-radius: var(--radius-lg, 16px);
-        border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+        border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
         background: var(--bg-panel, #14161c);
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+        overflow: hidden;
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.36);
       }
-      .nb-news-modal__close {
-        position: absolute;
-        top: 14px;
-        right: 14px;
-        z-index: 3;
-        width: 34px;
-        height: 34px;
-        border-radius: 9px;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        background: rgba(11, 12, 16, 0.78);
-        color: #ffffff;
-        font-size: 20px;
-        line-height: 1;
-        cursor: pointer;
-      }
-      .nb-news-modal__close:hover { border-color: var(--accent-red, #e5192b); }
-      .nb-news-modal__cover {
+      .nb-article__cover-wrap {
         width: 100%;
-        max-height: 300px;
+        background: #0c0e14;
+        border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+        overflow: hidden;
+      }
+      .nb-article__cover {
+        width: 100%;
+        max-height: 460px;
         object-fit: cover;
         display: block;
       }
-      .nb-news-modal__body {
-        padding: 26px 28px 28px;
+      .nb-article__inner {
+        padding: 32px 36px 34px;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 18px;
       }
-      .nb-news-modal__title {
+      .nb-article__meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono, monospace);
+        font-size: 11px;
+      }
+      .nb-article__readtime {
+        color: var(--text-muted, #8a92a3);
+        opacity: 0.85;
+      }
+      .nb-article__title {
         margin: 0;
         font-family: var(--font-display, "Montserrat", system-ui, sans-serif);
-        font-size: clamp(20px, 2.8vw, 28px);
+        font-size: clamp(22px, 3.4vw, 34px);
         font-weight: 900;
-        line-height: 1.2;
+        line-height: 1.18;
+        color: #ffffff;
       }
-      .nb-news-modal__content {
-        font-size: 14.5px;
-        line-height: 1.7;
-        color: rgba(235, 240, 248, 0.9);
+      .nb-article__lead {
+        margin: 0;
+        padding-left: 14px;
+        border-left: 3px solid var(--accent-red, #e5192b);
+        font-size: 16px;
+        line-height: 1.6;
+        color: rgba(235, 240, 248, 0.86);
       }
-      .nb-news-modal__content p { margin: 0 0 12px; }
-      .nb-news-modal__content ul { margin: 0 0 14px; padding-left: 20px; }
-      .nb-news-modal__content li { margin-bottom: 6px; }
-      .nb-news-modal__content code {
+      .nb-article__content {
+        font-size: 15.5px;
+        line-height: 1.75;
+        color: rgba(235, 240, 248, 0.92);
+      }
+      .nb-article__content p { margin: 0 0 14px; }
+      .nb-article__content p:last-child { margin-bottom: 0; }
+      .nb-article__content h2 {
+        margin: 24px 0 10px;
+        font-family: var(--font-display, "Montserrat", system-ui, sans-serif);
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .nb-article__content h3 {
+        margin: 18px 0 8px;
+        font-family: var(--font-display, "Montserrat", system-ui, sans-serif);
+        font-size: 17px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .nb-article__content ul {
+        margin: 0 0 16px;
+        padding-left: 22px;
+      }
+      .nb-article__content li {
+        margin-bottom: 7px;
+      }
+      .nb-article__content code {
         padding: 2px 6px;
         border-radius: 5px;
         background: rgba(255, 255, 255, 0.08);
         font-family: var(--font-mono, monospace);
-        font-size: 12.5px;
+        font-size: 13px;
+        color: #e2e8f0;
       }
-      .nb-news-modal__foot {
-        padding-top: 12px;
+      .nb-article__foot {
+        margin-top: 6px;
+        padding-top: 20px;
         border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
         display: flex;
         flex-wrap: wrap;
@@ -326,106 +428,69 @@
         gap: 10px;
       }
 
+      /* Блок «Другие новости» под статьёй */
+      .nb-other-news {
+        margin-top: 52px;
+        padding-top: 38px;
+        border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+      }
+
       @media (max-width: 960px) {
         .nb-news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
-      @media (max-width: 640px) {
+      @media (max-width: 680px) {
         .nb-news-grid { grid-template-columns: 1fr; }
-        .nb-news-modal__body { padding: 20px; }
+        .nb-article__inner { padding: 20px 18px 24px; gap: 14px; }
+        .nb-article__lead { font-size: 14.5px; }
+        .nb-article__content { font-size: 14.5px; line-height: 1.68; }
+        .nb-other-news { margin-top: 38px; padding-top: 28px; }
       }
     `;
     document.head.appendChild(st);
   }
 
-  function ensureMount() {
-    if (sectionEl) return sectionEl;
+  function renderCardHtml(post) {
+    const cover = safeUrl(post.cover_url);
+    const previewText = (post.summary || "").trim() || String(post.content || "").replace(/[#*`_\[\]]/g, "").slice(0, 160);
+    return `
+      <a href="${escapeHtml(articleHref(post.id))}" class="nb-news-card ${post.is_pinned ? "is-pinned" : ""}">
+        ${cover ? `<div class="nb-news-card__media"><img src="${escapeHtml(cover)}" alt="${escapeHtml(post.title)}" loading="lazy" onerror="this.parentNode.style.display='none'" /></div>` : ""}
+        <div class="nb-news-card__body">
+          <div class="nb-news-card__meta">
+            <span class="nb-news-badge">${escapeHtml(post.category)}</span>
+            ${post.is_pinned ? `<span class="nb-news-badge nb-news-badge--pin">★ Закреплено</span>` : ""}
+            <span class="nb-news-date">${escapeHtml(formatDateRu(post.published_at))}</span>
+          </div>
+          <h3 class="nb-news-card__title">${escapeHtml(post.title)}</h3>
+          ${previewText ? `<p class="nb-news-card__desc">${escapeHtml(previewText)}</p>` : ""}
+          <div class="nb-news-card__foot">
+            <span>Читать новость</span>
+            <span class="text-accent">→</span>
+          </div>
+        </div>
+      </a>
+    `;
+  }
+
+  // ---- РЕЖИМ 1: Лента на главной странице (index.html) ----
+  function ensureHomeMount() {
+    if (homeSectionEl) return homeSectionEl;
     const explicit = document.getElementById("nbNewsMount");
     if (explicit) {
-      sectionEl = explicit;
-      return sectionEl;
+      homeSectionEl = explicit;
+      return homeSectionEl;
     }
     const directions = document.getElementById("directions");
     if (!directions || !directions.parentNode) return null;
-    sectionEl = document.createElement("section");
-    sectionEl.id = "news";
-    sectionEl.className = "section";
-    directions.parentNode.insertBefore(sectionEl, directions.nextSibling);
-    return sectionEl;
+    homeSectionEl = document.createElement("section");
+    homeSectionEl.id = "news";
+    homeSectionEl.className = "section";
+    directions.parentNode.insertBefore(homeSectionEl, directions.nextSibling);
+    return homeSectionEl;
   }
 
-  function ensureModal() {
-    if (modalEl) return modalEl;
-    modalEl = document.createElement("div");
-    modalEl.id = "nbNewsModal";
-    modalEl.className = "nb-news-modal";
-    modalEl.hidden = true;
-    modalEl.setAttribute("role", "dialog");
-    modalEl.setAttribute("aria-modal", "true");
-    modalEl.innerHTML = `
-      <div class="nb-news-modal__backdrop" data-news-close></div>
-      <div class="nb-news-modal__dialog" id="nbNewsModalDialog"></div>
-    `;
-    document.body.appendChild(modalEl);
-
-    modalEl.addEventListener("click", (e) => {
-      if (e.target.closest("[data-news-close]")) closeModal();
-      const copyBtn = e.target.closest("[data-news-copy]");
-      if (copyBtn) {
-        const id = copyBtn.dataset.newsCopy;
-        const url = `${window.location.origin}${window.location.pathname}?news=${encodeURIComponent(id)}`;
-        navigator.clipboard?.writeText(url).then(() => {
-          copyBtn.textContent = "✓ Ссылка скопирована";
-          setTimeout(() => { copyBtn.textContent = "Скопировать ссылку"; }, 2200);
-        }).catch(() => {});
-      }
-    });
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl && !modalEl.hidden) closeModal();
-    });
-    return modalEl;
-  }
-
-  function openPost(post) {
-    if (!post) return;
-    const modal = ensureModal();
-    const dialog = modal.querySelector("#nbNewsModalDialog");
-    const cover = safeUrl(post.cover_url);
-    const actionUrl = safeUrl(post.action_url);
-    const actionLabel = (post.action_label || "").trim();
-    const ext = /^https?:\/\//i.test(actionUrl) ? ' target="_blank" rel="noopener noreferrer"' : "";
-    const bodyText = (post.content || "").trim() || (post.summary || "").trim();
-
-    dialog.innerHTML = `
-      <button type="button" class="nb-news-modal__close" data-news-close aria-label="Закрыть">×</button>
-      ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(post.title)}" class="nb-news-modal__cover" onerror="this.style.display='none'" />` : ""}
-      <div class="nb-news-modal__body">
-        <div class="nb-news-card__meta">
-          <span class="nb-news-badge">${escapeHtml(post.category)}</span>
-          ${post.is_pinned ? `<span class="nb-news-badge nb-news-badge--pin">★ Закреплено</span>` : ""}
-          <span class="nb-news-date">${escapeHtml(formatDateRu(post.published_at))}</span>
-        </div>
-        <h2 class="nb-news-modal__title">${escapeHtml(post.title)}</h2>
-        <div class="nb-news-modal__content">${formatNewsBody(bodyText)}</div>
-        <div class="nb-news-modal__foot">
-          ${(actionLabel && actionUrl) ? `<a href="${escapeHtml(actionUrl)}" class="btn btn--small btn--primary"${ext}>${escapeHtml(actionLabel)}</a>` : ""}
-          <button type="button" class="btn btn--small btn--ghost" data-news-copy="${escapeHtml(post.id)}">Скопировать ссылку</button>
-          <button type="button" class="btn btn--small" data-news-close style="margin-left:auto;">Закрыть</button>
-        </div>
-      </div>
-    `;
-
-    modal.hidden = false;
-    document.body.style.overflow = "hidden";
-  }
-
-  function closeModal() {
-    if (!modalEl) return;
-    modalEl.hidden = true;
-    document.body.style.overflow = "";
-  }
-
-  function render() {
-    const mount = ensureMount();
+  function renderHomeFeed() {
+    const mount = ensureHomeMount();
     if (!mount) return;
 
     if (!state.posts.length) {
@@ -456,7 +521,7 @@
     const filtered = state.category === "all"
       ? state.posts
       : state.posts.filter((p) => p.category === state.category);
-    const visible = filtered.slice(0, state.limit);
+    const visible = filtered.slice(0, state.homeLimit);
 
     const pillsHtml = cats.length > 1
       ? [
@@ -464,29 +529,6 @@
           ...cats.map((c) => `<button type="button" class="filter-pill ${state.category === c ? "is-active" : ""}" data-news-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
         ].join("")
       : "";
-
-    const cardsHtml = visible.map((post) => {
-      const cover = safeUrl(post.cover_url);
-      const previewText = (post.summary || "").trim() || String(post.content || "").replace(/[#*`_\[\]]/g, "").slice(0, 160);
-      return `
-        <article class="nb-news-card ${post.is_pinned ? "is-pinned" : ""}" data-news-open="${escapeHtml(post.id)}" role="button" tabindex="0">
-          ${cover ? `<div class="nb-news-card__media"><img src="${escapeHtml(cover)}" alt="${escapeHtml(post.title)}" loading="lazy" onerror="this.parentNode.style.display='none'" /></div>` : ""}
-          <div class="nb-news-card__body">
-            <div class="nb-news-card__meta">
-              <span class="nb-news-badge">${escapeHtml(post.category)}</span>
-              ${post.is_pinned ? `<span class="nb-news-badge nb-news-badge--pin">★ Закреплено</span>` : ""}
-              <span class="nb-news-date">${escapeHtml(formatDateRu(post.published_at))}</span>
-            </div>
-            <h3 class="nb-news-card__title">${escapeHtml(post.title)}</h3>
-            ${previewText ? `<p class="nb-news-card__desc">${escapeHtml(previewText)}</p>` : ""}
-            <div class="nb-news-card__foot">
-              <span>Читать полностью</span>
-              <span class="text-accent">→</span>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
 
     mount.innerHTML = `
       <div class="container">
@@ -496,17 +538,18 @@
             <h2 class="section-title">НОВОСТИ И <span class="text-accent">ОБНОВЛЕНИЯ</span></h2>
             <p class="section-sub">Апдейты сайта, новые инструменты, выпуски канала и прогресс стройки Чертоги.</p>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="nb-news-head__right">
             ${pillsHtml ? `<div class="nb-news-pills">${pillsHtml}</div>` : ""}
-            ${state.isAdmin ? `<a href="admin.html" class="btn btn--small btn--ghost">+ Добавить</a>` : ""}
+            <a href="news.html" class="btn btn--small btn--ghost">Все новости →</a>
+            ${state.isAdmin ? `<a href="admin.html" class="btn btn--small btn--primary">+ Добавить</a>` : ""}
           </div>
         </div>
 
-        <div class="nb-news-grid">${cardsHtml}</div>
+        <div class="nb-news-grid">${visible.map(renderCardHtml).join("")}</div>
 
-        ${filtered.length > state.limit ? `
+        ${filtered.length > state.homeLimit ? `
           <div class="nb-news-more">
-            <button type="button" class="btn btn--small btn--ghost" id="nbNewsShowMore">Показать ещё (${filtered.length - state.limit})</button>
+            <a href="news.html" class="btn btn--small btn--ghost">Смотреть все новости (${filtered.length}) →</a>
           </div>
         ` : ""}
       </div>
@@ -515,42 +558,240 @@
     mount.querySelectorAll("[data-news-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.category = btn.dataset.newsCat;
-        state.limit = 6;
-        render();
+        renderHomeFeed();
       });
-    });
-
-    mount.querySelectorAll("[data-news-open]").forEach((card) => {
-      const open = () => {
-        const post = state.posts.find((p) => p.id === card.dataset.newsOpen);
-        openPost(post);
-      };
-      card.addEventListener("click", open);
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
-      });
-    });
-
-    mount.querySelector("#nbNewsShowMore")?.addEventListener("click", () => {
-      state.limit += 6;
-      render();
     });
   }
 
-  async function fetchNews() {
+  // ---- РЕЖИМ 2: Полноценная страница новости (news.html?id=...) и архив (news.html) ----
+  function renderArticlePage(post) {
+    const mount = document.getElementById("nbNewsPageMount");
+    if (!mount) return;
+
+    if (!post) {
+      document.title = "Новость не найдена — Nesteys Build";
+      mount.innerHTML = `
+        <div class="container">
+          <div class="nb-news-state-card">
+            <span class="mono-label">// 404 · НОВОСТЬ НЕ НАЙДЕНА</span>
+            <h1 class="nb-article__title" style="margin:0;">Запись не найдена или скрыта</h1>
+            <p style="margin:0;color:var(--text-muted);font-size:14px;line-height:1.6;">
+              Возможно, ссылка устарела или публикация перенесена в черновики.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+              <a href="news.html" class="btn btn--small btn--primary">Ко всем новостям</a>
+              <a href="index.html" class="btn btn--small btn--ghost">На главную</a>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    document.title = `${post.title} — Nesteys Build`;
+
+    const cover = safeUrl(post.cover_url);
+    const actionUrl = safeUrl(post.action_url);
+    const actionLabel = (post.action_label || "").trim();
+    const ext = /^https?:\/\//i.test(actionUrl) ? ' target="_blank" rel="noopener noreferrer"' : "";
+    const summaryText = (post.summary || "").trim();
+    const contentText = (post.content || "").trim();
+    const showLead = Boolean(summaryText && contentText && summaryText !== contentText);
+    const bodyHtml = formatNewsBody(contentText || summaryText);
+    const readMin = estimateReadMin(post);
+
+    // Подбираем до 3 других опубликованных новостей для блока внизу
+    const othersPool = state.posts.filter((p) => p.id !== post.id);
+    const otherPosts = othersPool.slice(0, 3);
+
+    mount.innerHTML = `
+      <div class="container">
+        <div class="nb-article-wrap">
+          <div class="nb-article-topbar">
+            <nav class="nb-breadcrumbs" aria-label="Навигация">
+              <a href="index.html">Главная</a>
+              <span class="nb-breadcrumbs__sep">/</span>
+              <a href="news.html">Новости</a>
+              <span class="nb-breadcrumbs__sep">/</span>
+              <span>${escapeHtml(post.category)}</span>
+            </nav>
+            <a href="news.html" class="btn btn--small btn--ghost">← Все новости</a>
+          </div>
+
+          <article class="nb-article">
+            ${cover ? `
+              <div class="nb-article__cover-wrap">
+                <img src="${escapeHtml(cover)}" alt="${escapeHtml(post.title)}" class="nb-article__cover" onerror="this.parentNode.style.display='none'" />
+              </div>
+            ` : ""}
+
+            <div class="nb-article__inner">
+              <div class="nb-article__meta">
+                <span class="nb-news-badge">${escapeHtml(post.category)}</span>
+                ${post.is_pinned ? `<span class="nb-news-badge nb-news-badge--pin">★ Закреплено</span>` : ""}
+                ${post.is_published === false ? `<span class="nb-news-badge nb-news-badge--draft">Черновик</span>` : ""}
+                <span class="nb-article__readtime">· ~${readMin} мин чтения</span>
+                <span class="nb-news-date">${escapeHtml(formatDateRu(post.published_at))}</span>
+              </div>
+
+              <h1 class="nb-article__title">${escapeHtml(post.title)}</h1>
+
+              ${showLead ? `<p class="nb-article__lead">${escapeHtml(summaryText)}</p>` : ""}
+
+              <div class="nb-article__content">${bodyHtml}</div>
+
+              <div class="nb-article__foot">
+                ${(actionLabel && actionUrl) ? `<a href="${escapeHtml(actionUrl)}" class="btn btn--small btn--primary"${ext}>${escapeHtml(actionLabel)}</a>` : ""}
+                <button type="button" class="btn btn--small btn--ghost" id="nbCopyArticleLink">Скопировать ссылку</button>
+                ${state.isAdmin ? `<a href="admin.html" class="btn btn--small btn--ghost">⚙ В админку</a>` : ""}
+                <a href="news.html" class="btn btn--small btn--ghost" style="margin-left:auto;">← Все новости</a>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        ${otherPosts.length ? `
+          <section class="nb-other-news" aria-label="Другие новости">
+            <div class="nb-news-head">
+              <div class="section-head section-head--left" style="margin:0;">
+                <span class="mono-label">// Читайте также</span>
+                <h2 class="section-title">ДРУГИЕ <span class="text-accent">НОВОСТИ</span></h2>
+              </div>
+              <a href="news.html" class="btn btn--small btn--ghost">Все новости (${state.posts.length}) →</a>
+            </div>
+            <div class="nb-news-grid">${otherPosts.map(renderCardHtml).join("")}</div>
+          </section>
+        ` : ""}
+      </div>
+    `;
+
+    mount.querySelector("#nbCopyArticleLink")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const url = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(post.id)}`;
+      navigator.clipboard?.writeText(url).then(() => {
+        btn.textContent = "✓ Ссылка скопирована";
+        setTimeout(() => { btn.textContent = "Скопировать ссылку"; }, 2200);
+      }).catch(() => {});
+    });
+  }
+
+  function renderArchivePage() {
+    const mount = document.getElementById("nbNewsPageMount");
+    if (!mount) return;
+    document.title = "Новости и обновления — Nesteys Build";
+
+    if (state.error) {
+      mount.innerHTML = `
+        <div class="container">
+          <div class="nb-news-state-card">
+            <span class="mono-label">// ОШИБКА ЗАГРУЗКИ</span>
+            <h1 class="nb-article__title" style="margin:0;">Не удалось загрузить новости</h1>
+            <p style="margin:0;color:var(--text-muted);font-size:14px;">${escapeHtml(state.error)}</p>
+            <a href="index.html" class="btn btn--small btn--ghost">На главную</a>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (!state.posts.length) {
+      mount.innerHTML = `
+        <div class="container">
+          <div class="nb-news-state-card">
+            <span class="mono-label">// ЛЕНТА ПРОЕКТА</span>
+            <h1 class="nb-article__title" style="margin:0;">Новостей пока нет</h1>
+            <p style="margin:0;color:var(--text-muted);font-size:14px;">
+              Первые публикации об обновлениях сайта, чертежах и стройке Чертоги появятся здесь совсем скоро.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+              ${state.isAdmin ? `<a href="admin.html" class="btn btn--small btn--primary">+ Добавить первую новость</a>` : ""}
+              <a href="index.html" class="btn btn--small btn--ghost">На главную</a>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const cats = [...new Set(state.posts.map((p) => p.category).filter(Boolean))];
+    const filtered = state.category === "all"
+      ? state.posts
+      : state.posts.filter((p) => p.category === state.category);
+    const visible = filtered.slice(0, state.archiveLimit);
+
+    const pillsHtml = cats.length > 1
+      ? [
+          `<button type="button" class="filter-pill ${state.category === "all" ? "is-active" : ""}" data-news-cat="all">Все (${state.posts.length})</button>`,
+          ...cats.map((c) => `<button type="button" class="filter-pill ${state.category === c ? "is-active" : ""}" data-news-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+        ].join("")
+      : "";
+
+    mount.innerHTML = `
+      <div class="container">
+        <div class="nb-news-head">
+          <div class="section-head section-head--left" style="margin:0;">
+            <span class="mono-label">// Архив проекта</span>
+            <h1 class="section-title" style="font-size:clamp(26px,3.6vw,40px);">НОВОСТИ И <span class="text-accent">ОБНОВЛЕНИЯ</span></h1>
+            <p class="section-sub">Полная история обновлений Nesteys Build, релизы чертежей и анонсы YouTube-канала.</p>
+          </div>
+          <div class="nb-news-head__right">
+            ${pillsHtml ? `<div class="nb-news-pills">${pillsHtml}</div>` : ""}
+            ${state.isAdmin ? `<a href="admin.html" class="btn btn--small btn--primary">+ Новая новость</a>` : ""}
+          </div>
+        </div>
+
+        <div class="nb-news-grid">${visible.map(renderCardHtml).join("")}</div>
+
+        ${filtered.length > state.archiveLimit ? `
+          <div class="nb-news-more">
+            <button type="button" class="btn btn--small btn--ghost" id="nbArchiveShowMore">Показать ещё (${filtered.length - state.archiveLimit})</button>
+          </div>
+        ` : ""}
+      </div>
+    `;
+
+    mount.querySelectorAll("[data-news-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.category = btn.dataset.newsCat;
+        state.archiveLimit = 12;
+        renderArchivePage();
+      });
+    });
+
+    mount.querySelector("#nbArchiveShowMore")?.addEventListener("click", () => {
+      state.archiveLimit += 12;
+      renderArchivePage();
+    });
+  }
+
+  // ---- Загрузка данных из Supabase ----
+  async function fetchAndRender() {
     const sb = auth()?.getClient?.();
     if (!sb) return;
+
+    const dedicated = isDedicatedNewsPage();
+    const targetId = getRequestedPostId();
+
+    // Поддержка старых ссылок вида index.html?news=ID — переводим на отдельную страницу
+    if (!dedicated && targetId) {
+      window.location.replace(articleHref(targetId));
+      return;
+    }
+
     try {
       const { data, error } = await sb
         .from("site_news")
-        .select("id, category, title, summary, content, cover_url, action_label, action_url, is_pinned, published_at")
+        .select("id, category, title, summary, content, cover_url, action_label, action_url, is_pinned, is_published, published_at")
         .eq("is_published", true)
         .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
-        .limit(30);
+        .limit(60);
 
-      if (!error && Array.isArray(data)) {
-        state.posts = data;
+      if (error) {
+        state.error = error.message || "Ошибка чтения базы новостей.";
+      } else {
+        state.error = "";
+        state.posts = Array.isArray(data) ? data : [];
       }
 
       if (auth()?.getUser?.()) {
@@ -559,16 +800,33 @@
       } else {
         state.isAdmin = false;
       }
-      state.loaded = true;
-      render();
 
-      const params = new URLSearchParams(window.location.search);
-      const targetId = params.get("news");
-      if (targetId) {
-        const found = state.posts.find((p) => p.id === targetId);
-        if (found) openPost(found);
+      if (dedicated && targetId) {
+        let post = state.posts.find((p) => p.id === targetId) || null;
+        // Если запись старше последних 60 или это черновик (видит только админ) — дозапрашиваем по ID
+        if (!post) {
+          const { data: single } = await sb
+            .from("site_news")
+            .select("id, category, title, summary, content, cover_url, action_label, action_url, is_pinned, is_published, published_at")
+            .eq("id", targetId)
+            .maybeSingle();
+          if (single) post = single;
+        }
+        state.currentPost = post;
+        state.loaded = true;
+        renderArticlePage(post);
+      } else if (dedicated) {
+        state.currentPost = null;
+        state.loaded = true;
+        renderArchivePage();
+      } else {
+        state.loaded = true;
+        renderHomeFeed();
       }
-    } catch (_) {}
+    } catch (_) {
+      state.error = "Не удалось связаться с сервером новостей.";
+      if (dedicated) renderArchivePage();
+    }
   }
 
   function start() {
@@ -576,11 +834,11 @@
     const ae = auth();
     if (ae?.subscribe) {
       ae.subscribe((snap) => {
-        if (snap.initialized) fetchNews();
+        if (snap.initialized) fetchAndRender();
       });
-      if (ae.isInitialized?.()) fetchNews();
+      if (ae.isInitialized?.()) fetchAndRender();
     } else {
-      setTimeout(fetchNews, 400);
+      setTimeout(fetchAndRender, 400);
     }
   }
 
