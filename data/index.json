@@ -27,7 +27,12 @@
         "подвал",
         "1-й этаж"
       ],
-      "file": "data/blueprints/series-1-464-s1.json"
+      "file": "data/blueprints/series-1-464-s1.json",
+      "blocksCount": 2720,
+      "difficulty": "Сложный",
+      "buildTime": "~45 мин",
+      "mcVersion": "1.20.1+",
+      "interior": "С планировкой"
     }
   ]
 }
