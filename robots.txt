@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /profile.html
+Disallow: /admin.html
 
 Sitemap: https://nesteysstudio.github.io/nesteys-build-cad/sitemap.xml
