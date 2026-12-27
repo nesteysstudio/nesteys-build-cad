@@ -1,6 +1,6 @@
 /* ==========================================================================
    Nesteys Build — Тёмная тема, Зима, Метрика, Админка и Мобильная адаптация
-   (js/theme.js) v5.5
+   (js/theme.js) v5.6
    - Светлая тема отключена (фиксированный data-theme="dark").
    - Совместимый API window.NesteysTheme для CAD (cad.js, furniture2d.js).
    - Подключает Яндекс.Метрику на всех страницах (укажи YANDEX_METRIKA_ID).
@@ -10,6 +10,8 @@
    - Показывает кнопку «Админ» в шапке и в меню ТОЛЬКО администраторам.
    - v5.5: полноэкранное стеклянное мобильное меню без наложения кнопок
      фона, аккуратные карточки пунктов, блокировка скролла и автозакрытие.
+   - v5.6: автоматическое добавление пункта «Новости» (news.html) в шапку
+     и подвал всех страниц с подсветкой активного раздела.
    ========================================================================== */
 
 (function () {
@@ -726,6 +728,41 @@
     document.head.appendChild(st);
   }
 
+  // ---- Автоматический пункт «Новости» в шапке и подвале всех страниц (v5.6) ----
+  function ensureNewsNavLink() {
+    const isNewsPage = /(?:^|\/)news\.html$/i.test(window.location.pathname);
+
+    const nav = document.getElementById("headerNav");
+    if (nav) {
+      let newsLink = nav.querySelector('a[href="news.html"], a[href="./news.html"]');
+      if (!newsLink) {
+        newsLink = document.createElement("a");
+        newsLink.href = "news.html";
+        newsLink.className = "header-nav__link";
+        newsLink.textContent = "Новости";
+        const divider = nav.querySelector(".nb-mobile-nav-divider");
+        if (divider) nav.insertBefore(newsLink, divider);
+        else nav.appendChild(newsLink);
+      }
+      if (isNewsPage) {
+        nav.querySelectorAll(".header-nav__link.is-active").forEach((el) => {
+          if (el !== newsLink) el.classList.remove("is-active");
+        });
+        newsLink.classList.add("is-active");
+      }
+    }
+
+    const footerNavLists = document.querySelectorAll(".site-footer .footer-links");
+    for (const ul of footerNavLists) {
+      if (ul.querySelector('a[href="index.html"]') && !ul.querySelector('a[href="news.html"]')) {
+        const li = document.createElement("li");
+        li.innerHTML = '<a href="news.html">Новости</a>';
+        ul.appendChild(li);
+        break;
+      }
+    }
+  }
+
   // ---- Мобильные кнопки возврата в CAD и дополнительные ссылки в бургер-меню ----
   function enhanceMobileNavigation() {
     if (document.body.classList.contains("cad-page")) {
@@ -1115,7 +1152,7 @@
     if (!document.getElementById("directions") && !document.getElementById("nbNewsMount")) return;
     if (window.__nbNewsLoaded || document.querySelector('script[src*="js/news.js"]')) return;
     const sc = document.createElement("script");
-    sc.src = "js/news.js?v=17";
+    sc.src = "js/news.js?v=19";
     sc.async = true;
     document.body.appendChild(sc);
   }
@@ -1134,6 +1171,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.setAttribute("data-theme", "dark");
     injectWinterStyles();
+    ensureNewsNavLink();
     enhanceMobileNavigation();
 
     document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
