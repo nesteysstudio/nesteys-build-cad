@@ -1,0 +1,20 @@
+{
+  "name": "Nesteys Build — 2D/3D CAD и чертежи Minecraft",
+  "short_name": "Nesteys Build",
+  "description": "Пошаговые 2D/3D чертежи 1:1, генератор палитр с WorldEdit и авторский город Чертога для Minecraft Java Edition.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "img/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
