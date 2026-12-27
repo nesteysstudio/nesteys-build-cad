@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Новости и обновления — Nesteys Build</title>
+  <meta name="description" content="Все новости и обновления площадки Nesteys Build: новые чертежи 1:1, инструменты строителя, апдейты сайта и прогресс стройки города Чертога." />
+  <meta name="theme-color" content="#0b0c10" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Nesteys Build" />
+  <meta property="og:title" content="Новости и обновления — Nesteys Build" />
+  <meta property="og:description" content="Апдейты сайта, новые чертежи 1:1, инструменты для Minecraft и новости города Чертога." />
+  <meta property="og:image" content="https://nesteysstudio.github.io/nesteys-build-cad/img/hero-bridge.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
+
+  <script src="js/theme.js?v=17"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/tools.css?v=15" />
+  <link rel="stylesheet" href="css/auth.css?v=15" />
+  <style>
+    [hidden] { display: none !important; }
+    .nb-news-page-main {
+      padding: 104px 0 72px;
+      min-height: 76vh;
+    }
+    @media (max-width: 900px) {
+      .nb-news-page-main { padding: 88px 0 56px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header site-header--solid">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+        <span>NESTEYS <span class="text-accent">BUILD</span></span>
+      </a>
+
+      <nav class="header-nav" id="headerNav" aria-label="Основная навигация">
+        <a href="index.html" class="header-nav__link">Главная</a>
+        <a href="blueprints.html" class="header-nav__link">Чертежи</a>
+        <a href="chertoga.html" class="header-nav__link">Чертога</a>
+        <a href="tools.html" class="header-nav__link">Инструменты</a>
+        <a href="news.html" class="header-nav__link is-active">Новости</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="true" title="Зимний режим">
+          <span class="theme-toggle__icon" aria-hidden="true">❄</span>
+          <span class="theme-toggle__label">Зима</span>
+        </button>
+        <a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer" class="header-yt-btn" title="YouTube-канал Nesteys Build">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          <span>YouTube</span>
+        </a>
+        <a href="cad.html" class="btn btn--small btn--primary">Открыть CAD</a>
+        <button type="button" class="nav-burger" id="navBurger" aria-expanded="false" aria-label="Открыть меню">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="nb-news-page-main" id="nbNewsPageMount">
+    <div class="container">
+      <div class="nb-news-state-card">
+        <span class="mono-label">// ЗАГРУЗКА</span>
+        <h1 class="nb-article__title" style="margin:0;">Загружаем новости…</h1>
+        <p style="margin:0;color:var(--text-muted);font-size:14px;">Подключаемся к базе обновлений Nesteys Build.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="index.html" class="brand" style="color:var(--text-main);">
+            <img src="img/logo.jpg" alt="Nesteys Build" class="brand__logo" onerror="this.style.display='none'" />
+            <span>NESTEYS <span class="text-accent">BUILD</span></span>
+          </a>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--text-muted);max-width:280px;">
+            Архитектура, градостроительство, чертежи 1:1 и инструменты для строителей Minecraft.
+          </p>
+        </div>
+        <div>
+          <h4 class="footer-col__title">Навигация</h4>
+          <ul class="footer-links">
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="blueprints.html">Чертежи</a></li>
+            <li><a href="chertoga.html">Город Чертога</a></li>
+            <li><a href="tools.html">Инструменты</a></li>
+            <li><a href="news.html">Новости</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-col__title">Инструменты</h4>
+          <ul class="footer-links">
+            <li><a href="tools.html">Все инструменты</a></li>
+            <li><a href="palette.html">Палитры и градиенты</a></li>
+            <li><a href="cad.html">CAD-мастерская</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-col__title">Канал</h4>
+          <ul class="footer-links">
+            <li><a href="https://www.youtube.com/@nesteysbuild" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          </ul>
+        </div>
+        <div class="footer-meta">
+          <div class="gemini-badge" title="Сайт и инструменты разработаны при помощи Gemini">
+            <svg class="gemini-badge__icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="geminiGradNews" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4285F4"/>
+                  <stop offset="50%" stop-color="#9B72CB"/>
+                  <stop offset="100%" stop-color="#D96570"/>
+                </linearGradient>
+              </defs>
+              <path d="M14 1C14 8.2 19.8 14 27 14C19.8 14 14 19.8 14 27C14 19.8 8.2 14 1 14C8.2 14 14 8.2 14 1Z" fill="url(#geminiGradNews)"/>
+            </svg>
+            <span>Создано с помощью Gemini</span>
+          </div>
+          <span>© 2026 Nesteys Build</span>
+          <span class="status-pill"><span class="status-pill__dot"></span> News Module v2.0</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/auth.js?v=15"></script>
+  <script src="js/news.js?v=18"></script>
+</body>
+</html>
