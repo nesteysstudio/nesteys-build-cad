@@ -1,6 +1,6 @@
 /* ==========================================================================
    Nesteys Build — Тёмная тема, Зима, Метрика, Админка и Мобильная адаптация
-   (js/theme.js) v5.6
+   (js/theme.js) v5.7
    - Светлая тема отключена (фиксированный data-theme="dark").
    - Совместимый API window.NesteysTheme для CAD (cad.js, furniture2d.js).
    - Подключает Яндекс.Метрику на всех страницах (укажи YANDEX_METRIKA_ID).
@@ -12,6 +12,7 @@
      фона, аккуратные карточки пунктов, блокировка скролла и автозакрытие.
    - v5.6: автоматическое добавление пункта «Новости» (news.html) в шапку
      и подвал всех страниц с подсветкой активного раздела.
+   - v5.7: подключён счётчик Яндекс.Метрики (115938690) с актуальным tag.js?id=.
    ========================================================================== */
 
 (function () {
@@ -20,8 +21,8 @@
   // 1. Запасной рубильник зимнего сезона (переопределяется из админ-панели Supabase)
   let winterSeasonActive = true;
 
-  // 2. ЯНДЕКС.МЕТРИКА: вставь свой номер счётчика вместо 0 (например: 99123456)
-  const YANDEX_METRIKA_ID = 0;
+  // 2. ЯНДЕКС.МЕТРИКА: подключённый счётчик Nesteys Build
+  const YANDEX_METRIKA_ID = 115938690;
 
   // 3. Запасные настройки промо-баннера (переопределяются из админ-панели Supabase)
   let holidayBannerConfig = {
@@ -78,13 +79,17 @@
       k.src = r;
       if (a && a.parentNode) a.parentNode.insertBefore(k, a);
       else (e.head || e.documentElement).appendChild(k);
-    })(window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
+    })(window, document, "script", `https://mc.yandex.ru/metrika/tag.js?id=${id}`, "ym");
 
     window.ym(id, "init", {
+      ssr: true,
+      webvisor: true,
       clickmap: true,
-      trackLinks: true,
+      ecommerce: "dataLayer",
+      referrer: document.referrer,
+      url: window.location.href,
       accurateTrackBounce: true,
-      webvisor: true
+      trackLinks: true
     });
   }
   initYandexMetrika();
