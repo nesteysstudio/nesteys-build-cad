@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build CAD — Стартовое меню обзора чертежа (js/cad-intro.js) v1.0
+   Nesteys Build CAD — Стартовое меню обзора чертежа (js/cad-intro.js) v1.1
    Показывает при выборе чертежа:
    - В центре: галерею скриншотов объекта (стрелки, миниатюры, свайпы, зум)
    - Ниже: ключевые параметры (блоки, сложность, время, габариты, шаги, версия)
@@ -610,6 +610,7 @@
       .nb-reopen-intro-btn {
         border-color: rgba(34, 197, 94, 0.42) !important;
         color: #86efac !important;
+        flex-shrink: 0;
       }
       .nb-reopen-intro-btn:hover {
         border-color: #22c55e !important;
@@ -619,6 +620,27 @@
       @media (max-width: 900px) {
         .nb-intro-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .nb-intro-info-grid { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 768px) {
+        .cad-topbar .topbar-right {
+          flex-wrap: nowrap !important;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          gap: 6px !important;
+          max-width: 100%;
+        }
+        .cad-topbar .topbar-right::-webkit-scrollbar {
+          display: none;
+        }
+        .cad-topbar .topbar-right > * {
+          flex-shrink: 0 !important;
+        }
+        .nb-reopen-intro-btn {
+          padding: 0 9px !important;
+          font-size: 11px !important;
+          height: 32px !important;
+        }
       }
       @media (max-width: 600px) {
         .nb-intro-top { padding: 10px 12px; }
