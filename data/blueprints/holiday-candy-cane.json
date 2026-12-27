@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "3.0",
+  "id": "holiday-candy-cane",
+  "title": "Новогодний леденец с подсветкой (малый и высокий)",
+  "sections": ["chertoga", "general"],
+  "category": "Новогодний декор",
+  "district": "Двор и площадь",
+  "description": "Пара новогодних леденцов (Candy Cane) для украшения дворов, площадей, аллей и входов в дома: малый (4 блока в высоту) и высокий (6 блоков) со светящимися кончиками. Подходит и для новых версий Minecraft 26.3+ (официальные бетонные и шерстяные ступени), и для старых версий 1.20.1–26.2 (замены на мангровые / незерские и кварцевые ступени или полные блоки) — всё переключается во вкладке «Дизайн».",
+  "whyBuild": [
+    "Зачем строить: быстро добавляет зимнее и новогоднее настроение во двор панельки, на площадь или вдоль пешеходной дорожки — и заодно работает как декоративный уличный фонарь ночью.",
+    "Почему именно так: пара из малого (4 бл.) и высокого (6 бл.) леденцов с зеркальным загибом смотрится объёмнее и живее, чем один симметричный столб, а ступени на дуге убирают угловатость.",
+    "Как построить на любой версии: в Minecraft 26.3+ используйте бетонные или шерстяные ступени; на версиях 1.20.1–26.2 переключите во вкладке «Дизайн» замену на гладкий кварц + мангру / красный незерский кирпич."
+  ],
+  "tags": ["новый год", "декор", "леденец", "освещение", "улица", "зима", "26.3", "мини-чертёж"],
+  "dimensions": {"x": 9, "z": 5},
+  "axes": {
+    "x": [{"pos": 1, "label": "1"}, {"pos": 3, "label": "2"}, {"pos": 5, "label": "3"}, {"pos": 7, "label": "4"}],
+    "z": [{"pos": 2, "label": "А"}]
+  },
+  "media": {"videoUrl": "", "references": []},
+  "materials": [
+    {
+      "id": "cane_style",
+      "label": "Версия Minecraft и материал леденцов",
+      "default": "mc_26_3_concrete",
+      "options": [
+        {"id": "mc_26_3_concrete", "label": "Новые (26.3+): бетон + бетонные ступени", "preview": "minecraft:red_concrete", "palette": {"W": {"block": "minecraft:white_concrete", "label": "Белый бетон"}, "R": {"block": "minecraft:red_concrete", "label": "Красный бетон"}, "WS": {"block": "minecraft:white_concrete_stairs", "shape": "stairs", "label": "Белые бетонные ступени (26.3+)"}, "RS": {"block": "minecraft:red_concrete_stairs", "shape": "stairs", "label": "Красные бетонные ступени (26.3+)"}}},
+        {"id": "mc_26_3_wool", "label": "Новые (26.3+): шерсть + ступени из шерсти", "preview": "minecraft:red_wool", "palette": {"W": {"block": "minecraft:white_wool", "label": "Белая шерсть"}, "R": {"block": "minecraft:red_wool", "label": "Красная шерсть"}, "WS": {"block": "minecraft:white_wool_stairs", "shape": "stairs", "label": "Белые шерстяные ступени (26.3+)"}, "RS": {"block": "minecraft:red_wool_stairs", "shape": "stairs", "label": "Красные шерстяные ступени (26.3+)"}}},
+        {"id": "legacy_mangrove", "label": "Старые (1.20–26.2): бетон + мангра и кварц", "preview": "minecraft:mangrove_stairs", "palette": {"W": {"block": "minecraft:white_concrete", "label": "Белый бетон"}, "R": {"block": "minecraft:red_concrete", "label": "Красный бетон"}, "WS": {"block": "minecraft:smooth_quartz_stairs", "shape": "stairs", "label": "Гладкие кварцевые ступени"}, "RS": {"block": "minecraft:mangrove_stairs", "shape": "stairs", "label": "Мангровые ступени"}}},
+        {"id": "legacy_nether", "label": "Старые (1.20–26.2): бетон + кр. незер. кирпич", "preview": "minecraft:red_nether_brick_stairs", "palette": {"W": {"block": "minecraft:white_concrete", "label": "Белый бетон"}, "R": {"block": "minecraft:red_concrete", "label": "Красный бетон"}, "WS": {"block": "minecraft:smooth_quartz_stairs", "shape": "stairs", "label": "Гладкие кварцевые ступени"}, "RS": {"block": "minecraft:red_nether_brick_stairs", "shape": "stairs", "label": "Ступени из кр. незер. кирпича"}}},
+        {"id": "legacy_solid", "label": "Старые (любая): только бетон без ступеней", "preview": "minecraft:white_concrete", "palette": {"W": {"block": "minecraft:white_concrete", "label": "Белый бетон"}, "R": {"block": "minecraft:red_concrete", "label": "Красный бетон"}, "WS": {"block": "minecraft:white_concrete", "shape": "cube", "label": "Белый бетон (угол дуги)"}, "RS": {"block": "minecraft:red_concrete", "shape": "cube", "label": "Красный бетон (угол дуги)"}}}
+      ]
+    },
+    {
+      "id": "tip_light",
+      "label": "Подсветка на концах леденцов",
+      "default": "sea_lantern",
+      "options": [
+        {"id": "sea_lantern", "label": "Морской фонарь (оригинал)", "preview": "minecraft:sea_lantern", "palette": {"L": {"block": "minecraft:sea_lantern", "label": "Морской фонарь (подсветка)"}}},
+        {"id": "beacon", "label": "Маяк (Beacon)", "preview": "minecraft:beacon", "palette": {"L": {"block": "minecraft:beacon", "label": "Маяк (подсветка)"}}},
+        {"id": "froglight", "label": "Охристая квампа (тёплый свет)", "preview": "minecraft:ochre_froglight", "palette": {"L": {"block": "minecraft:ochre_froglight", "label": "Охристая квампа (тёплый свет)"}}},
+        {"id": "no_light", "label": "Белый бетон (без подсветки)", "preview": "minecraft:white_concrete", "palette": {"L": {"block": "minecraft:white_concrete", "label": "Белый бетон (кончик)"}}}
+      ]
+    }
+  ],
+  "palette": {
+    "W": {"block": "minecraft:white_concrete", "role": "wall", "label": "Белый бетон"},
+    "R": {"block": "minecraft:red_concrete", "role": "wall", "label": "Красный бетон"},
+    "WS": {"block": "minecraft:white_concrete_stairs", "role": "wall", "shape": "stairs", "half": "bottom", "label": "Белые бетонные ступени (26.3+)"},
+    "RS": {"block": "minecraft:red_concrete_stairs", "role": "wall", "shape": "stairs", "half": "bottom", "label": "Красные бетонные ступени (26.3+)"},
+    "L": {"block": "minecraft:sea_lantern", "role": "wall", "label": "Морской фонарь (подсветка)"},
+    ".": {"block": "minecraft:air", "role": "air", "label": "Воздух"}
+  },
+  "steps": [
+    {
+      "id": "step-01-small-cane",
+      "title": "Малый леденец с подсветкой (3×1, высота 4 блока)",
+      "category": "general",
+      "yRange": [0, 3],
+      "description": "Поставьте стойку из 3 чередующихся блоков бетона (белый → красный → белый) на X=1, Z=2. Сверху на Y=+3 соберите дугу: красная бетонная ступенька скосом влево на X=1, белый бетон на X=2, красная бетонная ступенька скосом вправо на X=3. Под правую ступень на X=3, Y=+2 подвесьте морской фонарь (или выберите другой свет / старую версию MC во вкладке «Дизайн»).",
+      "checklist": [
+        "Поставьте стойку (X=1, Z=2): белый бетон (Y=0), красный бетон (Y=1), белый бетон (Y=2).",
+        "На высоте Y=+3 соберите дугу: красная ступень (X=1, скосом влево), белый бетон (X=2), красная ступень (X=3, скосом вправо).",
+        "Под правую ступень (X=3, Y=+2) подвесьте морской фонарь (или маяк / квампу через вкладку «Дизайн»)."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Основание стойки (X=1, Z=2, Y=0)", "op": "point", "x": 1, "z": 2, "y": 0, "block": "W"},
+        {"note": "Красная полоса стойки (X=1, Z=2, Y=1)", "op": "point", "x": 1, "z": 2, "y": 1, "block": "R"},
+        {"note": "Белая полоса стойки (X=1, Z=2, Y=2)", "op": "point", "x": 1, "z": 2, "y": 2, "block": "W"},
+        {"note": "Левый закруглённый угол дуги (X=1, Z=2, Y=3)", "op": "point", "x": 1, "z": 2, "y": 3, "block": "RS", "facing": "east", "half": "bottom"},
+        {"note": "Центр дуги (X=2, Z=2, Y=3)", "op": "point", "x": 2, "z": 2, "y": 3, "block": "W"},
+        {"note": "Правый закруглённый угол дуги (X=3, Z=2, Y=3)", "op": "point", "x": 3, "z": 2, "y": 3, "block": "RS", "facing": "west", "half": "bottom"},
+        {"note": "Светящийся кончик крючка (X=3, Z=2, Y=2)", "op": "point", "x": 3, "z": 2, "y": 2, "block": "L"}
+      ]
+    },
+    {
+      "id": "step-02-tall-cane",
+      "title": "Высокий леденец с подсветкой (3×1, высота 6 блоков)",
+      "category": "detail",
+      "yRange": [0, 5],
+      "description": "Поставьте рядом второй высокий леденец с зеркальным загибом (X=5..7, Z=2). На X=7 поднимите стойку из 5 чередующихся блоков (К→Б→К→Б→К), сверху на Y=+5 соберите дугу с белыми бетонными ступеньками по углам и красным блоком в центре, а крючок на X=5 завершите красным блоком (Y=+4) и морским фонарём (Y=+3).",
+      "checklist": [
+        "Поднимите высокую стойку на X=7, Z=2 (Y: 0..+4): красный → белый → красный → белый → красный.",
+        "На высоте Y=+5 соберите дугу: белая ступень (X=5, скосом влево), красный бетон (X=6), белая ступень (X=7, скосом вправо).",
+        "На X=5 опустите крючок: красный бетон (Y=+4) и морской фонарь / маяк на кончик (Y=+3)."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Высокая стойка · Y=0 (красный)", "op": "point", "x": 7, "z": 2, "y": 0, "block": "R"},
+        {"note": "Высокая стойка · Y=1 (белый)", "op": "point", "x": 7, "z": 2, "y": 1, "block": "W"},
+        {"note": "Высокая стойка · Y=2 (красный)", "op": "point", "x": 7, "z": 2, "y": 2, "block": "R"},
+        {"note": "Высокая стойка · Y=3 (белый)", "op": "point", "x": 7, "z": 2, "y": 3, "block": "W"},
+        {"note": "Высокая стойка · Y=4 (красный)", "op": "point", "x": 7, "z": 2, "y": 4, "block": "R"},
+        {"note": "Правый угол дуги (X=7, Z=2, Y=5)", "op": "point", "x": 7, "z": 2, "y": 5, "block": "WS", "facing": "west", "half": "bottom"},
+        {"note": "Центр дуги (X=6, Z=2, Y=5)", "op": "point", "x": 6, "z": 2, "y": 5, "block": "R"},
+        {"note": "Левый угол дуги (X=5, Z=2, Y=5)", "op": "point", "x": 5, "z": 2, "y": 5, "block": "WS", "facing": "east", "half": "bottom"},
+        {"note": "Крючок · верх (X=5, Z=2, Y=4)", "op": "point", "x": 5, "z": 2, "y": 4, "block": "R"},
+        {"note": "Светящийся кончик крючка (X=5, Z=2, Y=3)", "op": "point", "x": 5, "z": 2, "y": 3, "block": "L"}
+      ]
+    }
+  ]
+}
