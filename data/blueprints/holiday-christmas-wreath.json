@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "3.0",
+  "id": "holiday-christmas-wreath",
+  "title": "Новогодний венок на стену с лентой",
+  "sections": ["chertoga", "general"],
+  "category": "Новогодний декор",
+  "district": "Вход и фасад",
+  "description": "Праздничный венок (Christmas Wreath) на фасад дома, дверь подъезда или стену: кольцо из 8 блоков еловой листвы, вынесенное на 1 блок вперёд от стены, 8 светящихся рамок с красным и белым бетоном (точная раскладка с оригинала) и 2 красных флага с белым зубчатым низом вместо ленты. Демонстрационная еловая стена 6×7 вынесена в отдельный первый шаг — если вешаете на готовую постройку, просто пропустите шаг 1. Вкладка «Дизайн» позволяет менять листву, шарики, цвет ленты и материал стены (вплоть до андезита для серии 1-464), а также переключиться на обычные рамки для версий Minecraft 1.16 и ниже.",
+  "whyBuild": [
+    "Зачем строить: мгновенно превращает скучный торец дома, вход в подъезд или козырёк в новогоднюю локацию без громоздких конструкций.",
+    "Почему именно так: вынос листвы на 1 блок вперёд даёт живой объём и тени, светящиеся рамки мягко выделяют шарики даже ночью, а зубчатый узор на двух флагах идеально имитирует концы ленты.",
+    "Что учесть в игре: в 2D/3D CAD шарик в рамке показан одним блоком на слое Z=3, а в самом Minecraft сначала повесьте на листву 8 светящихся рамок (Glow Item Frame) и вставьте в них по 4 красных и 4 белых бетона. На версиях 1.16 и ниже используйте обычные рамки."
+  ],
+  "tags": ["новый год", "декор", "венок", "флаг", "фасад", "стена", "зима", "мини-чертёж"],
+  "dimensions": {"x": 8, "z": 5},
+  "axes": {
+    "x": [{"pos": 1, "label": "1"}, {"pos": 3, "label": "2"}, {"pos": 4, "label": "3"}, {"pos": 6, "label": "4"}],
+    "z": [{"pos": 1, "label": "А"}, {"pos": 2, "label": "Б"}, {"pos": 3, "label": "В"}]
+  },
+  "media": {"videoUrl": "", "references": []},
+  "materials": [
+    {
+      "id": "wreath_leaves",
+      "label": "Листва венка",
+      "default": "spruce",
+      "options": [
+        {"id": "spruce", "label": "Еловая листва (оригинал)", "preview": "minecraft:spruce_leaves", "palette": {"LV": {"block": "minecraft:spruce_leaves", "label": "Еловая листва"}}},
+        {"id": "azalea", "label": "Листва азалии (ярко-зелёная)", "preview": "minecraft:azalea_leaves", "palette": {"LV": {"block": "minecraft:azalea_leaves", "label": "Листва азалии"}}},
+        {"id": "flowering_azalea", "label": "Цветущая азалия", "preview": "minecraft:flowering_azalea_leaves", "palette": {"LV": {"block": "minecraft:flowering_azalea_leaves", "label": "Цветущая азалия"}}},
+        {"id": "dark_oak", "label": "Листва тёмного дуба", "preview": "minecraft:dark_oak_leaves", "palette": {"LV": {"block": "minecraft:dark_oak_leaves", "label": "Листва тёмного дуба"}}},
+        {"id": "oak", "label": "Дубовая листва", "preview": "minecraft:oak_leaves", "palette": {"LV": {"block": "minecraft:oak_leaves", "label": "Дубовая листва"}}}
+      ]
+    },
+    {
+      "id": "ornaments_style",
+      "label": "Шарики в рамках (и версия рамок)",
+      "default": "concrete_glow",
+      "options": [
+        {"id": "concrete_glow", "label": "Свет. рамка + кр./белый бетон (1.17+, оригинал)", "preview": "minecraft:red_concrete", "palette": {"FR": {"block": "minecraft:red_concrete", "label": "Светящаяся рамка + красный бетон"}, "FW": {"block": "minecraft:white_concrete", "label": "Светящаяся рамка + белый бетон"}}},
+        {"id": "wool_glow", "label": "Свет. рамка + кр./белая шерсть (1.17+)", "preview": "minecraft:red_wool", "palette": {"FR": {"block": "minecraft:red_wool", "label": "Светящаяся рамка + красная шерсть"}, "FW": {"block": "minecraft:white_wool", "label": "Светящаяся рамка + белая шерсть"}}},
+        {"id": "red_gold_glow", "label": "Свет. рамка + кр. бетон и золото (1.17+)", "preview": "minecraft:gold_block", "palette": {"FR": {"block": "minecraft:red_concrete", "label": "Светящаяся рамка + красный бетон"}, "FW": {"block": "minecraft:gold_block", "label": "Светящаяся рамка + блок золота"}}},
+        {"id": "winter_blue_glow", "label": "Свет. рамка + синий лёд и белый бетон (1.17+)", "preview": "minecraft:blue_ice", "palette": {"FR": {"block": "minecraft:blue_ice", "label": "Светящаяся рамка + синий лёд"}, "FW": {"block": "minecraft:white_concrete", "label": "Светящаяся рамка + белый бетон"}}},
+        {"id": "concrete_legacy", "label": "Обычная рамка + кр./белый бетон (1.16 и ниже)", "preview": "minecraft:white_concrete", "palette": {"FR": {"block": "minecraft:red_concrete", "label": "Обычная рамка + красный бетон (1.16−)"}, "FW": {"block": "minecraft:white_concrete", "label": "Обычная рамка + белый бетон (1.16−)"}}}
+      ]
+    },
+    {
+      "id": "banner_color",
+      "label": "Цвет ленты (флаг + белый зубчатый низ)",
+      "default": "red_banner",
+      "options": [
+        {"id": "red_banner", "label": "Красный флаг + белые зубцы (оригинал)", "preview": "minecraft:red_banner", "palette": {"RB": {"block": "minecraft:red_banner", "label": "Красный флаг (белый зубчатый низ)"}}},
+        {"id": "yellow_banner", "label": "Жёлтый / золотой флаг + белые зубцы", "preview": "minecraft:yellow_banner", "palette": {"RB": {"block": "minecraft:yellow_banner", "label": "Жёлтый флаг (белый зубчатый низ)"}}},
+        {"id": "blue_banner", "label": "Синий флаг + белые зубцы", "preview": "minecraft:blue_banner", "palette": {"RB": {"block": "minecraft:blue_banner", "label": "Синий флаг (белый зубчатый низ)"}}},
+        {"id": "green_banner", "label": "Зелёный флаг + белые зубцы", "preview": "minecraft:green_banner", "palette": {"RB": {"block": "minecraft:green_banner", "label": "Зелёный флаг (белый зубчатый низ)"}}}
+      ]
+    },
+    {
+      "id": "wall_material",
+      "label": "Стена-подложка (шаг 1, опционально)",
+      "default": "spruce_planks",
+      "options": [
+        {"id": "spruce_planks", "label": "Еловые доски (оригинал)", "preview": "minecraft:spruce_planks", "palette": {"P": {"block": "minecraft:spruce_planks", "label": "Еловые доски (стена)"}}},
+        {"id": "dark_oak_planks", "label": "Доски из тёмного дуба", "preview": "minecraft:dark_oak_planks", "palette": {"P": {"block": "minecraft:dark_oak_planks", "label": "Доски из тёмного дуба (стена)"}}},
+        {"id": "stripped_spruce", "label": "Обтёсанная ель", "preview": "minecraft:stripped_spruce_log", "palette": {"P": {"block": "minecraft:stripped_spruce_log", "label": "Обтёсанная ель (стена)"}}},
+        {"id": "bricks", "label": "Кирпич", "preview": "minecraft:bricks", "palette": {"P": {"block": "minecraft:bricks", "label": "Кирпич (стена)"}}},
+        {"id": "andesite", "label": "Андезит (под панельку 1-464)", "preview": "minecraft:andesite", "palette": {"P": {"block": "minecraft:andesite", "label": "Андезит (стена)"}}}
+      ]
+    }
+  ],
+  "palette": {
+    "P": {"block": "minecraft:spruce_planks", "role": "wall", "label": "Еловые доски (стена-подложка)"},
+    "LV": {"block": "minecraft:spruce_leaves", "role": "wall", "label": "Еловая листва"},
+    "FR": {"block": "minecraft:red_concrete", "role": "wall", "label": "Светящаяся рамка + красный бетон"},
+    "FW": {"block": "minecraft:white_concrete", "role": "wall", "label": "Светящаяся рамка + белый бетон"},
+    "RB": {"block": "minecraft:red_banner", "role": "wall", "label": "Красный флаг (белый зубчатый низ)"},
+    ".": {"block": "minecraft:air", "role": "air", "label": "Воздух"}
+  },
+  "steps": [
+    {
+      "id": "step-01-wall",
+      "title": "Демо-стена 6×7 (можно пропустить)",
+      "category": "general",
+      "yRange": [0, 6],
+      "description": "Поставьте ровную стену-подложку 6×7 из еловых досок по линии Z=1 (X=1..6, Y=0..6). Она нужна для наглядности, чтобы показать вынос венка на 1 блок вперёд и посадку лент на стене. Если вешаете венок на готовый фасад или панельку 1-464 — пропустите этот шаг.",
+      "checklist": [
+        "Соберите стену 6×7 по линии Z=1 (X=1..6, Y=0..6) из еловых досок.",
+        "По желанию смените материал стены во вкладке «Дизайн» (кирпич, тёмный дуб или андезит для серии 1-464)."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Стена-фон · X=1, Z=1, Y=0", "op": "point", "x": 1, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=0", "op": "point", "x": 2, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=0", "op": "point", "x": 3, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=0", "op": "point", "x": 4, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=0", "op": "point", "x": 5, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=0", "op": "point", "x": 6, "z": 1, "y": 0, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=1", "op": "point", "x": 1, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=1", "op": "point", "x": 2, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=1", "op": "point", "x": 3, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=1", "op": "point", "x": 4, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=1", "op": "point", "x": 5, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=1", "op": "point", "x": 6, "z": 1, "y": 1, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=2", "op": "point", "x": 1, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=2", "op": "point", "x": 2, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=2", "op": "point", "x": 3, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=2", "op": "point", "x": 4, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=2", "op": "point", "x": 5, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=2", "op": "point", "x": 6, "z": 1, "y": 2, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=3", "op": "point", "x": 1, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=3", "op": "point", "x": 2, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=3", "op": "point", "x": 3, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=3", "op": "point", "x": 4, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=3", "op": "point", "x": 5, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=3", "op": "point", "x": 6, "z": 1, "y": 3, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=4", "op": "point", "x": 1, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=4", "op": "point", "x": 2, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=4", "op": "point", "x": 3, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=4", "op": "point", "x": 4, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=4", "op": "point", "x": 5, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=4", "op": "point", "x": 6, "z": 1, "y": 4, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=5", "op": "point", "x": 1, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=5", "op": "point", "x": 2, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=5", "op": "point", "x": 3, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=5", "op": "point", "x": 4, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=5", "op": "point", "x": 5, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=5", "op": "point", "x": 6, "z": 1, "y": 5, "block": "P"},
+        {"note": "Стена-фон · X=1, Z=1, Y=6", "op": "point", "x": 1, "z": 1, "y": 6, "block": "P"},
+        {"note": "Стена-фон · X=2, Z=1, Y=6", "op": "point", "x": 2, "z": 1, "y": 6, "block": "P"},
+        {"note": "Стена-фон · X=3, Z=1, Y=6", "op": "point", "x": 3, "z": 1, "y": 6, "block": "P"},
+        {"note": "Стена-фон · X=4, Z=1, Y=6", "op": "point", "x": 4, "z": 1, "y": 6, "block": "P"},
+        {"note": "Стена-фон · X=5, Z=1, Y=6", "op": "point", "x": 5, "z": 1, "y": 6, "block": "P"},
+        {"note": "Стена-фон · X=6, Z=1, Y=6", "op": "point", "x": 6, "z": 1, "y": 6, "block": "P"}
+      ]
+    },
+    {
+      "id": "step-02-leaves",
+      "title": "Основа венка из листвы (8 блоков)",
+      "category": "general",
+      "yRange": [2, 5],
+      "description": "Вынесите венок на 1 блок вперёд от стены (линия Z=2) и соберите кольцо 4×4 без углов и с пустой серединой 2×2. Снизу оставьте пространство высотой 2 блока (Y=0..1) под ленту из флагов.",
+      "checklist": [
+        "Низ (Y=2, Z=2): поставьте еловую листву на X=3 и X=4.",
+        "Середина (Y=3 и Y=4, Z=2): по бокам на X=2 и X=5 (центр X=3..4 оставьте пустым).",
+        "Верх (Y=5, Z=2): закройте кольцо листвой на X=3 и X=4."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Низ венка · левый блок (X=3, Z=2, Y=2)", "op": "point", "x": 3, "z": 2, "y": 2, "block": "LV"},
+        {"note": "Низ венка · правый блок (X=4, Z=2, Y=2)", "op": "point", "x": 4, "z": 2, "y": 2, "block": "LV"},
+        {"note": "Нижняя часть · левый блок (X=2, Z=2, Y=3)", "op": "point", "x": 2, "z": 2, "y": 3, "block": "LV"},
+        {"note": "Нижняя часть · правый блок (X=5, Z=2, Y=3)", "op": "point", "x": 5, "z": 2, "y": 3, "block": "LV"},
+        {"note": "Верхняя часть · левый блок (X=2, Z=2, Y=4)", "op": "point", "x": 2, "z": 2, "y": 4, "block": "LV"},
+        {"note": "Верхняя часть · правый блок (X=5, Z=2, Y=4)", "op": "point", "x": 5, "z": 2, "y": 4, "block": "LV"},
+        {"note": "Верх венка · левый блок (X=3, Z=2, Y=5)", "op": "point", "x": 3, "z": 2, "y": 5, "block": "LV"},
+        {"note": "Верх венка · правый блок (X=4, Z=2, Y=5)", "op": "point", "x": 4, "z": 2, "y": 5, "block": "LV"}
+      ]
+    },
+    {
+      "id": "step-03-ornaments",
+      "title": "Светящиеся рамки и шарики (8 шт.)",
+      "category": "detail",
+      "yRange": [2, 5],
+      "description": "На лицевую грань каждого из 8 блоков листвы (слой Z=3, смотрят вперёд) повесьте светящуюся рамку (Glow Item Frame; на версиях 1.16 и ниже — обычную) и вставьте красный и белый бетон строго по раскладке оригинала: верх К/Б, верх-бока К/Б, низ-бока Б/К, низ К/Б.",
+      "checklist": [
+        "Повесьте 8 светящихся рамок на переднюю сторону листвы (слой Z=3, смотрит вперёд).",
+        "Верх (Y=5): X=3 — красный бетон, X=4 — белый бетон.",
+        "Верхние бока (Y=4): X=2 — красный бетон, X=5 — белый бетон.",
+        "Нижние бока (Y=3): X=2 — белый бетон, X=5 — красный бетон.",
+        "Низ (Y=2): X=3 — красный бетон, X=4 — белый бетон."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Верх · левый (красный бетон в рамке) (X=3, Z=3, Y=5)", "op": "point", "x": 3, "z": 3, "y": 5, "block": "FR", "facing": "south"},
+        {"note": "Верх · правый (белый бетон в рамке) (X=4, Z=3, Y=5)", "op": "point", "x": 4, "z": 3, "y": 5, "block": "FW", "facing": "south"},
+        {"note": "Верх-лево (красный бетон в рамке) (X=2, Z=3, Y=4)", "op": "point", "x": 2, "z": 3, "y": 4, "block": "FR", "facing": "south"},
+        {"note": "Верх-право (белый бетон в рамке) (X=5, Z=3, Y=4)", "op": "point", "x": 5, "z": 3, "y": 4, "block": "FW", "facing": "south"},
+        {"note": "Низ-лево (белый бетон в рамке) (X=2, Z=3, Y=3)", "op": "point", "x": 2, "z": 3, "y": 3, "block": "FW", "facing": "south"},
+        {"note": "Низ-право (красный бетон в рамке) (X=5, Z=3, Y=3)", "op": "point", "x": 5, "z": 3, "y": 3, "block": "FR", "facing": "south"},
+        {"note": "Низ · левый (красный бетон в рамке) (X=3, Z=3, Y=2)", "op": "point", "x": 3, "z": 3, "y": 2, "block": "FR", "facing": "south"},
+        {"note": "Низ · правый (белый бетон в рамке) (X=4, Z=3, Y=2)", "op": "point", "x": 4, "z": 3, "y": 2, "block": "FW", "facing": "south"}
+      ]
+    },
+    {
+      "id": "step-04-banners",
+      "title": "Лента из двух флагов (2 шт.)",
+      "category": "detail",
+      "yRange": [0, 1],
+      "description": "В ткацком станке (Loom) объедините красный флаг и белый краситель, выбрав 2-й узор в верхнем ряду (зубцы по нижнему краю / white base indented). Повесьте оба флага прямо на стену Z=1 на высоте Y=1 (координаты X=3 и X=4, Z=2) — они повиснут вплотную под двумя нижними блоками листвы и закроют высоту Y=1..0.",
+      "checklist": [
+        "Сделайте в ткацком станке 2 красных флага с белым красителем и узором «зубчатый низ» (2-й значок в верхнем ряду).",
+        "Повесьте флаги на стену (Z=1) в координатах X=3 и X=4, Y=1 — строго под двумя нижними блоками венка."
+      ],
+      "images": [],
+      "commands": [
+        {"note": "Левая лента под венком (X=3, Z=2, Y=1)", "op": "point", "x": 3, "z": 2, "y": 1, "block": "RB", "facing": "south"},
+        {"note": "Правая лента под венком (X=4, Z=2, Y=1)", "op": "point", "x": 4, "z": 2, "y": 1, "block": "RB", "facing": "south"}
+      ]
+    }
+  ]
+}
