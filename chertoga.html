@@ -25,8 +25,10 @@
   <meta name="twitter:image" content="https://nesteysstudio.github.io/nesteys-build-cad/img/chertoga-cover.jpg" />
 
   <link rel="icon" type="image/jpeg" href="img/logo.jpg" />
+  <link rel="apple-touch-icon" href="img/logo.jpg" />
+  <link rel="manifest" href="manifest.json" />
 
-  <script src="js/theme.js?v=16"></script>
+  <script src="js/theme.js?v=19"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -199,6 +201,55 @@
     @media (max-width: 960px) {
       .city-places { grid-template-columns: 1fr; }
       .place-viewer { min-height: 340px; }
+    }
+
+    .bp-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .bp-spec {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .bp-spec--easy {
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(34, 197, 94, 0.12);
+      color: #4ade80;
+    }
+    .bp-spec--medium {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+    }
+    .bp-spec--hard {
+      border-color: rgba(229, 25, 43, 0.45);
+      background: rgba(229, 25, 43, 0.14);
+      color: #fda4af;
+    }
+    .bp-card__mc {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(11, 12, 16, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #7dd3fc;
     }
   </style>
 </head>
@@ -485,6 +536,30 @@
       const grid = document.getElementById("chertogaGrid");
       const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+      function formatBlocks(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num) || num <= 0) return "";
+        return num.toLocaleString("ru-RU") + " бл.";
+      }
+
+      function diffClass(diff) {
+        const d = String(diff || "").toLowerCase();
+        if (d.includes("лёг") || d.includes("лег") || d.includes("прост")) return "bp-spec--easy";
+        if (d.includes("сред")) return "bp-spec--medium";
+        if (d.includes("слож")) return "bp-spec--hard";
+        return "";
+      }
+
+      function renderSpecs(bp) {
+        const chips = [];
+        const blocksTxt = formatBlocks(bp.blocksCount);
+        if (blocksTxt) chips.push(`<span class="bp-spec" title="Общее число блоков">🧱 ${esc(blocksTxt)}</span>`);
+        if (bp.difficulty) chips.push(`<span class="bp-spec ${diffClass(bp.difficulty)}" title="Уровень сложности">${esc(bp.difficulty)}</span>`);
+        if (bp.buildTime) chips.push(`<span class="bp-spec" title="Примерное время постройки">⏱ ${esc(bp.buildTime)}</span>`);
+        if (bp.interior) chips.push(`<span class="bp-spec" title="Формат постройки">${esc(bp.interior)}</span>`);
+        return chips.length ? `<div class="bp-specs">${chips.join("")}</div>` : "";
+      }
+
       fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" })
         .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
         .then((data) => {
@@ -498,15 +573,18 @@
             const dims = bp.dimensions ? `${bp.dimensions.x}×${bp.dimensions.z} бл.` : "1:1";
             const steps = bp.stepsCount ? ` · ${bp.stepsCount} шаг.` : "";
             const tags = (bp.tags || []).slice(0, 4).map((t) => `<span>#${esc(t)}</span>`).join("");
+            const mcBadge = bp.mcVersion ? `<span class="bp-card__mc">MC ${esc(bp.mcVersion)}</span>` : "";
             return `
               <article class="bp-card">
                 <div class="bp-card__media">
                   <span class="bp-card__cat">${esc(bp.district || bp.category || "Чертога")}</span>
+                  ${mcBadge}
                   <img src="${esc(preview)}" alt="${esc(bp.title)}" loading="lazy" />
                   <span class="bp-card__dims">${esc(dims + steps)}</span>
                 </div>
                 <div class="bp-card__body">
                   <h3 class="bp-card__title">${esc(bp.title)}</h3>
+                  ${renderSpecs(bp)}
                   <p class="bp-card__desc">${esc(bp.description || "")}</p>
                   ${tags ? `<div class="bp-card__tags">${tags}</div>` : ""}
                   <div class="bp-card__actions">
