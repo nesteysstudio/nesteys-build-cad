@@ -3,7 +3,7 @@
    Подключается на всех страницах (рекомендуется локально: js/supabase.js):
    <script src="js/supabase.js"></script>
    или после CDN:
-   <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)"></script>
+   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
    Приоритет загрузки: local (js/supabase.js) -> jsDelivr (15s) -> unpkg (15s)
    с подробной диагностикой ошибок (onerror / timeout / loaded-no-global).
    ========================================================================== */
@@ -12,7 +12,7 @@
   "use strict";
 
   // 1. Вставь свой Publishable (или anon public) ключ из Supabase -> Project Settings -> API Keys
-  const SUPABASE_URL = "[https://gdzfykmpfeiuwsygouke.supabase.co](https://gdzfykmpfeiuwsygouke.supabase.co)";
+  const SUPABASE_URL = "https://gdzfykmpfeiuwsygouke.supabase.co";
   const SUPABASE_KEY = "sb_publishable_hrRtM2cZkZ_kE3ktiQEaxQ_KbMLdaKi";
 
   // 2. Провайдеры входа OAuth (включаются в Supabase -> Authentication -> Sign In / Providers)
@@ -45,13 +45,13 @@
     { tag: "local", url: LOCAL_SUPABASE_URL, timeoutMs: 8000, isLocal: true },
     {
       tag: "jsDelivr",
-      url: "[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)",
+      url: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
       timeoutMs: 15000,
       isLocal: false
     },
     {
       tag: "unpkg",
-      url: "[https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js](https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js)",
+      url: "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js",
       timeoutMs: 15000,
       isLocal: false
     }
