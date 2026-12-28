@@ -1,14 +1,14 @@
 /* ==========================================================================
-   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.1
+   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.2
    Подключается на всех страницах ПОСЛЕ:
-   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+   <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)"></script>
    ========================================================================== */
 
 (function () {
   "use strict";
 
   // 1. Вставь свой Publishable (или anon public) ключ из Supabase -> Project Settings -> API Keys
-  const SUPABASE_URL = "https://gdzfykmpfeiuwsygouke.supabase.co";
+  const SUPABASE_URL = "[https://gdzfykmpfeiuwsygouke.supabase.co](https://gdzfykmpfeiuwsygouke.supabase.co)";
   const SUPABASE_KEY = "sb_publishable_hrRtM2cZkZ_kE3ktiQEaxQ_KbMLdaKi";
 
   // 2. Провайдеры входа OAuth (включаются в Supabase -> Authentication -> Sign In / Providers)
@@ -25,16 +25,172 @@
     SUPABASE_KEY.trim().length > 20 &&
     !SUPABASE_KEY.includes("ВСТАВЬ_СЮДА");
 
+  const SUPABASE_CDN_URLS = [
+    "[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)",
+    "[https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js](https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js)"
+  ];
+
   let sb = null;
-  if (isKeyConfigured && window.supabase && typeof window.supabase.createClient === "function") {
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY.trim(), {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
+  let sbInitError = null;
+  let ensurePromise = null;
+  let authListenerBound = false;
+  let sessionHydrated = false;
+  let loadAttempts = [];
+
+  function hasValidSupabaseGlobal() {
+    return Boolean(window.supabase && typeof window.supabase.createClient === "function");
+  }
+
+  function tryCreateClient() {
+    if (sb) return sb;
+    if (!isKeyConfigured || !hasValidSupabaseGlobal()) return null;
+    try {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY.trim(), {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
+      sbInitError = null;
+      return sb;
+    } catch (err) {
+      sbInitError = err;
+      sb = null;
+      console.error("NesteysAuth createClient error:", err);
+      return null;
+    }
+  }
+
+  function getClientInitErrorMessage() {
+    if (!isKeyConfigured) {
+      return "Сначала вставь публичный ключ Supabase в файл js/auth.js.";
+    }
+    if (sbInitError) {
+      return `Ошибка инициализации Supabase: ${sbInitError.message || sbInitError}`;
+    }
+    if (!window.supabase) {
+      const tried = loadAttempts.length ? ` (проверены: ${loadAttempts.join(", ")})` : "";
+      return `Не удалось загрузить библиотеку Supabase${tried}. Проверь интернет, VPN, блокировщик рекламы или кэш Safari.`;
+    }
+    if (typeof window.supabase.createClient !== "function") {
+      return `Библиотека Supabase загружена некорректно (createClient: ${typeof window.supabase.createClient}). Обнови страницу.`;
+    }
+    return "Клиент Supabase не инициализирован. Обнови страницу и попробуй снова.";
+  }
+
+  function loadExternalScript(url, timeoutMs = 7000) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const sc = document.createElement("script");
+      sc.src = url;
+      sc.async = true;
+
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (!ok && sc.parentNode) sc.parentNode.removeChild(sc);
+        resolve(ok);
+      };
+
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      sc.onload = () => finish(hasValidSupabaseGlobal());
+      sc.onerror = () => finish(false);
+      (document.head || document.documentElement).appendChild(sc);
     });
   }
+
+  function bindAuthStateChange() {
+    if (!sb || authListenerBound) return;
+    authListenerBound = true;
+    sb.auth.onAuthStateChange(async (event, session) => {
+      if (event === "PASSWORD_RECOVERY" && ui.recoveryModal) {
+        setStatusMsg(ui.recMsg, "");
+        ui.recoveryModal.hidden = false;
+      }
+      const prevId = state.user?.id || null;
+      state.session = session || null;
+      state.user = session?.user || null;
+      if (state.user && state.user.id !== prevId) {
+        await fetchOrInitProfile(state.user);
+        await loadFavorites();
+      } else if (!state.user) {
+        state.profile = null;
+        state.favorites = readLocalFavorites();
+      }
+      renderHeaderSlot();
+      notify();
+    });
+  }
+
+  async function hydrateSessionFromClient() {
+    if (!sb || sessionHydrated) return;
+    sessionHydrated = true;
+    try {
+      const { data } = await sb.auth.getSession();
+      state.session = data?.session || null;
+      state.user = state.session?.user || null;
+      if (state.user) {
+        await fetchOrInitProfile(state.user);
+        await loadFavorites();
+      } else {
+        state.favorites = readLocalFavorites();
+      }
+    } catch (err) {
+      console.error("NesteysAuth getSession error:", err);
+      state.favorites = readLocalFavorites();
+    }
+    bindAuthStateChange();
+  }
+
+  async function ensureSupabaseClient(skipHydrate = false) {
+    if (tryCreateClient()) {
+      state.ready = true;
+      if (!skipHydrate && !sessionHydrated) {
+        await hydrateSessionFromClient();
+        renderHeaderSlot();
+        notify();
+      }
+      return sb;
+    }
+    if (!isKeyConfigured) return null;
+    if (ensurePromise) return ensurePromise;
+
+    loadAttempts = [];
+    ensurePromise = (async () => {
+      // Если явный тег jsDelivr уже был в HTML, но window.supabase не появился — сначала пробуем unpkg
+      const hadExplicitJsdelivr = Boolean(
+        document.querySelector('script[src*="cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"]')
+      );
+      const candidates = hadExplicitJsdelivr
+        ? [SUPABASE_CDN_URLS[1], SUPABASE_CDN_URLS[0]]
+        : SUPABASE_CDN_URLS.slice();
+
+      for (const url of candidates) {
+        const tag = url.includes("unpkg.com") ? "unpkg" : "jsDelivr";
+        loadAttempts.push(tag);
+        const ok = await loadExternalScript(url, 7000);
+        if (ok && tryCreateClient()) {
+          state.ready = true;
+          if (!skipHydrate && !sessionHydrated) {
+            await hydrateSessionFromClient();
+            renderHeaderSlot();
+            notify();
+          }
+          return sb;
+        }
+      }
+      return null;
+    })().finally(() => {
+      ensurePromise = null;
+    });
+
+    return ensurePromise;
+  }
+
+  // Попытка синхронного создания (если CDN-скрипт уже успел загрузиться до js/auth.js)
+  tryCreateClient();
 
   const state = {
     ready: Boolean(sb),
@@ -347,7 +503,7 @@
 
   // ---- Заявки в поддержку (восстановление доступа) ----
   async function submitSupportRequest({ email, contact, details }) {
-    if (!sb) return { error: new Error("Сначала вставь публичный ключ Supabase в js/auth.js.") };
+    if (!sb) { await ensureSupabaseClient(false); if (!sb) return { error: new Error(getClientInitErrorMessage()) }; }
     const lastTs = Number(localStorage.getItem(SUPPORT_COOLDOWN_KEY) || "0");
     if (Date.now() - lastTs < 60000) {
       return { error: new Error("Заявка уже отправлялась меньше минуты назад. Подожди немного.") };
@@ -676,7 +832,11 @@
     document.querySelectorAll("[data-oauth-provider]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!sb) {
-          setStatusMsg(ui.authMsg, "Сначала вставь публичный ключ Supabase в файл js/auth.js.", "error");
+          setStatusMsg(ui.authMsg, "Подключаем библиотеку Supabase…");
+          await ensureSupabaseClient(false);
+        }
+        if (!sb) {
+          setStatusMsg(ui.authMsg, getClientInitErrorMessage(), "error");
           return;
         }
         setStatusMsg(ui.authMsg, "Перенаправление на страницу входа…");
@@ -691,7 +851,11 @@
     ui.authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!sb) {
-        setStatusMsg(ui.authMsg, "Сначала вставь публичный ключ Supabase в файл js/auth.js.", "error");
+        setStatusMsg(ui.authMsg, "Подключаем библиотеку Supabase…");
+        await ensureSupabaseClient(false);
+      }
+      if (!sb) {
+        setStatusMsg(ui.authMsg, getClientInitErrorMessage(), "error");
         return;
       }
       const email = ui.authEmail.value.trim();
@@ -999,49 +1163,31 @@
     injectModals();
 
     if (!sb) {
+      await ensureSupabaseClient(true);
+    }
+
+    if (!sb) {
+      state.ready = false;
       state.favorites = readLocalFavorites();
       state.initialized = true;
+      renderHeaderSlot();
       notify();
       return;
     }
 
-    const { data } = await sb.auth.getSession();
-    state.session = data?.session || null;
-    state.user = state.session?.user || null;
-    if (state.user) {
-      await fetchOrInitProfile(state.user);
-      await loadFavorites();
-    } else {
-      state.favorites = readLocalFavorites();
-    }
+    state.ready = true;
+    await hydrateSessionFromClient();
     state.initialized = true;
     renderHeaderSlot();
     notify();
-
-    sb.auth.onAuthStateChange(async (event, session) => {
-      if (event === "PASSWORD_RECOVERY" && ui.recoveryModal) {
-        setStatusMsg(ui.recMsg, "");
-        ui.recoveryModal.hidden = false;
-      }
-      const prevId = state.user?.id || null;
-      state.session = session || null;
-      state.user = session?.user || null;
-      if (state.user && state.user.id !== prevId) {
-        await fetchOrInitProfile(state.user);
-        await loadFavorites();
-      } else if (!state.user) {
-        state.profile = null;
-        state.favorites = readLocalFavorites();
-      }
-      renderHeaderSlot();
-      notify();
-    });
   }
 
   window.NesteysAuth = {
     isReady: () => state.ready,
     isInitialized: () => state.initialized,
     getClient: () => sb,
+    getClientError: () => (sb ? "" : getClientInitErrorMessage()),
+    ensureClient: () => ensureSupabaseClient(false),
     getSession: () => state.session,
     getUser: () => state.user,
     getProfile: () => state.profile,
