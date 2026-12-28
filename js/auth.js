@@ -1,7 +1,11 @@
 /* ==========================================================================
-   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.2
-   Подключается на всех страницах ПОСЛЕ:
+   Nesteys Build — Полноценная система аккаунтов на Supabase (js/auth.js) v2.3
+   Подключается на всех страницах (рекомендуется локально: js/supabase.js):
+   <script src="js/supabase.js"></script>
+   или после CDN:
    <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)"></script>
+   Приоритет загрузки: local (js/supabase.js) -> jsDelivr (15s) -> unpkg (15s)
+   с подробной диагностикой ошибок (onerror / timeout / loaded-no-global).
    ========================================================================== */
 
 (function () {
@@ -25,9 +29,32 @@
     SUPABASE_KEY.trim().length > 20 &&
     !SUPABASE_KEY.includes("ВСТАВЬ_СЮДА");
 
-  const SUPABASE_CDN_URLS = [
-    "[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)",
-    "[https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js](https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js)"
+  const CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || "";
+
+  function resolveLocalSupabaseUrl() {
+    try {
+      if (CURRENT_SCRIPT_SRC) {
+        return new URL("supabase.js", CURRENT_SCRIPT_SRC).href;
+      }
+    } catch (_) {}
+    return "js/supabase.js";
+  }
+
+  const LOCAL_SUPABASE_URL = resolveLocalSupabaseUrl();
+  const SUPABASE_SOURCES = [
+    { tag: "local", url: LOCAL_SUPABASE_URL, timeoutMs: 8000, isLocal: true },
+    {
+      tag: "jsDelivr",
+      url: "[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js)",
+      timeoutMs: 15000,
+      isLocal: false
+    },
+    {
+      tag: "unpkg",
+      url: "[https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js](https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js)",
+      timeoutMs: 15000,
+      isLocal: false
+    }
   ];
 
   let sb = null;
@@ -35,10 +62,30 @@
   let ensurePromise = null;
   let authListenerBound = false;
   let sessionHydrated = false;
+  let initialLoadPassDone = false;
   let loadAttempts = [];
 
+  function inspectSupabaseGlobal() {
+    if (typeof window.supabase === "undefined") {
+      return { ok: false, reason: "undefined", detail: "" };
+    }
+    if (!window.supabase || (typeof window.supabase !== "object" && typeof window.supabase !== "function")) {
+      return { ok: false, reason: "bad-global", detail: `тип: ${typeof window.supabase}` };
+    }
+    if (typeof window.supabase.createClient !== "function") {
+      let keys = "";
+      try { keys = Object.keys(window.supabase).slice(0, 5).join(", "); } catch (_) {}
+      return {
+        ok: false,
+        reason: "bad-global",
+        detail: `createClient: ${typeof window.supabase.createClient}${keys ? `, ключи: ${keys}` : ""}`
+      };
+    }
+    return { ok: true, reason: "ok", detail: "" };
+  }
+
   function hasValidSupabaseGlobal() {
-    return Boolean(window.supabase && typeof window.supabase.createClient === "function");
+    return inspectSupabaseGlobal().ok;
   }
 
   function tryCreateClient() {
@@ -62,6 +109,10 @@
     }
   }
 
+  function formatAttemptEntry(tag, reason, detail) {
+    return `${tag}: ${reason}${detail ? ` (${detail})` : ""}`;
+  }
+
   function getClientInitErrorMessage() {
     if (!isKeyConfigured) {
       return "Сначала вставь публичный ключ Supabase в файл js/auth.js.";
@@ -69,34 +120,139 @@
     if (sbInitError) {
       return `Ошибка инициализации Supabase: ${sbInitError.message || sbInitError}`;
     }
-    if (!window.supabase) {
-      const tried = loadAttempts.length ? ` (проверены: ${loadAttempts.join(", ")})` : "";
-      return `Не удалось загрузить библиотеку Supabase${tried}. Проверь интернет, VPN, блокировщик рекламы или кэш Safari.`;
+    const g = inspectSupabaseGlobal();
+    if (g.reason === "bad-global") {
+      const tried = loadAttempts.length ? ` Попытки: ${loadAttempts.join(" | ")}.` : "";
+      return `Библиотека Supabase загружена некорректно (${g.detail}).${tried}`;
     }
-    if (typeof window.supabase.createClient !== "function") {
-      return `Библиотека Supabase загружена некорректно (createClient: ${typeof window.supabase.createClient}). Обнови страницу.`;
+    if (!g.ok) {
+      const tried = loadAttempts.length ? ` Попытки: ${loadAttempts.join(" | ")}.` : "";
+      return `Не удалось загрузить библиотеку Supabase.${tried} Проверь js/supabase.js, сеть, расширения Safari или кэш.`;
     }
     return "Клиент Supabase не инициализирован. Обнови страницу и попробуй снова.";
   }
 
-  function loadExternalScript(url, timeoutMs = 7000) {
+  function hasExplicitScriptTag(source) {
+    const scripts = document.querySelectorAll("script[src]");
+    const targetBase = source.url.split("?")[0];
+    for (let i = 0; i < scripts.length; i++) {
+      const rawSrc = scripts[i].getAttribute("src") || "";
+      if (!rawSrc) continue;
+      if (source.isLocal && /(^|\/)supabase\.js(\?|$)/i.test(rawSrc) && !/^https?:\/\//i.test(rawSrc)) {
+        return true;
+      }
+      try {
+        const resolved = new URL(rawSrc, window.location.href).href.split("?")[0];
+        if (resolved === targetBase) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  async function probeLocalStatus(url) {
+    if (typeof window.fetch !== "function") return "";
+    let timer = null;
+    try {
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      if (ctrl) timer = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch(url, {
+        method: "HEAD",
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      return `HTTP ${res.status}`;
+    } catch (err) {
+      if (err && err.name === "AbortError") return "HEAD timeout";
+      return String(err?.message || "fetch error").slice(0, 60);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function loadExternalScript(source) {
     return new Promise((resolve) => {
       let settled = false;
+      let runtimeError = "";
       const sc = document.createElement("script");
-      sc.src = url;
+      sc.src = source.url;
       sc.async = true;
 
-      const finish = (ok) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (!ok && sc.parentNode) sc.parentNode.removeChild(sc);
-        resolve(ok);
+      const baseSrc = source.url.split("?")[0];
+      const onWinError = (ev) => {
+        if (runtimeError) return;
+        const fname = String(ev?.filename || "");
+        const msg = String(ev?.message || "").trim();
+        const isMatch =
+          !fname ||
+          fname.split("?")[0] === baseSrc ||
+          fname.toLowerCase().includes("supabase");
+        if (isMatch && msg) {
+          const loc = ev?.lineno ? `:${ev.lineno}` : "";
+          runtimeError = `${msg}${loc}`.slice(0, 140);
+        }
       };
 
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      sc.onload = () => finish(hasValidSupabaseGlobal());
-      sc.onerror = () => finish(false);
+      const cleanup = () => {
+        clearTimeout(timer);
+        window.removeEventListener("error", onWinError);
+      };
+
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (!result.ok && sc.parentNode) sc.parentNode.removeChild(sc);
+        resolve(result);
+      };
+
+      const timer = setTimeout(() => {
+        finish({
+          ok: false,
+          tag: source.tag,
+          reason: "timeout",
+          detail: `${Math.round(source.timeoutMs / 1000)}s`
+        });
+      }, source.timeoutMs);
+
+      window.addEventListener("error", onWinError);
+
+      sc.onload = () => {
+        const g = inspectSupabaseGlobal();
+        if (g.ok) {
+          finish({ ok: true, tag: source.tag, reason: "ok", detail: "" });
+          return;
+        }
+        if (g.reason === "bad-global") {
+          finish({
+            ok: false,
+            tag: source.tag,
+            reason: "loaded-bad-global",
+            detail: runtimeError || g.detail
+          });
+          return;
+        }
+        finish({
+          ok: false,
+          tag: source.tag,
+          reason: "loaded-no-global",
+          detail: runtimeError || "window.supabase не создан"
+        });
+      };
+
+      sc.onerror = async () => {
+        cleanup();
+        let detail = runtimeError;
+        if (source.isLocal && !detail) {
+          detail = await probeLocalStatus(source.url);
+        }
+        finish({
+          ok: false,
+          tag: source.tag,
+          reason: "onerror",
+          detail
+        });
+      };
+
       (document.head || document.documentElement).appendChild(sc);
     });
   }
@@ -157,21 +313,25 @@
     if (!isKeyConfigured) return null;
     if (ensurePromise) return ensurePromise;
 
+    const isRetry = initialLoadPassDone;
+    initialLoadPassDone = true;
     loadAttempts = [];
-    ensurePromise = (async () => {
-      // Если явный тег jsDelivr уже был в HTML, но window.supabase не появился — сначала пробуем unpkg
-      const hadExplicitJsdelivr = Boolean(
-        document.querySelector('script[src*="cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"]')
-      );
-      const candidates = hadExplicitJsdelivr
-        ? [SUPABASE_CDN_URLS[1], SUPABASE_CDN_URLS[0]]
-        : SUPABASE_CDN_URLS.slice();
 
-      for (const url of candidates) {
-        const tag = url.includes("unpkg.com") ? "unpkg" : "jsDelivr";
-        loadAttempts.push(tag);
-        const ok = await loadExternalScript(url, 7000);
-        if (ok && tryCreateClient()) {
+    ensurePromise = (async () => {
+      const candidates = [];
+      for (const source of SUPABASE_SOURCES) {
+        if (!isRetry && hasExplicitScriptTag(source)) {
+          loadAttempts.push(formatAttemptEntry(source.tag, "html-no-global", "тег уже в HTML"));
+          continue;
+        }
+        candidates.push(source);
+      }
+
+      const listToTry = candidates.length ? candidates : SUPABASE_SOURCES;
+      for (const source of listToTry) {
+        const res = await loadExternalScript(source);
+        loadAttempts.push(formatAttemptEntry(res.tag, res.reason, res.detail));
+        if (res.ok && tryCreateClient()) {
           state.ready = true;
           if (!skipHydrate && !sessionHydrated) {
             await hydrateSessionFromClient();
@@ -181,6 +341,8 @@
           return sb;
         }
       }
+
+      console.error("NesteysAuth supabase load attempts:", loadAttempts);
       return null;
     })().finally(() => {
       ensurePromise = null;
@@ -1187,6 +1349,7 @@
     isInitialized: () => state.initialized,
     getClient: () => sb,
     getClientError: () => (sb ? "" : getClientInitErrorMessage()),
+    getLoadAttempts: () => loadAttempts.slice(),
     ensureClient: () => ensureSupabaseClient(false),
     getSession: () => state.session,
     getUser: () => state.user,
