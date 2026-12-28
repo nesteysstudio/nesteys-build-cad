@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build CAD — Стартовое меню обзора чертежа (js/cad-intro.js) v1.1
+   Nesteys Build CAD — Стартовое меню обзора чертежа (js/cad-intro.js) v1.2
    Показывает при выборе чертежа:
    - В центре: галерею скриншотов объекта (стрелки, миниатюры, свайпы, зум)
    - Ниже: ключевые параметры (блоки, сложность, время, габариты, шаги, версия)
@@ -77,14 +77,14 @@
       out.push({ src: clean, caption: String(caption || "").trim() });
     };
 
+    if (entry?.preview) add(entry.preview, entry.title);
+
     if (Array.isArray(entry?.gallery)) {
       entry.gallery.forEach((it) => {
         if (typeof it === "string") add(it, entry.title);
         else if (it && typeof it === "object") add(it.src || it.image, it.caption || it.title || entry.title);
       });
     }
-
-    if (entry?.preview) add(entry.preview, entry.title);
 
     if (Array.isArray(bpJson?.gallery)) {
       bpJson.gallery.forEach((it) => {
@@ -624,22 +624,37 @@
       @media (max-width: 768px) {
         .cad-topbar .topbar-right {
           flex-wrap: nowrap !important;
+          justify-content: flex-start !important;
           overflow-x: auto;
           scrollbar-width: none;
           -webkit-overflow-scrolling: touch;
           gap: 6px !important;
           max-width: 100%;
         }
-        .cad-topbar .topbar-right::-webkit-scrollbar {
+        .cad-topbar .topbar-right::-webkit-scrollbar,
+        .cad-topbar .topbar-left::-webkit-scrollbar {
           display: none;
         }
-        .cad-topbar .topbar-right > * {
+        .cad-topbar .topbar-right > *,
+        .cad-topbar .topbar-left > * {
           flex-shrink: 0 !important;
         }
         .nb-reopen-intro-btn {
           padding: 0 9px !important;
           font-size: 11px !important;
           height: 32px !important;
+        }
+      }
+      @media (max-width: 560px) {
+        .cad-topbar .topbar-left,
+        .cad-topbar .topbar-right {
+          width: 100% !important;
+          margin-left: 0 !important;
+          flex-wrap: nowrap !important;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+          justify-content: flex-start !important;
         }
       }
       @media (max-width: 600px) {
@@ -781,7 +796,7 @@
     const thumbsHtml = multiSlides
       ? `<div class="nb-intro-thumbs">${state.slides.map((s, i) => `
           <button type="button" class="nb-intro-thumb ${i === 0 ? "is-active" : ""}" data-intro-thumb="${i}" aria-label="Скриншот ${i + 1}">
-            <img src="${esc(s.src)}" alt="${esc(s.caption || title)}" loading="lazy" />
+            <img src="${esc(s.src)}" alt="${esc(s.caption || title)}" loading="lazy" onerror="this.onerror=null;this.src='img/chertoga-cover.jpg';" />
           </button>`).join("")}</div>`
       : "";
 
@@ -837,7 +852,7 @@
 
           <section class="nb-intro-gallery" aria-label="Скриншоты постройки">
             <div class="nb-intro-stage" id="nbIntroStage">
-              <img src="${esc(state.slides[0].src)}" alt="${esc(title)}" class="nb-intro-stage__img" id="nbIntroMainImg" />
+              <img src="${esc(state.slides[0].src)}" alt="${esc(title)}" class="nb-intro-stage__img" id="nbIntroMainImg" onerror="this.onerror=null;this.src='img/chertoga-cover.jpg';" />
               ${multiSlides ? `
                 <button type="button" class="nb-intro-stage__arrow nb-intro-stage__arrow--prev" id="nbIntroPrev" aria-label="Предыдущий скриншот">‹</button>
                 <button type="button" class="nb-intro-stage__arrow nb-intro-stage__arrow--next" id="nbIntroNext" aria-label="Следующий скриншот">›</button>
@@ -974,27 +989,74 @@
     injectReopenButton();
   }
 
+  async function fetchBlueprintMediaOverride(bpId) {
+    const sb = window.NesteysAuth?.getClient?.();
+    if (!sb || !bpId) return null;
+    try {
+      const req = sb
+        .from("blueprint_media")
+        .select("blueprint_id, preview_url, gallery")
+        .eq("blueprint_id", bpId)
+        .maybeSingle();
+      const timeout = new Promise((resolve) => setTimeout(() => resolve({ data: null, error: true }), 4000));
+      const res = await Promise.race([req, timeout]);
+      if (!res || res.error || !res.data) return null;
+      return res.data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function applyMediaOverride(entry, ov) {
+    if (!ov) return entry;
+    const out = { ...entry };
+    const pv = safeUrl(ov.preview_url);
+    if (pv) out.preview = pv;
+    if (Array.isArray(ov.gallery)) {
+      const cleanGal = ov.gallery
+        .map((it) => {
+          if (typeof it === "string") return { src: safeUrl(it), caption: "" };
+          if (it && typeof it === "object") {
+            return {
+              src: safeUrl(it.src || it.image),
+              caption: String(it.caption || it.title || "").trim()
+            };
+          }
+          return null;
+        })
+        .filter((it) => it && it.src);
+      out.gallery = cleanGal;
+    }
+    return out;
+  }
+
   async function init() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("skipIntro") === "1" || params.get("start") === "1") return;
 
     const reqId = params.get("id");
     try {
-      const idxRes = await fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" });
+      const idxPromise = fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" });
+      const earlyOvPromise = reqId ? fetchBlueprintMediaOverride(reqId) : Promise.resolve(null);
+      const [idxRes, earlyOv] = await Promise.all([idxPromise, earlyOvPromise]);
       if (!idxRes.ok) return;
+
       const idxData = await idxRes.json();
       const list = Array.isArray(idxData?.blueprints) ? idxData.blueprints : [];
-      const entry = reqId ? list.find((bp) => bp.id === reqId) : list[0];
-      if (!entry) return;
+      const baseEntry = reqId ? list.find((bp) => bp.id === reqId) : list[0];
+      if (!baseEntry) return;
 
-      let bpJson = null;
-      if (entry.file) {
-        const cleanFile = safeUrl(entry.file);
-        if (cleanFile) {
-          const bpRes = await fetch(`${cleanFile}${cleanFile.includes("?") ? "&" : "?"}_=${Date.now()}`, { cache: "no-store" });
-          if (bpRes.ok) bpJson = await bpRes.json();
-        }
-      }
+      const ovPromise = reqId ? Promise.resolve(earlyOv) : fetchBlueprintMediaOverride(baseEntry.id);
+      const bpPromise = (async () => {
+        if (!baseEntry.file) return null;
+        const cleanFile = safeUrl(baseEntry.file);
+        if (!cleanFile) return null;
+        const bpRes = await fetch(`${cleanFile}${cleanFile.includes("?") ? "&" : "?"}_=${Date.now()}`, { cache: "no-store" });
+        return bpRes.ok ? bpRes.json() : null;
+      })();
+
+      const [ov, bpJson] = await Promise.all([ovPromise, bpPromise]);
+      const entry = applyMediaOverride(baseEntry, ov);
 
       injectStyles();
       buildOverlay(entry, bpJson);
