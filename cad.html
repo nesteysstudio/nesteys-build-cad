@@ -42,7 +42,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/style.css?v=15" />
-  <link rel="stylesheet" href="css/cad.css?v=15" />
+  <link rel="stylesheet" href="css/cad.css?v=16" />
   <link rel="stylesheet" href="css/auth.css?v=15" />
 </head>
 <body class="cad-page">
@@ -273,14 +273,23 @@
           <button type="button" class="bom-scope-btn" data-bom-scope="all">Весь дом</button>
         </div>
 
+        <div class="bom-mode" role="group" aria-label="Формат сметы">
+          <button type="button" class="bom-mode-btn is-active" data-bom-mode="blocks">Блоки</button>
+          <button type="button" class="bom-mode-btn" data-bom-mode="raw">Сырьё (выживание)</button>
+        </div>
+
         <div class="bom-summary-box">
           <div class="bom-summary-row">
-            <span>Поставить:</span>
+            <span id="bomTotalLabel">Поставить:</span>
             <strong id="bomTotal">0 шт.</strong>
           </div>
           <div class="bom-summary-row bom-summary-sub">
             <span>В стаках:</span>
             <span id="bomStacks">0 шт.</span>
+          </div>
+          <div class="bom-summary-row bom-summary-sub" id="bomSmeltSummaryRow" hidden>
+            <span>Переплавка (угля ≈):</span>
+            <strong id="bomSmeltCoal" style="color:var(--accent-yellow-text);">0 шт.</strong>
           </div>
           <div class="bom-summary-row bom-summary-sub" id="bomDigSummaryRow" hidden>
             <span>Выкопать:</span>
@@ -308,7 +317,7 @@
         <div class="bom-list" id="bomList"></div>
 
         <button type="button" class="tb-btn" id="copyBomBtn" style="width:100%;">Копировать смету</button>
-        <p class="panel-hint">Нажмите на материал, чтобы подсветить его на чертеже и в 3D.</p>
+        <p class="panel-hint" id="bomHint">Нажмите на материал, чтобы подсветить его на чертеже и в 3D.</p>
       </div>
 
       <!-- Вкладка 2: Выбор дизайна / материалов блоков -->
@@ -471,7 +480,7 @@
   <script src="js/importers/json.js?v=15"></script>
   <script src="js/furniture2d.js?v=15"></script>
   <script src="js/cad-3d.js?v=15"></script>
-  <script src="js/cad.js?v=15"></script>
+  <script src="js/cad.js?v=16"></script>
   <script src="js/cad-intro.js?v=22"></script>
 </body>
 </html>
