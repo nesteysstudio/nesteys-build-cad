@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Nesteys Build — Админ-панель (js/admin.js) v1.0
+   Nesteys Build — Админ-панель (js/admin.js) v1.1
    Работает на admin.html поверх Supabase RLS (is_admin(), site_news,
-   site_settings, get_admin_stats(), Storage bucket news-media).
+   site_settings, blueprint_media, get_admin_stats(), buckets news-media & blueprint-media).
    ========================================================================== */
 
 (function () {
@@ -16,7 +16,15 @@
     loaded: false,
     news: [],
     newsFilter: "all",
-    editingId: ""
+    editingId: "",
+    blueprints: [],
+    mediaOverrides: {},
+    selectedBpId: "",
+    mediaDraftPreview: "",
+    mediaDraftGallery: [],
+    mediaDirty: false,
+    mediaUploading: false,
+    mediaTableError: ""
   };
 
   function escapeHtml(str) {
@@ -30,6 +38,35 @@
     if (!raw) return "";
     if (/^(https?:\/\/|\/|#|img\/|[a-z0-9._-]+\.html)/i.test(raw)) return raw;
     return "";
+  }
+
+  function safeMediaUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^(https?:\/\/|\/|img\/)/i.test(raw)) return raw;
+    return "";
+  }
+
+  function fallbackBpPreview(bp) {
+    if (bp?.preview && safeMediaUrl(bp.preview)) return safeMediaUrl(bp.preview);
+    if (String(bp?.id || "").includes("1-464")) return "img/series-1-464.jpg";
+    return "img/chertoga-cover.jpg";
+  }
+
+  function normalizeGalleryItems(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((it) => {
+        if (typeof it === "string") return { src: it.trim(), caption: "" };
+        if (it && typeof it === "object") {
+          return {
+            src: String(it.src || it.image || "").trim(),
+            caption: String(it.caption || it.title || "").trim()
+          };
+        }
+        return null;
+      })
+      .filter((it) => it && it.src);
   }
 
   function formatInline(text) {
@@ -117,6 +154,7 @@
     if (els.admPaneDashboard) els.admPaneDashboard.hidden = tab !== "dashboard";
     if (els.admPaneNews) els.admPaneNews.hidden = tab !== "news";
     if (els.admPaneSettings) els.admPaneSettings.hidden = tab !== "settings";
+    if (els.admPaneMedia) els.admPaneMedia.hidden = tab !== "media";
   }
 
   // ---- Дашборд ----
@@ -453,6 +491,394 @@
     }
   }
 
+  // ---- Превью и галереи чертежей (Supabase blueprint_media + bucket blueprint-media) ----
+  const MEDIA_BUCKET = "blueprint-media";
+  const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+  const MEDIA_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+  function setMediaDirty(flag) {
+    state.mediaDirty = Boolean(flag);
+    if (els.mediaDirtyPill) els.mediaDirtyPill.hidden = !state.mediaDirty;
+  }
+
+  function getSelectedBp() {
+    return state.blueprints.find((b) => b.id === state.selectedBpId) || null;
+  }
+
+  function getEffectivePreviewForList(bp) {
+    const ov = state.mediaOverrides[bp.id];
+    const ovPrev = safeMediaUrl(ov?.preview_url || "");
+    if (ovPrev) return ovPrev;
+    const ovGal = normalizeGalleryItems(ov?.gallery);
+    if (ovGal.length && safeMediaUrl(ovGal[0].src) && !bp.preview) return safeMediaUrl(ovGal[0].src);
+    return fallbackBpPreview(bp);
+  }
+
+  function updateMediaPreviewBox() {
+    if (!els.mediaPreviewBox) return;
+    els.mediaPreviewBox.innerHTML = "";
+    const clean = safeMediaUrl(state.mediaDraftPreview);
+    if (!clean) {
+      const span = document.createElement("span");
+      span.className = "adm-media-preview-empty";
+      span.textContent = "Обложка не задана — на сайте покажется заглушка (или путь из JSON)";
+      els.mediaPreviewBox.appendChild(span);
+      return;
+    }
+    const img = document.createElement("img");
+    img.src = clean;
+    img.alt = "Превью чертежа";
+    img.addEventListener("error", () => {
+      if (!els.mediaPreviewBox) return;
+      els.mediaPreviewBox.innerHTML = "";
+      const span = document.createElement("span");
+      span.className = "adm-media-preview-empty";
+      span.textContent = "Не удалось загрузить изображение по этому адресу";
+      els.mediaPreviewBox.appendChild(span);
+    }, { once: true });
+    els.mediaPreviewBox.appendChild(img);
+  }
+
+  function renderMediaList() {
+    if (!els.mediaBpList) return;
+    if (!state.blueprints.length) {
+      els.mediaBpList.innerHTML = `<p class="adm-hint">В <code>data/index.json</code> пока нет чертежей.</p>`;
+      return;
+    }
+
+    els.mediaBpList.innerHTML = state.blueprints.map((bp) => {
+      const ov = state.mediaOverrides[bp.id];
+      const hasOverride = Boolean(ov);
+      const galCount = hasOverride
+        ? normalizeGalleryItems(ov.gallery).length
+        : normalizeGalleryItems(bp.gallery).length;
+      const thumb = getEffectivePreviewForList(bp);
+      const isSel = bp.id === state.selectedBpId;
+      return `
+        <button type="button" class="adm-bp-item ${isSel ? "is-selected" : ""}" data-media-select="${escapeHtml(bp.id)}">
+          <img src="${escapeHtml(thumb)}" alt="${escapeHtml(bp.title)}" class="adm-bp-item__thumb" loading="lazy" onerror="this.onerror=null;this.src='img/chertoga-cover.jpg';" />
+          <div class="adm-bp-item__info">
+            <span class="adm-bp-item__title">${escapeHtml(bp.title)}</span>
+            <span class="adm-bp-item__id">${escapeHtml(bp.id)}</span>
+            <div class="adm-bp-item__meta">
+              <span class="adm-pill ${hasOverride ? "adm-pill--pub" : ""}">${hasOverride ? "Supabase" : "JSON"}</span>
+              <span class="adm-pill">Фото: ${galCount}</span>
+            </div>
+          </div>
+        </button>
+      `;
+    }).join("");
+  }
+
+  function renderMediaGallery() {
+    if (els.mediaGalleryCount) els.mediaGalleryCount.textContent = String(state.mediaDraftGallery.length);
+    if (!els.mediaGalleryList) return;
+
+    if (!state.mediaDraftGallery.length) {
+      els.mediaGalleryList.innerHTML = `<p class="adm-hint">Скриншотов пока нет — в окне обзора покажется обложка.</p>`;
+      return;
+    }
+
+    const total = state.mediaDraftGallery.length;
+    els.mediaGalleryList.innerHTML = state.mediaDraftGallery.map((item, idx) => {
+      const cleanSrc = safeMediaUrl(item.src);
+      const thumbSrc = cleanSrc || "img/chertoga-cover.jpg";
+      return `
+        <div class="adm-gallery-item" data-gal-row="${idx}">
+          <img src="${escapeHtml(thumbSrc)}" alt="Слайд ${idx + 1}" class="adm-gallery-item__thumb" loading="lazy" onerror="this.onerror=null;this.src='img/chertoga-cover.jpg';" />
+          <div class="adm-gallery-item__fields">
+            <div class="adm-gallery-item__head">
+              <span class="adm-pill">Слайд ${idx + 1}</span>
+              <div class="adm-gallery-item__btns">
+                <button type="button" class="adm-mini-btn" data-gal-act="up" data-gal-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Выше">↑</button>
+                <button type="button" class="adm-mini-btn" data-gal-act="down" data-gal-idx="${idx}" ${idx === total - 1 ? "disabled" : ""} title="Ниже">↓</button>
+                <button type="button" class="adm-mini-btn" data-gal-act="cover" data-gal-idx="${idx}" title="Использовать как обложку карточки">Обложка</button>
+                <button type="button" class="adm-mini-btn adm-mini-btn--danger" data-gal-act="del" data-gal-idx="${idx}">Удалить</button>
+              </div>
+            </div>
+            <input type="text" class="adm-input" data-gal-field="src" data-gal-idx="${idx}" value="${escapeHtml(item.src)}" maxlength="600" placeholder="img/... или https://..." />
+            <input type="text" class="adm-input" data-gal-field="caption" data-gal-idx="${idx}" value="${escapeHtml(item.caption)}" maxlength="220" placeholder="Подпись к скриншоту (необязательно)" />
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderMediaEditor() {
+    const bp = getSelectedBp();
+    if (!bp) {
+      if (els.mediaEditorEmpty) els.mediaEditorEmpty.hidden = false;
+      if (els.mediaEditorBody) els.mediaEditorBody.hidden = true;
+      if (els.mediaEditorTitle) els.mediaEditorTitle.textContent = "Выбери чертёж";
+      if (els.mediaEditorMeta) els.mediaEditorMeta.textContent = "";
+      if (els.mediaOpenPreviewLink) els.mediaOpenPreviewLink.hidden = true;
+      setMediaDirty(false);
+      return;
+    }
+
+    const ov = state.mediaOverrides[bp.id];
+    if (els.mediaEditorEmpty) els.mediaEditorEmpty.hidden = true;
+    if (els.mediaEditorBody) els.mediaEditorBody.hidden = false;
+    if (els.mediaEditorTitle) els.mediaEditorTitle.textContent = bp.title;
+    if (els.mediaEditorMeta) {
+      els.mediaEditorMeta.textContent = `id: ${bp.id} · источник: ${ov ? "Supabase (переопределено)" : "data/index.json"}`;
+    }
+    if (els.mediaOpenPreviewLink) {
+      els.mediaOpenPreviewLink.href = `cad.html?id=${encodeURIComponent(bp.id)}`;
+      els.mediaOpenPreviewLink.hidden = false;
+    }
+    if (els.mediaPreviewUrl) els.mediaPreviewUrl.value = state.mediaDraftPreview;
+    if (els.mediaResetBtn) els.mediaResetBtn.hidden = !ov;
+    if (els.mediaUpdatedHint) {
+      els.mediaUpdatedHint.textContent = ov?.updated_at
+        ? `Последнее сохранение в Supabase: ${new Date(ov.updated_at).toLocaleString("ru-RU")}.`
+        : "Сейчас показываются данные из файла data/index.json.";
+    }
+    updateMediaPreviewBox();
+    renderMediaGallery();
+  }
+
+  function selectBlueprint(bpId, forceDiscard = false) {
+    if (!forceDiscard && state.mediaDirty && bpId !== state.selectedBpId) {
+      if (!window.confirm("Есть несохранённые изменения в превью/галерее. Переключиться без сохранения?")) return;
+    }
+    const bp = state.blueprints.find((b) => b.id === bpId);
+    if (!bp) return;
+
+    state.selectedBpId = bp.id;
+    const ov = state.mediaOverrides[bp.id];
+    if (ov) {
+      state.mediaDraftPreview = String(ov.preview_url || "").trim();
+      state.mediaDraftGallery = normalizeGalleryItems(ov.gallery);
+    } else {
+      state.mediaDraftPreview = String(bp.preview || "").trim();
+      state.mediaDraftGallery = normalizeGalleryItems(bp.gallery);
+    }
+    setMediaDirty(false);
+    renderMediaList();
+    renderMediaEditor();
+  }
+
+  async function loadBlueprintMedia(keepSelection = true) {
+    const sb = auth()?.getClient?.();
+    state.mediaTableError = "";
+
+    try {
+      const idxPromise = fetch(`data/index.json?_=${Date.now()}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+      const dbPromise = sb
+        ? sb.from("blueprint_media").select("*")
+        : Promise.resolve({ data: [], error: null });
+
+      const [idxData, dbRes] = await Promise.all([idxPromise, dbPromise]);
+
+      state.blueprints = Array.isArray(idxData?.blueprints) ? idxData.blueprints : [];
+      state.mediaOverrides = {};
+
+      if (dbRes?.error) {
+        state.mediaTableError = `Таблица blueprint_media пока недоступна (${dbRes.error.message}). Выполни SQL-скрипт supabase_blueprint_media.sql в Supabase → SQL Editor.`;
+      } else {
+        (dbRes?.data || []).forEach((row) => {
+          if (row && row.blueprint_id) state.mediaOverrides[row.blueprint_id] = row;
+        });
+      }
+
+      if (els.mediaTableWarn) {
+        if (state.mediaTableError) {
+          els.mediaTableWarn.textContent = state.mediaTableError;
+          els.mediaTableWarn.hidden = false;
+        } else {
+          els.mediaTableWarn.hidden = true;
+        }
+      }
+
+      const targetId = (keepSelection && state.blueprints.some((b) => b.id === state.selectedBpId))
+        ? state.selectedBpId
+        : (state.blueprints[0]?.id || "");
+
+      if (targetId) {
+        selectBlueprint(targetId, true);
+      } else {
+        state.selectedBpId = "";
+        renderMediaList();
+        renderMediaEditor();
+      }
+    } catch (err) {
+      if (els.mediaBpList) {
+        els.mediaBpList.innerHTML = `<p class="adm-hint" style="color:#fca5a5;">Ошибка загрузки списка чертежей: ${escapeHtml(err?.message || err)}</p>`;
+      }
+    }
+  }
+
+  function validateMediaFile(file) {
+    if (!file) return "Файл не выбран.";
+    if (!MEDIA_ALLOWED_TYPES.includes(file.type)) {
+      return `Формат «${file.name}» не поддерживается. Выбери JPG, PNG или WebP.`;
+    }
+    if (file.size > MEDIA_MAX_BYTES) {
+      return `Файл «${file.name}» больше 5 МБ. Сожми картинку перед загрузкой.`;
+    }
+    return "";
+  }
+
+  async function uploadBlueprintFiles(fileList, mode) {
+    const sb = auth()?.getClient?.();
+    const bp = getSelectedBp();
+    if (!sb || !bp || state.mediaUploading) return;
+
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+
+    const safeBpId = String(bp.id || "bp").replace(/[^a-z0-9_-]/gi, "-").toLowerCase();
+    const folder = mode === "preview" ? "previews" : "gallery";
+
+    state.mediaUploading = true;
+    const uploadedUrls = [];
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const validationErr = validateMediaFile(file);
+        if (validationErr) {
+          showToast(validationErr);
+          continue;
+        }
+
+        const extMap = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+        const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const ext = extMap[file.type] || rawExt || "jpg";
+        const path = `${folder}/${safeBpId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+        showToast(
+          files.length > 1
+            ? `Загружаем фото ${i + 1} из ${files.length}…`
+            : "Загружаем фото в Supabase Storage…",
+          0
+        );
+
+        const { error } = await sb.storage.from(MEDIA_BUCKET).upload(path, file, {
+          cacheControl: "31536000",
+          upsert: false,
+          contentType: file.type
+        });
+
+        if (error) {
+          showToast("Ошибка загрузки фото: " + error.message);
+          continue;
+        }
+
+        const { data } = sb.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+        if (data?.publicUrl) {
+          uploadedUrls.push(data.publicUrl);
+        }
+      }
+
+      if (!uploadedUrls.length) return;
+
+      if (mode === "preview") {
+        state.mediaDraftPreview = uploadedUrls[0];
+        if (els.mediaPreviewUrl) els.mediaPreviewUrl.value = state.mediaDraftPreview;
+        updateMediaPreviewBox();
+        setMediaDirty(true);
+        showToast("Обложка загружена! Нажми «Сохранить превью и галерею», чтобы применить на сайте.");
+      } else {
+        uploadedUrls.forEach((url) => {
+          state.mediaDraftGallery.push({ src: url, caption: "" });
+        });
+        renderMediaGallery();
+        setMediaDirty(true);
+        showToast(`Добавлено фото в галерею: ${uploadedUrls.length}. Не забудь нажать «Сохранить превью и галерею».`);
+      }
+    } finally {
+      state.mediaUploading = false;
+    }
+  }
+
+  async function saveBlueprintMedia() {
+    const sb = auth()?.getClient?.();
+    const user = auth()?.getUser?.();
+    const bp = getSelectedBp();
+    if (!sb || !user || !bp) return;
+
+    const previewUrl = String(state.mediaDraftPreview || "").trim();
+    if (previewUrl && !safeMediaUrl(previewUrl)) {
+      showToast("Некорректный адрес обложки. Используй путь img/... или ссылку https://...");
+      return;
+    }
+
+    const cleanGallery = [];
+    for (let i = 0; i < state.mediaDraftGallery.length; i++) {
+      const it = state.mediaDraftGallery[i];
+      const src = String(it?.src || "").trim();
+      if (!src) continue;
+      if (!safeMediaUrl(src)) {
+        showToast(`Некорректная ссылка в слайде ${i + 1}. Используй img/... или https://...`);
+        return;
+      }
+      cleanGallery.push({
+        src,
+        caption: String(it?.caption || "").trim()
+      });
+    }
+
+    const payload = {
+      blueprint_id: bp.id,
+      preview_url: previewUrl,
+      gallery: cleanGallery,
+      updated_at: new Date().toISOString(),
+      updated_by: user.id
+    };
+
+    if (els.mediaSaveBtn) els.mediaSaveBtn.disabled = true;
+    try {
+      const { data, error } = await sb
+        .from("blueprint_media")
+        .upsert(payload, { onConflict: "blueprint_id" })
+        .select("*")
+        .single();
+
+      if (error) {
+        showToast("Ошибка сохранения: " + error.message);
+        return;
+      }
+
+      state.mediaOverrides[bp.id] = data || payload;
+      state.mediaDraftPreview = previewUrl;
+      state.mediaDraftGallery = cleanGallery;
+      state.mediaTableError = "";
+      if (els.mediaTableWarn) els.mediaTableWarn.hidden = true;
+      setMediaDirty(false);
+      renderMediaList();
+      renderMediaEditor();
+      showToast("Превью и галерея сохранены! Обнови каталог или окно обзора, чтобы увидеть изменения.");
+    } finally {
+      if (els.mediaSaveBtn) els.mediaSaveBtn.disabled = false;
+    }
+  }
+
+  async function resetBlueprintMedia() {
+    const sb = auth()?.getClient?.();
+    const bp = getSelectedBp();
+    if (!sb || !bp || !state.mediaOverrides[bp.id]) return;
+    if (!window.confirm(`Удалить переопределения из Supabase для «${bp.title}» и вернуть данные из data/index.json?`)) return;
+
+    if (els.mediaResetBtn) els.mediaResetBtn.disabled = true;
+    try {
+      const { error } = await sb.from("blueprint_media").delete().eq("blueprint_id", bp.id);
+      if (error) {
+        showToast("Ошибка сброса: " + error.message);
+        return;
+      }
+      delete state.mediaOverrides[bp.id];
+      selectBlueprint(bp.id, true);
+      showToast("Возвращены обложка и галерея из data/index.json.");
+    } finally {
+      if (els.mediaResetBtn) els.mediaResetBtn.disabled = false;
+    }
+  }
+
   // ---- Проверка прав и инициализация ----
   async function checkAccess() {
     const ae = auth();
@@ -498,7 +924,7 @@
     if (!state.loaded) {
       state.loaded = true;
       resetNewsForm();
-      await Promise.all([loadStats(), loadNews(), loadSettings()]);
+      await Promise.all([loadStats(), loadNews(), loadSettings(), loadBlueprintMedia()]);
     }
   }
 
@@ -619,6 +1045,120 @@
         "Баннер на главной сохранён!"
       );
     });
+    // ---- События вкладки 4: Превью и галереи чертежей ----
+    els.mediaReloadBtn?.addEventListener("click", async () => {
+      if (state.mediaDirty && !window.confirm("Есть несохранённые изменения. Перезагрузить список без сохранения?")) return;
+      await loadBlueprintMedia(true);
+      showToast("Список чертежей и медиа обновлён.");
+    });
+
+    els.mediaBpList?.addEventListener("click", (e) => {
+      const item = e.target.closest("[data-media-select]");
+      if (!item) return;
+      selectBlueprint(item.dataset.mediaSelect, false);
+    });
+
+    els.mediaPreviewUrl?.addEventListener("input", (e) => {
+      state.mediaDraftPreview = e.target.value;
+      updateMediaPreviewBox();
+      setMediaDirty(true);
+    });
+
+    els.mediaPreviewFile?.addEventListener("change", (e) => {
+      const files = e.target.files;
+      e.target.value = "";
+      if (files?.length) uploadBlueprintFiles([files[0]], "preview");
+    });
+
+    els.mediaClearPreviewBtn?.addEventListener("click", () => {
+      state.mediaDraftPreview = "";
+      if (els.mediaPreviewUrl) els.mediaPreviewUrl.value = "";
+      updateMediaPreviewBox();
+      setMediaDirty(true);
+    });
+
+    els.mediaPushPreviewToGalleryBtn?.addEventListener("click", () => {
+      const pv = String(state.mediaDraftPreview || "").trim();
+      if (!pv || !safeMediaUrl(pv)) {
+        showToast("Сначала укажи или загрузи корректную обложку.");
+        return;
+      }
+      if (state.mediaDraftGallery.some((g) => g.src === pv)) {
+        showToast("Эта картинка уже есть в галерее.");
+        return;
+      }
+      const bp = getSelectedBp();
+      state.mediaDraftGallery.unshift({ src: pv, caption: bp?.title || "" });
+      renderMediaGallery();
+      setMediaDirty(true);
+      showToast("Обложка добавлена первым слайдом в галерею.");
+    });
+
+    els.mediaGalleryFile?.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (files.length) uploadBlueprintFiles(files, "gallery");
+    });
+
+    els.mediaAddGalleryUrlBtn?.addEventListener("click", () => {
+      state.mediaDraftGallery.push({ src: "", caption: "" });
+      renderMediaGallery();
+      setMediaDirty(true);
+      const inputs = els.mediaGalleryList?.querySelectorAll('[data-gal-field="src"]');
+      if (inputs?.length) inputs[inputs.length - 1].focus();
+    });
+
+    els.mediaGalleryList?.addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-gal-field]");
+      if (!inp) return;
+      const idx = Number(inp.dataset.galIdx);
+      const field = inp.dataset.galField;
+      if (!state.mediaDraftGallery[idx]) return;
+      state.mediaDraftGallery[idx][field] = inp.value;
+      if (field === "src") {
+        const row = inp.closest("[data-gal-row]");
+        const img = row?.querySelector(".adm-gallery-item__thumb");
+        if (img) img.src = safeMediaUrl(inp.value) || "img/chertoga-cover.jpg";
+      }
+      setMediaDirty(true);
+    });
+
+    els.mediaGalleryList?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-gal-act]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.galIdx);
+      const act = btn.dataset.galAct;
+      const arr = state.mediaDraftGallery;
+      if (!arr[idx]) return;
+
+      if (act === "up" && idx > 0) {
+        [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+        renderMediaGallery();
+        setMediaDirty(true);
+      } else if (act === "down" && idx < arr.length - 1) {
+        [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]];
+        renderMediaGallery();
+        setMediaDirty(true);
+      } else if (act === "cover") {
+        const src = String(arr[idx].src || "").trim();
+        if (!src || !safeMediaUrl(src)) {
+          showToast("Сначала укажи корректный адрес картинки.");
+          return;
+        }
+        state.mediaDraftPreview = src;
+        if (els.mediaPreviewUrl) els.mediaPreviewUrl.value = src;
+        updateMediaPreviewBox();
+        setMediaDirty(true);
+        showToast("Скриншот назначен обложкой. Не забудь сохранить!");
+      } else if (act === "del") {
+        arr.splice(idx, 1);
+        renderMediaGallery();
+        setMediaDirty(true);
+      }
+    });
+
+    els.mediaSaveBtn?.addEventListener("click", saveBlueprintMedia);
+    els.mediaResetBtn?.addEventListener("click", resetBlueprintMedia);
   }
 
   function init() {
@@ -637,6 +1177,11 @@
       "bannerForm", "banEnabled", "banBadge", "banTitle", "banText",
       "banPrimaryText", "banPrimaryHref", "banSecondaryText", "banSecondaryHref",
       "banYtText", "banYtHref", "saveBannerBtn",
+      "admPaneMedia", "mediaReloadBtn", "mediaTableWarn", "mediaBpList",
+      "mediaEditorCard", "mediaEditorTitle", "mediaEditorMeta", "mediaDirtyPill", "mediaOpenPreviewLink",
+      "mediaEditorEmpty", "mediaEditorBody", "mediaPreviewBox", "mediaPreviewUrl", "mediaPreviewFile",
+      "mediaClearPreviewBtn", "mediaPushPreviewToGalleryBtn", "mediaGalleryCount", "mediaGalleryFile",
+      "mediaAddGalleryUrlBtn", "mediaGalleryList", "mediaSaveBtn", "mediaResetBtn", "mediaUpdatedHint",
       "adminToast"
     ].forEach((id) => { els[id] = document.getElementById(id); });
 
