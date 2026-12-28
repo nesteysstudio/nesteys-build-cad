@@ -113,7 +113,7 @@
     showAxes: true, showGrid: true, showMajorGrid: true, showRulers: true,
     showShaftLabels: true, showFurniture: true,
     onionEnabled: true, onionOpacity: 0.3, onionRef: "auto",
-    bomScope: "step", highlightKey: null,
+    bomScope: "step", bomMode: "blocks", highlightKey: null,
     progress: { completedSteps: {}, checklist: {} }, materialChoices: {},
     rulerMode: false, rulerStart: null, rulerEnd: null, rulerLocked: false,
     hoverCell: null, camera: { x: 60, y: 60, cellPx: 24 },
@@ -1385,6 +1385,451 @@
     return { items, total, digTotal };
   }
 
+  // ---- Пересчёт сметы в исходное сырьё для выживания ----
+  const RAW_WOOD_TYPES = {
+    oak:      { log: "minecraft:oak_log",      logName: "Дубовое бревно" },
+    spruce:   { log: "minecraft:spruce_log",   logName: "Еловое бревно" },
+    birch:    { log: "minecraft:birch_log",    logName: "Берёзовое бревно" },
+    jungle:   { log: "minecraft:jungle_log",   logName: "Бревно тропич. дерева" },
+    acacia:   { log: "minecraft:acacia_log",   logName: "Бревно акации" },
+    dark_oak: { log: "minecraft:dark_oak_log", logName: "Бревно тёмного дуба" },
+    mangrove: { log: "minecraft:mangrove_log", logName: "Мангровое бревно" },
+    cherry:   { log: "minecraft:cherry_log",   logName: "Вишнёвое бревно" },
+    pale_oak: { log: "minecraft:pale_oak_log", logName: "Бревно бледного дуба" },
+    crimson:  { log: "minecraft:crimson_stem", logName: "Багровый стебель" },
+    warped:   { log: "minecraft:warped_stem",  logName: "Искажённый стебель" },
+    bamboo:   { log: "minecraft:bamboo_block", logName: "Блок бамбука (9 бамбука)" }
+  };
+
+  const RAW_DYE_NAMES = {
+    white: "Белый краситель", light_gray: "Светло-серый краситель", gray: "Серый краситель",
+    black: "Чёрный краситель", brown: "Коричневый краситель", red: "Красный краситель",
+    orange: "Оранжевый краситель", yellow: "Жёлтый краситель", lime: "Лаймовый краситель",
+    green: "Зелёный краситель", cyan: "Бирюзовый краситель", light_blue: "Голубой краситель",
+    blue: "Синий краситель", purple: "Фиолетовый краситель", magenta: "Пурпурный краситель",
+    pink: "Розовый краситель"
+  };
+
+  const RAW_ITEM_META = {
+    "minecraft:cobblestone":         { name: "Булыжник",              swatch: "minecraft:cobblestone" },
+    "minecraft:cobbled_deepslate":   { name: "Колотый глубин. сланец", swatch: "minecraft:cobbled_deepslate" },
+    "minecraft:sand":                { name: "Песок",                 swatch: "minecraft:sand" },
+    "minecraft:red_sand":            { name: "Красный песок",         swatch: "minecraft:red_sand" },
+    "minecraft:gravel":              { name: "Гравий",                swatch: "minecraft:gravel" },
+    "minecraft:clay_ball":           { name: "Глина (комки)",         swatch: "minecraft:clay" },
+    "minecraft:quartz":              { name: "Незер-кварц",           swatch: "minecraft:quartz_block" },
+    "minecraft:netherrack":          { name: "Незерак",               swatch: "minecraft:netherrack" },
+    "minecraft:nether_wart":         { name: "Незерский нарост",      swatch: "minecraft:nether_wart_block" },
+    "minecraft:blackstone":          { name: "Чернит",                swatch: "minecraft:blackstone" },
+    "minecraft:andesite":            { name: "Андезит",               swatch: "minecraft:andesite" },
+    "minecraft:diorite":             { name: "Диорит",                swatch: "minecraft:diorite" },
+    "minecraft:granite":             { name: "Гранит",                swatch: "minecraft:granite" },
+    "minecraft:tuff":                { name: "Туф",                   swatch: "minecraft:tuff" },
+    "minecraft:calcite":             { name: "Кальцит",               swatch: "minecraft:calcite" },
+    "minecraft:basalt":              { name: "Базальт",               swatch: "minecraft:basalt" },
+    "minecraft:iron_ingot":          { name: "Железный слиток",       swatch: "minecraft:iron_block" },
+    "minecraft:gold_ingot":          { name: "Золотой слиток",        swatch: "minecraft:gold_block" },
+    "minecraft:copper_ingot":        { name: "Медный слиток",         swatch: "minecraft:copper_block" },
+    "minecraft:honeycomb":           { name: "Пчелиные соты",         swatch: "minecraft:honeycomb_block" },
+    "minecraft:stick":               { name: "Палки (или доски)",     swatch: "minecraft:oak_planks" },
+    "minecraft:ice":                 { name: "Лёд",                   swatch: "minecraft:ice" },
+    "minecraft:prismarine_shard":    { name: "Осколок призмарина",    swatch: "minecraft:prismarine" },
+    "minecraft:prismarine_crystals": { name: "Кристалл призмарина",   swatch: "minecraft:sea_lantern" },
+    "minecraft:glowstone_dust":      { name: "Светокаменная пыль",    swatch: "minecraft:glowstone" },
+    "minecraft:book":                { name: "Книга",                 swatch: "minecraft:bookshelf" },
+    "minecraft:torch":               { name: "Факел",                 swatch: "minecraft:lantern" }
+  };
+
+  function computeRawMaterials(bomItems) {
+    const rawMap = new Map();
+    const planksAcc = new Map();     // woodType -> { qty, sources: Set }
+    const concreteAcc = new Map();   // color -> { qty, sources: Set }
+    const glassAcc = new Map();      // color or "__clear__" -> { qty, sources: Set }
+    const woolAcc = new Map();       // color -> { qty, sources: Set }
+    let totalSmelts = 0;
+
+    function addRaw(id, qty, srcName, customName, swatchBlock) {
+      if (!qty || qty <= 0) return;
+      const meta = RAW_ITEM_META[id];
+      const existing = rawMap.get(id);
+      if (existing) {
+        existing.qty += qty;
+        if (srcName) existing.sources.add(srcName);
+        return;
+      }
+      let name = customName || meta?.name || BLOCK_NAMES_RU[id];
+      let swatch = swatchBlock || meta?.swatch || id;
+      const dyeMatch = id.match(/^minecraft:(.+)_dye$/);
+      if (dyeMatch) {
+        name = RAW_DYE_NAMES[dyeMatch[1]] || name || id.replace(/^minecraft:/, "").replace(/_/g, " ");
+        swatch = `minecraft:${dyeMatch[1]}_wool`;
+      }
+      if (!name) name = id.replace(/^minecraft:/, "").replace(/_/g, " ");
+      rawMap.set(id, {
+        id,
+        name,
+        swatch,
+        qty,
+        sources: new Set(srcName ? [srcName] : [])
+      });
+    }
+
+    function addAcc(acc, key, qty, srcName) {
+      if (!qty || qty <= 0) return;
+      let rec = acc.get(key);
+      if (!rec) { rec = { qty: 0, sources: new Set() }; acc.set(key, rec); }
+      rec.qty += qty;
+      if (srcName) rec.sources.add(srcName);
+    }
+
+    function parseWoodItem(shortId) {
+      const prefixes = Object.keys(RAW_WOOD_TYPES).sort((a, b) => b.length - a.length);
+      for (const w of prefixes) {
+        if (shortId === `${w}_planks`) return { wood: w, kind: "planks" };
+        if (shortId === `${w}_stairs`) return { wood: w, kind: "stairs" };
+        if (shortId === `${w}_slab`) return { wood: w, kind: "slab" };
+        if (shortId === `${w}_door`) return { wood: w, kind: "door" };
+        if (shortId === `${w}_trapdoor`) return { wood: w, kind: "trapdoor" };
+        if (shortId === `${w}_fence`) return { wood: w, kind: "fence" };
+        if (shortId === `${w}_fence_gate`) return { wood: w, kind: "fence_gate" };
+        if (shortId === `${w}_button`) return { wood: w, kind: "button" };
+        if (shortId === `${w}_pressure_plate`) return { wood: w, kind: "pressure_plate" };
+        if (shortId === `${w}_sign` || shortId === `${w}_hanging_sign`) return { wood: w, kind: "sign" };
+        if (shortId === `${w}_shelf`) return { wood: w, kind: "shelf" };
+        if (shortId === `stripped_${w}_log` || shortId === `stripped_${w}_stem` || shortId === `${w}_log` || shortId === `${w}_stem`) {
+          return { wood: w, kind: "log" };
+        }
+        if (shortId === `${w}_wood` || shortId === `stripped_${w}_wood` || shortId === `${w}_hyphae` || shortId === `stripped_${w}_hyphae`) {
+          return { wood: w, kind: "wood_block" };
+        }
+      }
+      return null;
+    }
+
+    function resolveStoneBase(shortId, qty, srcName) {
+      // Сначала снимаем форму (камнерез: ступени/ограды 1:1, плиты 2:1)
+      let base = shortId;
+      let count = qty;
+      if (base.endsWith("_slab")) {
+        base = base.slice(0, -5);
+        count = Math.ceil(qty / 2);
+      } else if (base.endsWith("_stairs")) {
+        base = base.slice(0, -7);
+      } else if (base.endsWith("_wall")) {
+        base = base.slice(0, -5);
+      } else if (base.endsWith("_button")) {
+        base = base.slice(0, -7);
+      } else if (base.endsWith("_pressure_plate")) {
+        base = base.slice(0, -15);
+        count = qty * 2;
+      }
+
+      // Нормализация множественного числа в именах ступеней/плит
+      const singularToFull = {
+        stone_brick: "stone_bricks",
+        mossy_stone_brick: "mossy_stone_bricks",
+        brick: "bricks",
+        mud_brick: "mud_bricks",
+        nether_brick: "nether_bricks",
+        red_nether_brick: "red_nether_bricks",
+        deepslate_brick: "deepslate_bricks",
+        deepslate_tile: "deepslate_tiles",
+        polished_blackstone_brick: "polished_blackstone_bricks",
+        end_stone_brick: "end_stone_bricks",
+        prismarine_brick: "prismarine_bricks",
+        quartz: "quartz_block",
+        tuff_brick: "tuff_bricks"
+      };
+      if (singularToFull[base]) base = singularToFull[base];
+
+      if (base === "cobblestone") { addRaw("minecraft:cobblestone", count, srcName); return true; }
+      if (base === "stone" || base === "stone_bricks" || base === "chiseled_stone_bricks") {
+        addRaw("minecraft:cobblestone", count, srcName);
+        totalSmelts += count;
+        return true;
+      }
+      if (base === "cracked_stone_bricks" || base === "smooth_stone") {
+        addRaw("minecraft:cobblestone", count, srcName);
+        totalSmelts += count * 2;
+        return true;
+      }
+      if (base === "cobbled_deepslate" || base === "polished_deepslate" || base === "deepslate_bricks" || base === "deepslate_tiles" || base === "chiseled_deepslate") {
+        addRaw("minecraft:cobbled_deepslate", count, srcName);
+        return true;
+      }
+      if (base === "deepslate") {
+        addRaw("minecraft:cobbled_deepslate", count, srcName);
+        totalSmelts += count;
+        return true;
+      }
+      if (base === "andesite" || base === "polished_andesite") { addRaw("minecraft:andesite", count, srcName); return true; }
+      if (base === "diorite" || base === "polished_diorite") { addRaw("minecraft:diorite", count, srcName); return true; }
+      if (base === "granite" || base === "polished_granite") { addRaw("minecraft:granite", count, srcName); return true; }
+      if (base === "tuff" || base === "polished_tuff" || base === "tuff_bricks" || base === "chiseled_tuff") { addRaw("minecraft:tuff", count, srcName); return true; }
+      if (base === "blackstone" || base === "polished_blackstone" || base === "polished_blackstone_bricks" || base === "chiseled_polished_blackstone") {
+        addRaw("minecraft:blackstone", count, srcName);
+        return true;
+      }
+      if (base === "bricks") {
+        addRaw("minecraft:clay_ball", count * 4, srcName);
+        totalSmelts += count * 4;
+        return true;
+      }
+      if (base === "nether_bricks") {
+        addRaw("minecraft:netherrack", count * 4, srcName);
+        totalSmelts += count * 4;
+        return true;
+      }
+      if (base === "red_nether_bricks") {
+        addRaw("minecraft:netherrack", count * 2, srcName);
+        addRaw("minecraft:nether_wart", count * 2, srcName);
+        totalSmelts += count * 2;
+        return true;
+      }
+      if (base === "sandstone" || base === "cut_sandstone" || base === "chiseled_sandstone") {
+        addRaw("minecraft:sand", count * 4, srcName);
+        return true;
+      }
+      if (base === "smooth_sandstone") {
+        addRaw("minecraft:sand", count * 4, srcName);
+        totalSmelts += count;
+        return true;
+      }
+      if (base === "red_sandstone" || base === "cut_red_sandstone" || base === "chiseled_red_sandstone") {
+        addRaw("minecraft:red_sand", count * 4, srcName);
+        return true;
+      }
+      if (base === "smooth_red_sandstone") {
+        addRaw("minecraft:red_sand", count * 4, srcName);
+        totalSmelts += count;
+        return true;
+      }
+      if (base === "quartz_block" || base === "quartz_pillar" || base === "chiseled_quartz_block" || base === "quartz_bricks") {
+        addRaw("minecraft:quartz", count * 4, srcName);
+        return true;
+      }
+      if (base === "smooth_quartz") {
+        addRaw("minecraft:quartz", count * 4, srcName);
+        totalSmelts += count;
+        return true;
+      }
+      return false;
+    }
+
+    bomItems.forEach((item) => {
+      const fullId = String(item.block || "").toLowerCase();
+      const shortId = fullId.replace(/^minecraft:/, "");
+      const qty = Number(item.qty) || 0;
+      const srcName = item.name;
+      if (qty <= 0 || shortId === "air") return;
+
+      // 1. Бетон (включая ступени и плиты 26.3+)
+      const concMatch = shortId.match(/^(.+)_concrete(?:_powder|_(stairs|slab))?$/);
+      if (concMatch) {
+        const color = concMatch[1];
+        const form = concMatch[2];
+        const needed = form === "slab" ? Math.ceil(qty / 2) : qty;
+        addAcc(concreteAcc, color, needed, srcName);
+        return;
+      }
+
+      // 2. Стекло и стеклянные панели
+      if (shortId === "glass") { addAcc(glassAcc, "__clear__", qty, srcName); return; }
+      if (shortId === "glass_pane") { addAcc(glassAcc, "__clear__", Math.ceil(qty / 16) * 6, srcName); return; }
+      const glassMatch = shortId.match(/^(.+)_stained_glass(_pane)?$/);
+      if (glassMatch) {
+        const needed = glassMatch[2] ? Math.ceil(qty / 16) * 6 : qty;
+        addAcc(glassAcc, glassMatch[1], needed, srcName);
+        return;
+      }
+
+      // 3. Терракота (глина + обжиг + краситель)
+      if (shortId === "terracotta") {
+        addRaw("minecraft:clay_ball", qty * 4, srcName);
+        totalSmelts += qty;
+        return;
+      }
+      const terraMatch = shortId.match(/^(.+)_terracotta$/);
+      if (terraMatch) {
+        addRaw("minecraft:clay_ball", qty * 4, srcName);
+        addRaw(`minecraft:${terraMatch[1]}_dye`, Math.ceil(qty / 8), srcName);
+        totalSmelts += qty;
+        return;
+      }
+
+      // 4. Шерсть, ковры, флаги, шерстяные ступени/плиты 26.3+
+      const woolMatch = shortId.match(/^(.+)_(wool(?:_(stairs|slab))?|carpet|banner)$/);
+      if (woolMatch && RAW_DYE_NAMES[woolMatch[1]]) {
+        const color = woolMatch[1];
+        const kind = woolMatch[2];
+        if (kind === "carpet") {
+          addAcc(woolAcc, color, Math.ceil(qty / 3) * 2, srcName);
+        } else if (kind === "banner") {
+          addAcc(woolAcc, color, qty * 6, srcName);
+          addRaw("minecraft:stick", qty, srcName);
+        } else if (woolMatch[3] === "slab") {
+          addAcc(woolAcc, color, Math.ceil(qty / 2), srcName);
+        } else {
+          addAcc(woolAcc, color, qty, srcName);
+        }
+        return;
+      }
+
+      // 5. Дерево (бревна, доски, ступени, плиты, двери, люки, заборы, полки, кнопки)
+      const wood = parseWoodItem(shortId);
+      if (wood) {
+        const wInfo = RAW_WOOD_TYPES[wood.wood];
+        if (wood.kind === "log") {
+          addRaw(wInfo.log, qty, srcName, wInfo.logName, wInfo.log);
+        } else if (wood.kind === "wood_block") {
+          addRaw(wInfo.log, Math.ceil(qty / 3) * 4, srcName, wInfo.logName, wInfo.log);
+        } else if (wood.kind === "shelf") {
+          // 6 обтёсанных брёвен -> 6 полок
+          addRaw(wInfo.log, Math.ceil(qty / 6) * 6, srcName, wInfo.logName, wInfo.log);
+        } else if (wood.kind === "planks") {
+          addAcc(planksAcc, wood.wood, qty, srcName);
+        } else if (wood.kind === "stairs") {
+          addAcc(planksAcc, wood.wood, Math.ceil(qty / 4) * 6, srcName);
+        } else if (wood.kind === "slab") {
+          addAcc(planksAcc, wood.wood, Math.ceil(qty / 6) * 3, srcName);
+        } else if (wood.kind === "door") {
+          // В 3D-вокселях дверь занимает 2 клетки по высоте = 1 предмет двери (6 досок -> 3 двери)
+          const doorItems = Math.ceil(qty / 2);
+          addAcc(planksAcc, wood.wood, Math.ceil(doorItems / 3) * 6, srcName);
+        } else if (wood.kind === "trapdoor") {
+          addAcc(planksAcc, wood.wood, Math.ceil(qty / 2) * 6, srcName);
+        } else if (wood.kind === "fence") {
+          const batches = Math.ceil(qty / 3);
+          addAcc(planksAcc, wood.wood, batches * 4, srcName);
+          addRaw("minecraft:stick", batches * 2, srcName);
+        } else if (wood.kind === "fence_gate") {
+          addAcc(planksAcc, wood.wood, qty * 2, srcName);
+          addRaw("minecraft:stick", qty * 4, srcName);
+        } else if (wood.kind === "button") {
+          addAcc(planksAcc, wood.wood, qty, srcName);
+        } else if (wood.kind === "pressure_plate") {
+          addAcc(planksAcc, wood.wood, qty * 2, srcName);
+        } else if (wood.kind === "sign") {
+          const batches = Math.ceil(qty / 3);
+          addAcc(planksAcc, wood.wood, batches * 6, srcName);
+          addRaw("minecraft:stick", batches, srcName);
+        }
+        return;
+      }
+
+      // 6. Металлы, медь, свет и спецблоки
+      if (shortId === "iron_block") { addRaw("minecraft:iron_ingot", qty * 9, srcName); return; }
+      if (shortId === "iron_bars") { addRaw("minecraft:iron_ingot", Math.ceil(qty / 16) * 6, srcName); return; }
+      if (shortId === "iron_door") { addRaw("minecraft:iron_ingot", Math.ceil(Math.ceil(qty / 2) / 3) * 6, srcName); return; }
+      if (shortId === "iron_trapdoor") { addRaw("minecraft:iron_ingot", qty * 4, srcName); return; }
+      if (shortId === "chain") { addRaw("minecraft:iron_ingot", Math.ceil((qty * 11) / 9), srcName); return; }
+      if (shortId === "gold_block") { addRaw("minecraft:gold_ingot", qty * 9, srcName); return; }
+      if (shortId.includes("lightning_rod")) {
+        addRaw("minecraft:copper_ingot", qty * 3, srcName);
+        if (shortId.startsWith("waxed_")) addRaw("minecraft:honeycomb", qty, srcName);
+        return;
+      }
+      if (shortId.includes("copper")) {
+        const isWaxed = shortId.startsWith("waxed_");
+        const isCut = shortId.includes("cut_copper");
+        const isSlab = shortId.endsWith("_slab");
+        const blocksNeeded = isSlab ? Math.ceil(qty / 2) : qty;
+        const copperBlocks = isCut ? Math.ceil(blocksNeeded / 4) : blocksNeeded;
+        addRaw("minecraft:copper_ingot", copperBlocks * 9, srcName);
+        if (isWaxed) addRaw("minecraft:honeycomb", qty, srcName);
+        return;
+      }
+      if (shortId === "sea_lantern") {
+        addRaw("minecraft:prismarine_shard", qty * 4, srcName);
+        addRaw("minecraft:prismarine_crystals", qty * 5, srcName);
+        return;
+      }
+      if (shortId === "glowstone") { addRaw("minecraft:glowstone_dust", qty * 4, srcName); return; }
+      if (shortId === "lantern" || shortId === "soul_lantern") {
+        addRaw("minecraft:iron_ingot", Math.ceil((qty * 8) / 9), srcName);
+        addRaw("minecraft:torch", qty, srcName);
+        return;
+      }
+      if (shortId === "packed_ice") { addRaw("minecraft:ice", qty * 9, srcName); return; }
+      if (shortId === "blue_ice") { addRaw("minecraft:ice", qty * 81, srcName); return; }
+      if (shortId === "bookshelf") {
+        addAcc(planksAcc, "oak", qty * 6, srcName);
+        addRaw("minecraft:book", qty * 3, srcName);
+        return;
+      }
+      if (shortId === "ladder") { addRaw("minecraft:stick", Math.ceil(qty / 3) * 7, srcName); return; }
+
+      // 7. Камень, сланец, кирпич, песчаник, кварц, чернит и их ступени/плиты/ограды
+      if (resolveStoneBase(shortId, qty, srcName)) return;
+
+      // 8. Всё остальное оставляем как есть (листва, земля, гравий, маяк, квампа и т.д.)
+      addRaw(fullId, qty, "", item.name, fullId);
+    });
+
+    // Сворачиваем накопленные доски в брёвна (1 бревно = 4 доски; бамбук 1 блок = 2 доски)
+    planksAcc.forEach((rec, wood) => {
+      const wInfo = RAW_WOOD_TYPES[wood];
+      const perLog = wood === "bamboo" ? 2 : 4;
+      const logs = Math.ceil(rec.qty / perLog);
+      addRaw(wInfo.log, logs, [...rec.sources][0] || "", wInfo.logName, wInfo.log);
+      const entry = rawMap.get(wInfo.log);
+      if (entry) rec.sources.forEach((s) => entry.sources.add(s));
+    });
+
+    // Сворачиваем накопленный бетон (8 блоков = 4 песка + 4 гравия + 1 краситель)
+    concreteAcc.forEach((rec, color) => {
+      const batches = Math.ceil(rec.qty / 8);
+      const srcArr = [...rec.sources];
+      addRaw("minecraft:sand", batches * 4, srcArr[0] || "");
+      addRaw("minecraft:gravel", batches * 4, srcArr[0] || "");
+      addRaw(`minecraft:${color}_dye`, batches, srcArr[0] || "");
+      [rawMap.get("minecraft:sand"), rawMap.get("minecraft:gravel"), rawMap.get(`minecraft:${color}_dye`)].forEach((e) => {
+        if (e) srcArr.forEach((s) => e.sources.add(s));
+      });
+    });
+
+    // Сворачиваем накопленное стекло (1 стекло = 1 песок + 1 переплавка; окрашенное + 1 краситель на 8 шт.)
+    glassAcc.forEach((rec, color) => {
+      const srcArr = [...rec.sources];
+      addRaw("minecraft:sand", rec.qty, srcArr[0] || "");
+      const sandEntry = rawMap.get("minecraft:sand");
+      if (sandEntry) srcArr.forEach((s) => sandEntry.sources.add(s));
+      totalSmelts += rec.qty;
+      if (color !== "__clear__") {
+        addRaw(`minecraft:${color}_dye`, Math.ceil(rec.qty / 8), srcArr[0] || "");
+        const dyeEntry = rawMap.get(`minecraft:${color}_dye`);
+        if (dyeEntry) srcArr.forEach((s) => dyeEntry.sources.add(s));
+      }
+    });
+
+    // Сворачиваем шерсть (стрижка цветных овец — напрямую в шерсть)
+    woolAcc.forEach((rec, color) => {
+      const woolId = `minecraft:${color}_wool`;
+      const srcArr = [...rec.sources];
+      addRaw(woolId, rec.qty, srcArr[0] || "", BLOCK_NAMES_RU[woolId] || null, woolId);
+      const entry = rawMap.get(woolId);
+      if (entry) srcArr.forEach((s) => entry.sources.add(s));
+    });
+
+    const items = [];
+    let total = 0;
+    rawMap.forEach((entry) => {
+      if (entry.qty <= 0) return;
+      total += entry.qty;
+      const srcList = [...entry.sources].filter((s) => s && s !== entry.name);
+      items.push({
+        id: entry.id,
+        name: entry.name,
+        swatch: entry.swatch,
+        qty: entry.qty,
+        sourcesText: srcList.length ? `для: ${srcList.slice(0, 3).join(", ")}${srcList.length > 3 ? ` +${srcList.length - 3}` : ""}` : entry.id
+      });
+    });
+    items.sort((a, b) => b.qty - a.qty);
+    const smeltCoal = totalSmelts > 0 ? Math.ceil(totalSmelts / 8) : 0;
+    return { items, total, totalSmelts, smeltCoal };
+  }
+
   function syncSliceControls() {
     const m = state.model;
     if (!m || !els.sliceYRange) return;
@@ -1583,8 +2028,8 @@
 
   function renderBomPanel() {
     const { items, total, digTotal } = computeBom(state.bomScope);
-    els.bomTotal.textContent = `${total} шт.`;
-    els.bomStacks.textContent = formatStacks(total);
+    const isRaw = state.bomMode === "raw";
+
     if (els.bomDigSummaryRow) { els.bomDigSummaryRow.hidden = digTotal <= 0; if (els.bomDigTotalSummary) els.bomDigTotalSummary.textContent = `${digTotal} шт.`; }
     els.clearHighlightBtn.hidden = !state.highlightKey;
     if (els.bomDigSection) {
@@ -1594,6 +2039,39 @@
         els.bomDigStacks.textContent = formatStacks(digTotal);
         els.bomDigRow.classList.toggle("is-selected", state.highlightKey === "__DIG__");
       }
+    }
+
+    if (isRaw) {
+      const raw = computeRawMaterials(items);
+      if (els.bomTotalLabel) els.bomTotalLabel.textContent = "Добыть сырья:";
+      els.bomTotal.textContent = `${raw.total} шт.`;
+      els.bomStacks.textContent = formatStacks(raw.total);
+      if (els.bomSmeltSummaryRow) {
+        els.bomSmeltSummaryRow.hidden = raw.smeltCoal <= 0;
+        if (els.bomSmeltCoal) els.bomSmeltCoal.textContent = `${raw.smeltCoal} шт. (${formatStacks(raw.smeltCoal)})`;
+      }
+      if (els.bomHint) {
+        els.bomHint.textContent = "Исходное сырьё для выживания (камнерез 1:1 / 2:1, крафт дерева округлён вверх, 1 уголь = 8 переплавок).";
+      }
+      if (raw.items.length === 0) {
+        els.bomList.innerHTML = `<p class="panel-hint">${digTotal > 0 ? "В этом объёме только выемка грунта." : "Нет ресурсов для расчёта."}</p>`;
+        return;
+      }
+      els.bomList.innerHTML = raw.items.map((item) => `
+        <div class="bom-row bom-row--raw" title="${escapeHtml(item.sourcesText)}">
+          <span class="bom-swatch" style="${escapeHtml(getBlockSwatchStyle(item.swatch, "wall", true))}"></span>
+          <span class="bom-info"><span class="bom-name">${escapeHtml(item.name)}</span><span class="bom-id">${escapeHtml(item.sourcesText)}</span></span>
+          <span class="bom-qty">${item.qty}<span class="bom-stacks">${escapeHtml(formatStacks(item.qty))}</span></span>
+        </div>`).join("");
+      return;
+    }
+
+    if (els.bomTotalLabel) els.bomTotalLabel.textContent = "Поставить:";
+    els.bomTotal.textContent = `${total} шт.`;
+    els.bomStacks.textContent = formatStacks(total);
+    if (els.bomSmeltSummaryRow) els.bomSmeltSummaryRow.hidden = true;
+    if (els.bomHint) {
+      els.bomHint.textContent = "Нажмите на материал, чтобы подсветить его на чертеже и в 3D.";
     }
     if (items.length === 0) {
       els.bomList.innerHTML = `<p class="panel-hint">${digTotal > 0 ? "В этом объёме только выемка грунта." : "Нет блоков для установки."}</p>`;
@@ -2132,6 +2610,12 @@
       renderBomPanel();
     }));
 
+    document.querySelectorAll("[data-bom-mode]").forEach((b) => b.addEventListener("click", () => {
+      state.bomMode = b.dataset.bomMode === "raw" ? "raw" : "blocks";
+      document.querySelectorAll("[data-bom-mode]").forEach((x) => x.classList.toggle("is-active", x === b));
+      renderBomPanel();
+    }));
+
     els.bomDigRow?.addEventListener("click", () => { state.highlightKey = state.highlightKey === "__DIG__" ? null : "__DIG__"; renderBomPanel(); scheduleRender(); sync3dScene(false); });
     els.bomList.addEventListener("click", (e) => { const r = e.target.closest("[data-bom-key]"); if (r) { state.highlightKey = state.highlightKey === r.dataset.bomKey ? null : r.dataset.bomKey; renderBomPanel(); scheduleRender(); sync3dScene(false); } });
     els.clearHighlightBtn.addEventListener("click", () => { state.highlightKey = null; renderBomPanel(); scheduleRender(); sync3dScene(false); });
@@ -2142,6 +2626,17 @@
       if (!state.model) return;
       const { items, total, digTotal } = computeBom(state.bomScope);
       const lbl = state.bomScope === "step" ? "этот шаг" : state.bomScope === "cumulative" ? "до шага" : "весь проект";
+      if (state.bomMode === "raw") {
+        const raw = computeRawMaterials(items);
+        const lines = [`${state.model.title} — ${getActiveStep().title} (${lbl}, сырьё для выживания)`];
+        if (digTotal > 0) lines.push(`Выкопать: ${digTotal} шт. (${formatStacks(digTotal)})`);
+        lines.push(...raw.items.map((it) => `- ${it.name}: ${it.qty} шт. (${formatStacks(it.qty)})`));
+        if (raw.smeltCoal > 0) lines.push(`Уголь для переплавки (≈): ${raw.smeltCoal} шт. (${formatStacks(raw.smeltCoal)})`);
+        lines.push(`Итого сырья: ${raw.total} шт. (${formatStacks(raw.total)})`);
+        try { await navigator.clipboard.writeText(lines.join("\n")); showToast("Список сырья скопирован!"); }
+        catch (_) { showToast("Не удалось скопировать.", true); }
+        return;
+      }
       const lines = [`${state.model.title} — ${getActiveStep().title} (${lbl})`];
       if (digTotal > 0) lines.push(`Выкопать: ${digTotal} шт. (${formatStacks(digTotal)})`);
       lines.push(...items.map((it) => `- ${it.name}: ${it.qty} шт. (${formatStacks(it.qty)})`), `Итого поставить: ${total} шт. (${formatStacks(total)})`);
@@ -2196,7 +2691,7 @@
       "stepImagesStrip", "stepMetaHint", "prevStepBtn", "nextStepBtn", "toggleStepDoneBtn", "stepFooterWrap",
       "completeStepFooterBtn", "viewsBar", "toolbar3d", "cad3dCanvas", "hint3d", "cut3dToggle", "cut3dRange", "cut3dVal", "ground3dToggle", "orthoCutToggle", "orthoCutRange", "orthoCutVal", "stageEmpty", "zoomPct",
       "hudCoords", "hudBlock", "hudLayer", "rulerBtn", "dropOverlay", "fileInput", "bomPane", "designPane", "viewPane",
-      "infoPane", "bomList", "bomTotal", "bomStacks", "bomDigSummaryRow", "bomDigTotalSummary", "bomDigSection",
+      "infoPane", "bomList", "bomTotalLabel", "bomTotal", "bomStacks", "bomSmeltSummaryRow", "bomSmeltCoal", "bomHint", "bomDigSummaryRow", "bomDigTotalSummary", "bomDigSection",
       "bomDigRow", "bomDigQty", "bomDigStacks", "clearHighlightBtn", "designGroupsList", "resetDesignBtn",
       "exportModal", "exportPreviewCanvas", "refLightbox"
     ].forEach((id) => { els[id] = document.getElementById(id); });
