@@ -1,0 +1,837 @@
+{
+  "schemaVersion": "3.0",
+  "id": "holiday-santa-sleigh",
+  "title": "Сани Санты с оленем (Santa Sleigh)",
+  "sections": [
+    "chertoga",
+    "general"
+  ],
+  "category": "Новогодний декор",
+  "district": "Двор и площадь",
+  "description": "Праздничные сани Санты с запряжённым оленем (Santa Sleigh) для зимней площади, двора или парка: белые полозья, мангровый корпус с бортами из полок и мягким полом из красных подушек, а впереди на расстоянии 1 блока — олень с объёмными рогами, симметричными глазами и красным носом. Во вкладке «Дизайн» есть режимы для новых версий Minecraft (бетонные ступени/плиты и полки) и для старых версий 1.20.1–26.2 (гладкий кварц, люки, тёмный дуб и ванильный красный ковёр).",
+  "whyBuild": [
+    "Зачем строить: готовая новогодняя фотозона и центральный декор для городской площади, парка или заснеженного двора.",
+    "Почему именно так: полозья со скошенными концами, выступающие перевёрнутые ступени и тонкие полки по периметру делают сани объёмными при компактном размере 10×5, а зазор в 1 блок отделяет оленя от саней.",
+    "Как построить на любой версии: в новых версиях (26.3+) ставьте бетонные ступени/плиты и мангровые полки; на старых версиях (1.20.1–26.2) переключите вкладку «Дизайн» на гладкий кварц, люки, тёмный дуб и красный ковёр (под ковёр замените нижние плиты пола на верхние или полные доски, чтобы он не висел)."
+  ],
+  "tags": [
+    "новый год",
+    "декор",
+    "сани",
+    "олень",
+    "санта",
+    "зима",
+    "26.3",
+    "мини-чертёж"
+  ],
+  "dimensions": {
+    "x": 12,
+    "z": 7
+  },
+  "axes": {
+    "x": [
+      {
+        "pos": 1,
+        "label": "1"
+      },
+      {
+        "pos": 3,
+        "label": "2"
+      },
+      {
+        "pos": 5,
+        "label": "3"
+      },
+      {
+        "pos": 7,
+        "label": "4"
+      },
+      {
+        "pos": 10,
+        "label": "5"
+      }
+    ],
+    "z": [
+      {
+        "pos": 1,
+        "label": "А"
+      },
+      {
+        "pos": 3,
+        "label": "Б"
+      },
+      {
+        "pos": 5,
+        "label": "В"
+      }
+    ]
+  },
+  "media": {
+    "videoUrl": "",
+    "references": []
+  },
+  "materials": [
+    {
+      "id": "runners_style",
+      "label": "Полозья саней (и версия Minecraft)",
+      "default": "mc_26_3_white_concrete",
+      "options": [
+        {
+          "id": "mc_26_3_white_concrete",
+          "label": "Новые (26.3+): белый бетон (оригинал)",
+          "preview": "minecraft:white_concrete",
+          "palette": {
+            "WS": {
+              "block": "minecraft:white_concrete_stairs",
+              "shape": "stairs",
+              "half": "bottom",
+              "label": "Белые бетонные ступени (26.3+)"
+            },
+            "WL": {
+              "block": "minecraft:white_concrete_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Белая бетонная плита (26.3+)"
+            }
+          }
+        },
+        {
+          "id": "legacy_smooth_quartz",
+          "label": "Старые (1.20–26.2): гладкий кварц",
+          "preview": "minecraft:smooth_quartz",
+          "palette": {
+            "WS": {
+              "block": "minecraft:smooth_quartz_stairs",
+              "shape": "stairs",
+              "half": "bottom",
+              "label": "Ступени из гладкого кварца"
+            },
+            "WL": {
+              "block": "minecraft:smooth_quartz_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Плита из гладкого кварца"
+            }
+          }
+        },
+        {
+          "id": "legacy_diorite",
+          "label": "Старые (1.20–26.2): полированный диорит",
+          "preview": "minecraft:polished_diorite",
+          "palette": {
+            "WS": {
+              "block": "minecraft:polished_diorite_stairs",
+              "shape": "stairs",
+              "half": "bottom",
+              "label": "Ступени из полированного диорита"
+            },
+            "WL": {
+              "block": "minecraft:polished_diorite_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Плита из полированного диорита"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sleigh_wood",
+      "label": "Корпус и борта саней",
+      "default": "mangrove_shelf",
+      "options": [
+        {
+          "id": "mangrove_shelf",
+          "label": "Новые (1.21.9+): мангра + полки (оригинал)",
+          "preview": "minecraft:mangrove_planks",
+          "palette": {
+            "MS": {
+              "block": "minecraft:mangrove_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Мангровые ступени"
+            },
+            "ML": {
+              "block": "minecraft:mangrove_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Мангровая плита"
+            },
+            "SH": {
+              "block": "minecraft:mangrove_shelf",
+              "shape": "door",
+              "label": "Мангровая полка (1.21.9+)"
+            },
+            "NB": {
+              "block": "minecraft:mangrove_button",
+              "shape": "door",
+              "label": "Мангровая кнопка (нос оленя)"
+            }
+          }
+        },
+        {
+          "id": "mangrove_trapdoor",
+          "label": "Старые (1.19–1.21.8): мангра + люки",
+          "preview": "minecraft:mangrove_stairs",
+          "palette": {
+            "MS": {
+              "block": "minecraft:mangrove_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Мангровые ступени"
+            },
+            "ML": {
+              "block": "minecraft:mangrove_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Мангровая плита"
+            },
+            "SH": {
+              "block": "minecraft:mangrove_trapdoor",
+              "shape": "door",
+              "label": "Мангровый люк (замена полки)"
+            },
+            "NB": {
+              "block": "minecraft:mangrove_button",
+              "shape": "door",
+              "label": "Мангровая кнопка (нос оленя)"
+            }
+          }
+        },
+        {
+          "id": "crimson_trapdoor",
+          "label": "Старые (1.16+): багровое дерево + люки",
+          "preview": "minecraft:crimson_planks",
+          "palette": {
+            "MS": {
+              "block": "minecraft:crimson_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Багровые ступени"
+            },
+            "ML": {
+              "block": "minecraft:crimson_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Багровая плита"
+            },
+            "SH": {
+              "block": "minecraft:crimson_trapdoor",
+              "shape": "door",
+              "label": "Багровый люк (замена полки)"
+            },
+            "NB": {
+              "block": "minecraft:crimson_button",
+              "shape": "door",
+              "label": "Багровая кнопка (нос оленя)"
+            }
+          }
+        },
+        {
+          "id": "spruce_classic",
+          "label": "Классика (1.16+): ель + еловые люки",
+          "preview": "minecraft:spruce_planks",
+          "palette": {
+            "MS": {
+              "block": "minecraft:spruce_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Еловые ступени"
+            },
+            "ML": {
+              "block": "minecraft:spruce_slab",
+              "shape": "slab",
+              "half": "bottom",
+              "label": "Еловая плита"
+            },
+            "SH": {
+              "block": "minecraft:spruce_trapdoor",
+              "shape": "door",
+              "label": "Еловый люк (замена полки)"
+            },
+            "NB": {
+              "block": "minecraft:crimson_button",
+              "shape": "door",
+              "label": "Багровая кнопка (нос оленя)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "seat_cover",
+      "label": "Сиденье и пол внутри саней",
+      "default": "cushion_red",
+      "options": [
+        {
+          "id": "cushion_red",
+          "label": "Красная подушка (Cushion, оригинал)",
+          "preview": "minecraft:red_carpet",
+          "palette": {
+            "CU": {
+              "block": "minecraft:red_carpet",
+              "shape": "carpet",
+              "label": "Красная подушка (Cushion)"
+            }
+          }
+        },
+        {
+          "id": "vanilla_red_carpet",
+          "label": "Ваниль: красный ковёр (1.16+)",
+          "preview": "minecraft:red_wool",
+          "palette": {
+            "CU": {
+              "block": "minecraft:red_carpet",
+              "shape": "carpet",
+              "label": "Красный ковёр"
+            }
+          }
+        },
+        {
+          "id": "vanilla_gold_carpet",
+          "label": "Ваниль: золотой (жёлтый) ковёр",
+          "preview": "minecraft:yellow_wool",
+          "palette": {
+            "CU": {
+              "block": "minecraft:yellow_carpet",
+              "shape": "carpet",
+              "label": "Жёлтый ковёр"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reindeer_style",
+      "label": "Олень и рога (и версия Minecraft)",
+      "default": "mc_26_3_reindeer",
+      "options": [
+        {
+          "id": "mc_26_3_reindeer",
+          "label": "Новые (26.3+): коричн. и св.-серый бетон (оригинал)",
+          "preview": "minecraft:brown_concrete",
+          "palette": {
+            "BC": {
+              "block": "minecraft:brown_concrete",
+              "label": "Коричневый бетон"
+            },
+            "BS": {
+              "block": "minecraft:brown_concrete_stairs",
+              "shape": "stairs",
+              "label": "Коричневые бетонные ступени (26.3+)"
+            },
+            "AS": {
+              "block": "minecraft:light_gray_concrete_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Светло-серые бетонные ступени (рога, 26.3+)"
+            }
+          }
+        },
+        {
+          "id": "legacy_dark_oak_quartz",
+          "label": "Старые (1.20–26.2): тёмный дуб + кварцевые рога",
+          "preview": "minecraft:dark_oak_planks",
+          "palette": {
+            "BC": {
+              "block": "minecraft:dark_oak_planks",
+              "label": "Доски из тёмного дуба"
+            },
+            "BS": {
+              "block": "minecraft:dark_oak_stairs",
+              "shape": "stairs",
+              "label": "Ступени из тёмного дуба"
+            },
+            "AS": {
+              "block": "minecraft:smooth_quartz_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Ступени из гладкого кварца (рога)"
+            }
+          }
+        },
+        {
+          "id": "legacy_terracotta_andesite",
+          "label": "Старые (1.20–26.2): терракота/ель + андезитовые рога",
+          "preview": "minecraft:brown_terracotta",
+          "palette": {
+            "BC": {
+              "block": "minecraft:brown_terracotta",
+              "label": "Коричневая терракота"
+            },
+            "BS": {
+              "block": "minecraft:spruce_stairs",
+              "shape": "stairs",
+              "label": "Еловые ступени"
+            },
+            "AS": {
+              "block": "minecraft:polished_andesite_stairs",
+              "shape": "stairs",
+              "half": "top",
+              "label": "Ступени из полированного андезита (рога)"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "palette": {
+    "WS": {
+      "block": "minecraft:white_concrete_stairs",
+      "role": "wall",
+      "shape": "stairs",
+      "half": "bottom",
+      "label": "Белые бетонные ступени (26.3+)"
+    },
+    "WL": {
+      "block": "minecraft:white_concrete_slab",
+      "role": "wall",
+      "shape": "slab",
+      "half": "bottom",
+      "label": "Белая бетонная плита (26.3+)"
+    },
+    "MS": {
+      "block": "minecraft:mangrove_stairs",
+      "role": "wall",
+      "shape": "stairs",
+      "half": "top",
+      "label": "Мангровые ступени"
+    },
+    "ML": {
+      "block": "minecraft:mangrove_slab",
+      "role": "floor",
+      "shape": "slab",
+      "half": "bottom",
+      "label": "Мангровая плита"
+    },
+    "SH": {
+      "block": "minecraft:mangrove_shelf",
+      "role": "wall",
+      "shape": "door",
+      "label": "Мангровая полка (1.21.9+)"
+    },
+    "CU": {
+      "block": "minecraft:red_carpet",
+      "role": "floor",
+      "shape": "carpet",
+      "label": "Красная подушка (Cushion)"
+    },
+    "BC": {
+      "block": "minecraft:brown_concrete",
+      "role": "wall",
+      "label": "Коричневый бетон"
+    },
+    "BS": {
+      "block": "minecraft:brown_concrete_stairs",
+      "role": "wall",
+      "shape": "stairs",
+      "label": "Коричневые бетонные ступени (26.3+)"
+    },
+    "AS": {
+      "block": "minecraft:light_gray_concrete_stairs",
+      "role": "wall",
+      "shape": "stairs",
+      "half": "top",
+      "label": "Светло-серые бетонные ступени (рога, 26.3+)"
+    },
+    "EB": {
+      "block": "minecraft:polished_blackstone_button",
+      "role": "wall",
+      "shape": "door",
+      "label": "Кнопка из полированного чернита (глаз)"
+    },
+    "NB": {
+      "block": "minecraft:mangrove_button",
+      "role": "wall",
+      "shape": "door",
+      "label": "Мангровая кнопка (нос оленя)"
+    },
+    ".": {
+      "block": "minecraft:air",
+      "role": "air",
+      "label": "Воздух"
+    }
+  },
+  "steps": [
+    {
+      "id": "step-01-runners",
+      "title": "Полозья саней (Y=0, 4×3 блока)",
+      "category": "general",
+      "yRange": [
+        0,
+        0
+      ],
+      "description": "Выложите на земле (Y=0) два параллельных белых полоза по рядам Z=2 и Z=4 с зазором 1 блок между ними (Z=3 остаётся пустым). На концах каждого полоза (X=7 и X=10) поставьте белые бетонные ступени спинкой наружу, а между ними (X=8..9) — по 2 нижние белые бетонные плиты.",
+      "checklist": [
+        "Левый полоз (Z=2, Y=0): белая ступень на X=7 спинкой влево (к будущему оленю), 2 нижние плиты на X=8..9, белая ступень на X=10 спинкой вправо.",
+        "Пропустите ряд Z=3 (зазор 1 блок между полозьями).",
+        "Правый полоз (Z=4, Y=0): повторите точно такую же линию длиной 4 блока (X=7..10)."
+      ],
+      "images": [],
+      "commands": [
+        {
+          "note": "Передний загнутый край левого полоза (X=7, Z=2, Y=0)",
+          "op": "point",
+          "x": 7,
+          "z": 2,
+          "y": 0,
+          "block": "WS",
+          "facing": "west",
+          "half": "bottom"
+        },
+        {
+          "note": "Середина левого полоза — 2 нижние плиты (X=8..9, Z=2, Y=0)",
+          "op": "line",
+          "x1": 8,
+          "z1": 2,
+          "x2": 9,
+          "z2": 2,
+          "y": 0,
+          "block": "WL",
+          "half": "bottom"
+        },
+        {
+          "note": "Задний загнутый край левого полоза (X=10, Z=2, Y=0)",
+          "op": "point",
+          "x": 10,
+          "z": 2,
+          "y": 0,
+          "block": "WS",
+          "facing": "east",
+          "half": "bottom"
+        },
+        {
+          "note": "Передний загнутый край правого полоза (X=7, Z=4, Y=0)",
+          "op": "point",
+          "x": 7,
+          "z": 4,
+          "y": 0,
+          "block": "WS",
+          "facing": "west",
+          "half": "bottom"
+        },
+        {
+          "note": "Середина правого полоза — 2 нижние плиты (X=8..9, Z=4, Y=0)",
+          "op": "line",
+          "x1": 8,
+          "z1": 4,
+          "x2": 9,
+          "z2": 4,
+          "y": 0,
+          "block": "WL",
+          "half": "bottom"
+        },
+        {
+          "note": "Задний загнутый край правого полоза (X=10, Z=4, Y=0)",
+          "op": "point",
+          "x": 10,
+          "z": 4,
+          "y": 0,
+          "block": "WS",
+          "facing": "east",
+          "half": "bottom"
+        }
+      ]
+    },
+    {
+      "id": "step-02-sleigh-body",
+      "title": "Корпус и пол саней из мангрового дерева (Y=+1)",
+      "category": "general",
+      "yRange": [
+        1,
+        1
+      ],
+      "description": "Поверх белых ступеней на Y=+1 поставьте два ряда по 3 перевёрнутые мангровые ступени (Z=2..4) так, чтобы верхний свес смотрел наружу, а ровная нижняя часть — внутрь саней. Между ними на X=8..9, Z=2..4 уложите 6 нижних мангровых плит — получится пол-ниша.",
+      "checklist": [
+        "Передний край (X=7, Z=2..4, Y=+1): 3 перевёрнутые мангровые ступени (half=top) выступом наружу влево.",
+        "Задний край (X=10, Z=2..4, Y=+1): 3 перевёрнутые мангровые ступени (half=top) выступом наружу вправо.",
+        "Пол между ними (X=8..9, Z=2..4, Y=+1): 6 нижних мангровых плит (для ванильного ковра вместо подушек можно ставить верхние плиты или полные доски)."
+      ],
+      "images": [],
+      "commands": [
+        {
+          "note": "Передний ряд перевёрнутых мангровых ступеней (X=7, Z=2..4, Y=1)",
+          "op": "line",
+          "x1": 7,
+          "z1": 2,
+          "x2": 7,
+          "z2": 4,
+          "y": 1,
+          "block": "MS",
+          "facing": "east",
+          "half": "top"
+        },
+        {
+          "note": "Задний ряд перевёрнутых мангровых ступеней (X=10, Z=2..4, Y=1)",
+          "op": "line",
+          "x1": 10,
+          "z1": 2,
+          "x2": 10,
+          "z2": 4,
+          "y": 1,
+          "block": "MS",
+          "facing": "west",
+          "half": "top"
+        },
+        {
+          "note": "Пол саней — 6 нижних мангровых плит (X=8..9, Z=2..4, Y=1)",
+          "op": "rect",
+          "x1": 8,
+          "z1": 2,
+          "x2": 9,
+          "z2": 4,
+          "y": 1,
+          "fill": true,
+          "block": "ML",
+          "half": "bottom"
+        }
+      ]
+    },
+    {
+      "id": "step-03-sleigh-walls",
+      "title": "Борта, спинки из полок и красные подушки (Y=+1..+2)",
+      "category": "detail",
+      "yRange": [
+        1,
+        2
+      ],
+      "description": "Обошьём сани мангровыми полками (Mangrove Shelf — на старых версиях люками во вкладке «Дизайн»): по 2 полки по бокам пола на Y=+1, по 1 угловой полке по бокам на Y=+2 и по 3 полки в ряд на переднем и заднем торцах (лицом внутрь саней). Внутрь на пол (X=8..9, Z=2..4) положите 6 красных подушек (Cushion) или ванильный красный ковёр.",
+      "checklist": [
+        "Нижние боковые борта (Y=+1): по 2 полки на Z=1 и Z=5 вдоль пола (X=8..9), вплотную к плитам.",
+        "Верхние угловые бортики (Y=+2): по 1 полке на каждом углу сбоку — (X=7, Z=1), (X=10, Z=1), (X=7, Z=5), (X=10, Z=5).",
+        "Передняя и задняя стенки (Y=+2): по 3 полки поверх ступеней на X=7 (Z=2..4) и X=10 (Z=2..4) — лицевой стороной внутрь саней.",
+        "Сиденье (X=8..9, Z=2..4): уложите 6 красных подушек (Cushion), чтобы в сани можно было садиться, либо замените на красный ковёр."
+      ],
+      "images": [],
+      "commands": [
+        {
+          "note": "Левый нижний борт — 2 полки (X=8..9, Z=1, Y=1)",
+          "op": "line",
+          "x1": 8,
+          "z1": 1,
+          "x2": 9,
+          "z2": 1,
+          "y": 1,
+          "block": "SH",
+          "facing": "north"
+        },
+        {
+          "note": "Правый нижний борт — 2 полки (X=8..9, Z=5, Y=1)",
+          "op": "line",
+          "x1": 8,
+          "z1": 5,
+          "x2": 9,
+          "z2": 5,
+          "y": 1,
+          "block": "SH",
+          "facing": "south"
+        },
+        {
+          "note": "Левый передний угловой бортик (X=7, Z=1, Y=2)",
+          "op": "point",
+          "x": 7,
+          "z": 1,
+          "y": 2,
+          "block": "SH",
+          "facing": "north"
+        },
+        {
+          "note": "Левый задний угловой бортик (X=10, Z=1, Y=2)",
+          "op": "point",
+          "x": 10,
+          "z": 1,
+          "y": 2,
+          "block": "SH",
+          "facing": "north"
+        },
+        {
+          "note": "Правый передний угловой бортик (X=7, Z=5, Y=2)",
+          "op": "point",
+          "x": 7,
+          "z": 5,
+          "y": 2,
+          "block": "SH",
+          "facing": "south"
+        },
+        {
+          "note": "Правый задний угловой бортик (X=10, Z=5, Y=2)",
+          "op": "point",
+          "x": 10,
+          "z": 5,
+          "y": 2,
+          "block": "SH",
+          "facing": "south"
+        },
+        {
+          "note": "Передняя стенка саней — 3 полки (X=7, Z=2..4, Y=2)",
+          "op": "line",
+          "x1": 7,
+          "z1": 2,
+          "x2": 7,
+          "z2": 4,
+          "y": 2,
+          "block": "SH",
+          "facing": "east"
+        },
+        {
+          "note": "Задняя спинка саней — 3 полки (X=10, Z=2..4, Y=2)",
+          "op": "line",
+          "x1": 10,
+          "z1": 2,
+          "x2": 10,
+          "z2": 4,
+          "y": 2,
+          "block": "SH",
+          "facing": "west"
+        },
+        {
+          "note": "Красные подушки (Cushion) / ковёр на полу саней (X=8..9, Z=2..4, Y=2)",
+          "op": "rect",
+          "x1": 8,
+          "z1": 2,
+          "x2": 9,
+          "z2": 4,
+          "y": 2,
+          "fill": true,
+          "block": "CU"
+        }
+      ]
+    },
+    {
+      "id": "step-04-reindeer-body",
+      "title": "Олень: ноги, туловище и голова (Y=0..+2)",
+      "category": "general",
+      "yRange": [
+        0,
+        2
+      ],
+      "description": "Отступите 1 блок вперёд от саней (X=6 пустой) и по центральной оси Z=3 соберите оленя из коричневого бетона и коричневых ступеней: на Y=0 две перевёрнутые ступени с зазором 1 блок между ногами (X=3 и X=5), на Y=+1 сплошное туловище из 3 блоков (X=3..5), на Y=+2 — голова из 2 блоков (X=2..3) и ступенька шеи (X=4).",
+      "checklist": [
+        "Ноги (Y=0, Z=3): перевёрнутая коричневая ступень на X=3 и ещё одна на X=5 (между ними на X=4 — зазор 1 блок; от задней ноги X=5 до саней X=7 — зазор 1 блок на X=6). Обе ступени повёрнуты выступом вперёд (к X=1).",
+        "Туловище (Y=+1, Z=3): 3 блока коричневого бетона в ряд на X=3..5.",
+        "Голова и шея (Y=+2, Z=3): 2 блока коричневого бетона на X=2 (морда) и X=3 (затылок), а позади на X=4 — обычная коричневая ступень скосом назад к спине."
+      ],
+      "images": [],
+      "commands": [
+        {
+          "note": "Передние ноги оленя — перевёрнутая ступень (X=3, Z=3, Y=0)",
+          "op": "point",
+          "x": 3,
+          "z": 3,
+          "y": 0,
+          "block": "BS",
+          "facing": "east",
+          "half": "top"
+        },
+        {
+          "note": "Задние ноги оленя — перевёрнутая ступень, зазор 1 блок от передних и 1 блок от саней (X=5, Z=3, Y=0)",
+          "op": "point",
+          "x": 5,
+          "z": 3,
+          "y": 0,
+          "block": "BS",
+          "facing": "east",
+          "half": "top"
+        },
+        {
+          "note": "Туловище оленя — 3 блока коричневого бетона (X=3..5, Z=3, Y=1)",
+          "op": "line",
+          "x1": 3,
+          "z1": 3,
+          "x2": 5,
+          "z2": 3,
+          "y": 1,
+          "block": "BC"
+        },
+        {
+          "note": "Голова и морда оленя — 2 блока коричневого бетона (X=2..3, Z=3, Y=2)",
+          "op": "line",
+          "x1": 2,
+          "z1": 3,
+          "x2": 3,
+          "z2": 3,
+          "y": 2,
+          "block": "BC"
+        },
+        {
+          "note": "Плавный переход шеи в спину — обычная ступень (X=4, Z=3, Y=2)",
+          "op": "point",
+          "x": 4,
+          "z": 3,
+          "y": 2,
+          "block": "BS",
+          "facing": "west",
+          "half": "bottom"
+        }
+      ]
+    },
+    {
+      "id": "step-05-reindeer-details",
+      "title": "Рога, симметричные глаза и красный нос (Y=+2..+3)",
+      "category": "detail",
+      "yRange": [
+        2,
+        3
+      ],
+      "description": "Поставьте по бокам затылка (X=3, Z=2 и Z=4) рога — по 2 перевёрнутые светло-серые бетонные ступени друг над другом на Y=+2 и Y=+3, выступом наружу (формой «F»). На обе стороны морды (X=2, Z=2 и Z=4, Y=+2) прикрепите по кнопке из полированного чернита (глаза), а спереди на кончик морды (X=1, Z=3, Y=+2) — мангровую кнопку (красный нос).",
+      "checklist": [
+        "Левый рог (X=3, Z=2): 2 перевёрнутые светло-серые ступени друг над другом (Y=+2 и Y=+3), выступом наружу влево (на север).",
+        "Правый рог (X=3, Z=4): 2 перевёрнутые светло-серые ступени друг над другом (Y=+2 и Y=+3), выступом наружу вправо (на юг).",
+        "Глаза (Y=+2): симметрично по одной кнопке из полированного чернита на левой (X=2, Z=2) и правой (X=2, Z=4) стороне морды.",
+        "Нос (Y=+2): 1 мангровая кнопка спереди на центре морды (X=1, Z=3)."
+      ],
+      "images": [],
+      "commands": [
+        {
+          "note": "Левый рог — нижняя и верхняя перевёрнутые ступени (X=3, Z=2, Y=2..3)",
+          "op": "point",
+          "x": 3,
+          "z": 2,
+          "y1": 2,
+          "y2": 3,
+          "block": "AS",
+          "facing": "south",
+          "half": "top"
+        },
+        {
+          "note": "Правый рог — нижняя и верхняя перевёрнутые ступени (X=3, Z=4, Y=2..3)",
+          "op": "point",
+          "x": 3,
+          "z": 4,
+          "y1": 2,
+          "y2": 3,
+          "block": "AS",
+          "facing": "north",
+          "half": "top"
+        },
+        {
+          "note": "Левый глаз — кнопка из полированного чернита (X=2, Z=2, Y=2)",
+          "op": "point",
+          "x": 2,
+          "z": 2,
+          "y": 2,
+          "block": "EB",
+          "facing": "north"
+        },
+        {
+          "note": "Правый глаз — кнопка из полированного чернита (X=2, Z=4, Y=2)",
+          "op": "point",
+          "x": 2,
+          "z": 4,
+          "y": 2,
+          "block": "EB",
+          "facing": "south"
+        },
+        {
+          "note": "Красный нос — мангровая кнопка спереди морды (X=1, Z=3, Y=2)",
+          "op": "point",
+          "x": 1,
+          "z": 3,
+          "y": 2,
+          "block": "NB",
+          "facing": "west"
+        }
+      ]
+    }
+  ]
+}
