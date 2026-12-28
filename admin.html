@@ -270,9 +270,166 @@
       gap: 20px;
       max-width: 820px;
     }
+    /* Вкладка превью и галерей чертежей */
+    .adm-bp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .adm-bp-item {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .adm-bp-item:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-elevated);
+    }
+    .adm-bp-item.is-selected {
+      border-color: var(--accent-red);
+      box-shadow: 0 0 0 1px rgba(229, 25, 43, 0.3);
+      background: var(--bg-elevated);
+    }
+    .adm-bp-item__thumb {
+      width: 92px;
+      aspect-ratio: 16 / 10;
+      border-radius: 7px;
+      object-fit: cover;
+      display: block;
+      background: #0d0f15;
+      border: 1px solid var(--border-subtle);
+    }
+    .adm-bp-item__info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .adm-bp-item__title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-main);
+      overflow-wrap: anywhere;
+    }
+    .adm-bp-item__id {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .adm-bp-item__meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+    .adm-pill--dirty {
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .adm-media-preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background: #0d0f15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .adm-media-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .adm-media-preview-empty {
+      padding: 18px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .adm-gallery-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .adm-gallery-item {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .adm-gallery-item__thumb {
+      width: 112px;
+      aspect-ratio: 16 / 10;
+      border-radius: 7px;
+      object-fit: cover;
+      display: block;
+      background: #0d0f15;
+      border: 1px solid var(--border-subtle);
+    }
+    .adm-gallery-item__fields {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .adm-gallery-item__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .adm-gallery-item__btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .adm-media-alert {
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.1);
+      color: #fde68a;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
     @media (max-width: 960px) {
       .adm-two-col { grid-template-columns: 1fr; }
       .adm-row-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .adm-bp-item { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; }
+      .adm-bp-item__thumb { width: 74px; }
+      .adm-gallery-item { grid-template-columns: 1fr; }
+      .adm-gallery-item__thumb { width: 100%; aspect-ratio: 16 / 9; }
+      .adm-upload-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -330,7 +487,7 @@
       <div id="adminApp" hidden>
         <div class="adm-head">
           <div>
-            <span class="mono-label">// NESTEYS BUILD · ADMIN PANEL v1.0</span>
+            <span class="mono-label">// NESTEYS BUILD · ADMIN PANEL v1.1</span>
             <h1 class="adm-title">УПРАВЛЕНИЕ <span class="text-accent">САЙТОМ</span></h1>
           </div>
           <div class="adm-actions">
@@ -343,6 +500,7 @@
           <button type="button" class="tool-tab is-active" data-admtab="dashboard" role="tab">1. Дашборд</button>
           <button type="button" class="tool-tab" data-admtab="news" role="tab">2. Новости и обновления</button>
           <button type="button" class="tool-tab" data-admtab="settings" role="tab">3. Настройки и баннеры</button>
+          <button type="button" class="tool-tab" data-admtab="media" role="tab">4. Превью и галереи</button>
         </div>
 
         <!-- ВКЛАДКА 1: ДАШБОРД -->
@@ -384,6 +542,7 @@
             </div>
             <div class="adm-actions">
               <button type="button" class="btn btn--small btn--primary" data-jump-tab="news">Написать новость / обновление</button>
+              <button type="button" class="btn btn--small btn--ghost" data-jump-tab="media">Превью и галереи чертежей</button>
               <button type="button" class="btn btn--small btn--ghost" data-jump-tab="settings">Настроить зимний режим и баннеры</button>
               <a href="blueprints.html#vote" class="btn btn--small btn--ghost" target="_blank" rel="noopener noreferrer">Открыть голосование ↗</a>
               <a href="profile.html" class="btn btn--small btn--ghost">Мой профиль</a>
@@ -618,6 +777,83 @@
 
           </div>
         </section>
+
+        <!-- ВКЛАДКА 4: ПРЕВЬЮ И ГАЛЕРЕИ ЧЕРТЕЖЕЙ -->
+        <section id="admPaneMedia" hidden>
+          <div class="adm-two-col">
+            <!-- Список чертежей из data/index.json -->
+            <div class="tool-card">
+              <div class="tool-card__head">
+                <h2 class="tool-card__title">Чертежи из каталога</h2>
+                <button type="button" class="adm-mini-btn" id="mediaReloadBtn">↻ Обновить</button>
+              </div>
+              <p class="adm-hint">
+                Выбери чертёж, чтобы загрузить обложку карточки и скриншоты галереи в Supabase Storage (бакет <code>blueprint-media</code>) поверх <code>data/index.json</code>.
+              </p>
+              <div id="mediaTableWarn" class="adm-media-alert" hidden></div>
+              <div class="adm-bp-list" id="mediaBpList">
+                <p class="adm-hint">Загрузка списка чертежей…</p>
+              </div>
+            </div>
+
+            <!-- Редактор обложки и галереи выбранного чертежа -->
+            <div class="tool-card" id="mediaEditorCard">
+              <div class="tool-card__head">
+                <div style="min-width:0;">
+                  <h2 class="tool-card__title" id="mediaEditorTitle">Выбери чертёж</h2>
+                  <div class="adm-hint" id="mediaEditorMeta" style="font-family:var(--font-mono);font-size:11px;"></div>
+                </div>
+                <div class="adm-actions" style="gap:6px;">
+                  <span class="adm-pill adm-pill--dirty" id="mediaDirtyPill" hidden>Не сохранено</span>
+                  <a href="cad.html" class="adm-mini-btn" id="mediaOpenPreviewLink" target="_blank" rel="noopener noreferrer" hidden>Обзор ↗</a>
+                </div>
+              </div>
+
+              <div id="mediaEditorEmpty">
+                <p class="adm-hint">Нажми на любой чертёж слева, чтобы изменить его обложку и галерею скриншотов.</p>
+              </div>
+
+              <div id="mediaEditorBody" class="adm-form" hidden>
+                <div class="adm-field">
+                  <label>Обложка карточки (preview)</label>
+                  <div class="adm-media-preview-box" id="mediaPreviewBox">
+                    <span class="adm-media-preview-empty">Обложка не задана — используется заглушка</span>
+                  </div>
+                  <div class="adm-upload-row">
+                    <input type="text" id="mediaPreviewUrl" class="adm-input" maxlength="600" placeholder="img/... или https://..." />
+                    <input type="file" id="mediaPreviewFile" accept="image/jpeg,image/png,image/webp" hidden />
+                    <label for="mediaPreviewFile" class="btn btn--small btn--ghost" id="mediaPreviewUploadLbl" style="cursor:pointer;white-space:nowrap;">Загрузить обложку</label>
+                  </div>
+                  <div class="adm-actions" style="gap:6px;">
+                    <button type="button" class="adm-mini-btn" id="mediaClearPreviewBtn">Очистить обложку</button>
+                    <button type="button" class="adm-mini-btn" id="mediaPushPreviewToGalleryBtn">+ В галерею</button>
+                  </div>
+                  <p class="adm-hint">Форматы: JPG, PNG или WebP до 5 МБ. Загруженный файл получает уникальное имя, чтобы Safari не держал старый кэш.</p>
+                </div>
+
+                <div class="adm-field" style="padding-top:6px;border-top:1px dashed var(--border-subtle);">
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <label style="margin:0;">Галерея в окне обзора (<span id="mediaGalleryCount">0</span>)</label>
+                    <div class="adm-actions" style="gap:6px;">
+                      <input type="file" id="mediaGalleryFile" accept="image/jpeg,image/png,image/webp" multiple hidden />
+                      <label for="mediaGalleryFile" class="btn btn--small btn--primary" id="mediaGalleryUploadLbl" style="cursor:pointer;white-space:nowrap;">+ Загрузить фото</label>
+                      <button type="button" class="adm-mini-btn" id="mediaAddGalleryUrlBtn">+ По ссылке</button>
+                    </div>
+                  </div>
+                  <div class="adm-gallery-list" id="mediaGalleryList">
+                    <p class="adm-hint">Скриншотов пока нет — в окне обзора покажется обложка.</p>
+                  </div>
+                </div>
+
+                <div class="adm-actions" style="padding-top:8px;border-top:1px solid var(--border-subtle);">
+                  <button type="button" class="btn btn--primary" id="mediaSaveBtn">Сохранить превью и галерею</button>
+                  <button type="button" class="btn btn--ghost" id="mediaResetBtn" hidden>Сбросить к data/index.json</button>
+                </div>
+                <p class="adm-hint" id="mediaUpdatedHint"></p>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
     </div>
@@ -627,6 +863,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/auth.js?v=15"></script>
-  <script src="js/admin.js?v=17"></script>
+  <script src="js/admin.js?v=18"></script>
 </body>
 </html>
