@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nesteys Build — Админ-панель (js/admin.js) v1.1
+   Nesteys Build — Админ-панель (js/admin.js) v1.2
    Работает на admin.html поверх Supabase RLS (is_admin(), site_news,
    site_settings, blueprint_media, get_admin_stats(), buckets news-media & blueprint-media).
    ========================================================================== */
@@ -712,21 +712,112 @@
     }
   }
 
-  function validateMediaFile(file) {
-    if (!file) return "Файл не выбран.";
-    if (!MEDIA_ALLOWED_TYPES.includes(file.type)) {
-      return `Формат «${file.name}» не поддерживается. Выбери JPG, PNG или WebP.`;
-    }
-    if (file.size > MEDIA_MAX_BYTES) {
-      return `Файл «${file.name}» больше 5 МБ. Сожми картинку перед загрузкой.`;
-    }
+  function detectImageMime(file) {
+    const rawType = String(file?.type || "").toLowerCase().trim();
+    if (rawType === "image/jpg") return "image/jpeg";
+    if (rawType) return rawType;
+    const ext = (String(file?.name || "").split(".").pop() || "").toLowerCase();
+    if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+    if (ext === "png") return "image/png";
+    if (ext === "webp") return "image/webp";
+    if (ext === "heic" || ext === "heif") return "image/heic";
     return "";
+  }
+
+  function convertImageToJpegBlob(file, maxSide = 1920, quality = 0.88) {
+    return new Promise((resolve, reject) => {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width || 0;
+          let h = img.naturalHeight || img.height || 0;
+          if (!w || !h) {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error("Пустое изображение"));
+            return;
+          }
+          const scale = Math.min(1, maxSide / Math.max(w, h));
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error("Canvas недоступен"));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objUrl);
+              if (!blob) reject(new Error("Не удалось перекодировать фото"));
+              else resolve(blob);
+            },
+            "image/jpeg",
+            quality
+          );
+        } catch (err) {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("Браузер не смог прочитать этот формат изображения"));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async function prepareMediaFile(file) {
+    if (!file) return { error: "Файл не выбран." };
+    const mime = detectImageMime(file);
+    const isAllowed = MEDIA_ALLOWED_TYPES.includes(mime);
+
+    if (isAllowed && file.size <= MEDIA_MAX_BYTES) {
+      const extMap = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+      return { blob: file, contentType: mime, ext: extMap[mime] || "jpg" };
+    }
+
+    if (mime && !mime.startsWith("image/")) {
+      return { error: `Файл «${file.name}» не является изображением. Выбери JPG, PNG или WebP.` };
+    }
+
+    try {
+      let blob = await convertImageToJpegBlob(file, 1920, 0.88);
+      if (blob.size > MEDIA_MAX_BYTES) {
+        blob = await convertImageToJpegBlob(file, 1440, 0.78);
+      }
+      if (blob.size > MEDIA_MAX_BYTES) {
+        return { error: `Файл «${file.name}» всё ещё больше 5 МБ после сжатия.` };
+      }
+      return { blob, contentType: "image/jpeg", ext: "jpg" };
+    } catch (_) {
+      if (!isAllowed) {
+        return { error: `Формат «${file.name}» не поддерживается. Выбери JPG, PNG или WebP.` };
+      }
+      return { error: `Файл «${file.name}» больше 5 МБ. Сожми картинку перед загрузкой.` };
+    }
   }
 
   async function uploadBlueprintFiles(fileList, mode) {
     const sb = auth()?.getClient?.();
     const bp = getSelectedBp();
-    if (!sb || !bp || state.mediaUploading) return;
+    if (!sb) {
+      showToast("Нет подключения к Supabase. Обнови страницу и войди в аккаунт.");
+      return;
+    }
+    if (!bp) {
+      showToast("Сначала выбери чертёж из списка.");
+      return;
+    }
+    if (state.mediaUploading) {
+      showToast("Дождись завершения текущей загрузки…");
+      return;
+    }
 
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
@@ -740,32 +831,29 @@
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const validationErr = validateMediaFile(file);
-        if (validationErr) {
-          showToast(validationErr);
-          continue;
-        }
-
-        const extMap = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-        const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const ext = extMap[file.type] || rawExt || "jpg";
-        const path = `${folder}/${safeBpId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-
         showToast(
           files.length > 1
-            ? `Загружаем фото ${i + 1} из ${files.length}…`
+            ? `Подготовка и загрузка фото ${i + 1} из ${files.length}…`
             : "Загружаем фото в Supabase Storage…",
           0
         );
 
-        const { error } = await sb.storage.from(MEDIA_BUCKET).upload(path, file, {
+        const prepared = await prepareMediaFile(file);
+        if (prepared.error) {
+          showToast(prepared.error, 4500);
+          continue;
+        }
+
+        const path = `${folder}/${safeBpId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${prepared.ext}`;
+
+        const { error } = await sb.storage.from(MEDIA_BUCKET).upload(path, prepared.blob, {
           cacheControl: "31536000",
           upsert: false,
-          contentType: file.type
+          contentType: prepared.contentType
         });
 
         if (error) {
-          showToast("Ошибка загрузки фото: " + error.message);
+          showToast("Ошибка загрузки фото: " + error.message, 5000);
           continue;
         }
 
@@ -791,6 +879,8 @@
         setMediaDirty(true);
         showToast(`Добавлено фото в галерею: ${uploadedUrls.length}. Не забудь нажать «Сохранить превью и галерею».`);
       }
+    } catch (err) {
+      showToast("Сбой при загрузке фото: " + (err?.message || err), 5000);
     } finally {
       state.mediaUploading = false;
     }
@@ -1065,9 +1155,9 @@
     });
 
     els.mediaPreviewFile?.addEventListener("change", (e) => {
-      const files = e.target.files;
+      const file = e.target.files?.[0];
       e.target.value = "";
-      if (files?.length) uploadBlueprintFiles([files[0]], "preview");
+      if (file) uploadBlueprintFiles([file], "preview");
     });
 
     els.mediaClearPreviewBtn?.addEventListener("click", () => {
